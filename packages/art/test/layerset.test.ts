@@ -417,6 +417,53 @@ describe('a layer set split badly', () => {
   });
 });
 
+describe('layers as an image model returns them', () => {
+  // Softer than the original (halved and enlarged again), with the colors a little off.
+  const soften = (image: Image, drift: number): Image => {
+    const soft = resampleImage(resampleImage(image, W / 2, H / 2), W, H);
+    for (let i = 0; i < soft.data.length; i += 4)
+      for (let c = 0; c < 3; c++)
+        soft.data[i + c] = Math.max(0, Math.min(255, soft.data[i + c]! + drift));
+    return soft;
+  };
+
+  it('passes soft edges and a small color drift', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      for (const [i, l] of ls.entries()) l.image = soften(l.image, (i % 3) * 6 - 6);
+    });
+    expect(r.findings).toEqual([]);
+  });
+
+  it('has no error for layers a pixel off, and warns of the gaps', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      for (const [i, l] of ls.entries())
+        l.image = moved(soften(l.image, 5), i % 2 ? 1 : -1, (i % 3) - 1);
+    });
+    expect(r.ok).toBe(true);
+    expect(checks(r)).toEqual(['uncovered']);
+    expect(find(r, 'uncovered')!.severity).toBe('warning');
+  });
+
+  it('still finds a moved layer, and by how much', { timeout: WORK }, async () => {
+    for (const [name, dx, dy] of [
+      ['Hair front', 9, -5],
+      ['Eye L', 6, 0],
+      ['Mouth', -4, 7],
+    ] as const) {
+      const r = await check((ls) => {
+        for (const l of ls)
+          l.image = l.name === name ? moved(soften(l.image, 5), dx, dy) : soften(l.image, 5);
+      });
+      const f = find(r, 'shifted', name)!;
+      expect(f, name).toBeDefined();
+      // Within a pixel: soft edges leave the best fit a little open.
+      const o = f.details!.offset as { x: number; y: number };
+      expect(Math.abs(o.x + dx), name).toBeLessThanOrEqual(1);
+      expect(Math.abs(o.y + dy), name).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
 describe('reading a set', () => {
   it('reports files that are missing, names used twice and unknown roles', async () => {
     const fs = new MemoryFileSystem();

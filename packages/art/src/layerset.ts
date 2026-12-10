@@ -1086,7 +1086,11 @@ export function checkLayerSet(set: LayerSet, o: CheckOptions = {}): LayerSetRepo
           n++;
           if (cx < 0 || cy < 0 || cx >= W || cy >= H || od[4 * (cy * W + cx) + 3]! < HALF)
             sum += 255;
-          else sum += colorDiff(data, 4 * (y * w + x), od, 4 * (cy * W + cx));
+          else {
+            // A small, even drift in color is not a matter of place: it counts as nothing.
+            const diff = colorDiff(data, 4 * (y * w + x), od, 4 * (cy * W + cx));
+            if (diff > 12) sum += diff;
+          }
         }
         return sum / Math.max(1, n);
       };
@@ -1157,9 +1161,30 @@ export function checkLayerSet(set: LayerSet, o: CheckOptions = {}): LayerSetRepo
       colorDiff(composite.data, 4 * i, od, 4 * i) > tol
     )
       off[i] = 1;
-  const patches = components(off, W, H).filter(
-    (c) => c.area >= Math.max(48, 0.0002 * N) && !explained.has(set.layers[top[c.first]!]?.name),
-  );
+  // Thin lines along outlines (a layer one pixel off, a softer edge) are not places: only pixels
+  // whose neighbors differ too are kept.
+  const thin = Math.max(1, Math.round(Math.max(W, H) * 0.0015));
+  const core = new Uint8Array(N);
+  for (let y = thin; y < H - thin; y++)
+    for (let x = thin; x < W - thin; x++) {
+      const i = y * W + x;
+      if (off[i] && off[i - thin] && off[i + thin] && off[i - thin * W] && off[i + thin * W])
+        core[i] = 1;
+    }
+  const patches = components(core, W, H)
+    .filter(
+      (c) => c.area >= Math.max(48, 0.0002 * N) && !explained.has(set.layers[top[c.first]!]?.name),
+    )
+    // The place as it is, not as thinned.
+    .map((c) => ({
+      ...c,
+      box: {
+        x: c.box.x - thin,
+        y: c.box.y - thin,
+        width: c.box.width + 2 * thin,
+        height: c.box.height + 2 * thin,
+      },
+    }));
   if (patches.length > 0) {
     const p = patches[0]!;
     const under = set.layers[top[p.first]!];
