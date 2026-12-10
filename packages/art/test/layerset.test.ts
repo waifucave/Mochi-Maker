@@ -1,0 +1,592 @@
+/**
+ * The layer-set tools, on the guide's own art: «Mochi» flattened to one picture and split again
+ * in code, well and badly. No image model and no network: the splitting is the tests' own.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  MemoryAssetStore,
+  MemoryFileSystem,
+  MochiError,
+  Session,
+  runItems,
+  type ArtMesh,
+  type Layer,
+} from '@mochi-maker/core';
+import { blankImage, drawImage, type Image } from '@mochi-maker/geometry';
+import {
+  ART_OPERATIONS,
+  assembleLayerSet,
+  checkLayerSet,
+  cropCloseUp,
+  cropCloseUpFile,
+  decodePng,
+  encodePng,
+  layerSetOverlay,
+  prepareBase,
+  prepareBaseFile,
+  readLayerSet,
+  readPngFolderArt,
+  readPsdArt,
+  resampleImage,
+  type CheckName,
+  type LayerSetReport,
+} from '@mochi-maker/art';
+import { examplePsd } from '../../editor/test/guide-art.js';
+import {
+  H,
+  W,
+  fileOf,
+  flatten,
+  keep,
+  mochiLayers,
+  moved,
+  onCanvas,
+  writeSet,
+  type MochiLayer,
+} from './mochiset.js';
+
+/**
+ * The limit for the tests here that decode and check a whole set: the longest took 1.2 s on two
+ * busy cores.
+ */
+const WORK = 30_000;
+
+async function check(
+  change: (layers: MochiLayer[]) => MochiLayer[] | void,
+  base?: Image,
+): Promise<LayerSetReport> {
+  const fs = new MemoryFileSystem();
+  const layers = mochiLayers();
+  await writeSet(fs, '/set', change(layers) ?? layers, base);
+  return checkLayerSet(await readLayerSet(fs, '/set'));
+}
+const checks = (r: LayerSetReport) => [...new Set(r.findings.map((f) => f.check))].sort();
+const find = (r: LayerSetReport, c: CheckName, layer?: string) =>
+  r.findings.find((f) => f.check === c && (layer === undefined || f.layer === layer));
+const layer = (layers: MochiLayer[], name: string) => layers.find((l) => l.name === name)!;
+
+describe('a layer set split well', () => {
+  it('has no findings and covers the original', { timeout: WORK }, async () => {
+    const r = await check(() => {});
+    expect(r.findings).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(r.canvas).toEqual({ width: W, height: H });
+    expect(r.coverage.covered).toBe(1);
+    expect(r.coverage.uncovered).toBe(0);
+    expect(r.coverage.outside).toBe(0);
+    expect(r.coverage.differing).toBe(0);
+    expect(r.layers.map((l) => [l.name, l.role])).toEqual([
+      ['Hair back', 'hairBack'],
+      ['Body', 'body'],
+      ['Face', 'face'],
+      ['Eye R', 'eyeR'],
+      ['Eye L', 'eyeL'],
+      ['Mouth', 'mouth'],
+      ['Hair front', 'hairFront'],
+    ]);
+    // The face is mostly hidden by nothing but the eyes, the mouth and the front hair.
+    const face = r.layers[2]!;
+    expect(face.visiblePixels).toBeLessThan(face.pixels);
+    expect(face.bounds).toEqual({ x: 160, y: 140, width: 280, height: 320 });
+  });
+
+  it(
+    'assembles to a PNG folder that imports like the layered file',
+    { timeout: WORK },
+    async () => {
+      const fs = new MemoryFileSystem();
+      await writeSet(fs, '/set', mochiLayers());
+      const set = await readLayerSet(fs, '/set/layerset.json');
+      const a = await assembleLayerSet(fs, set, '/out');
+      expect(a.report.ok).toBe(true);
+      expect(a.layers.map((l) => l.file)).toEqual([
+        '01-hair-back.png',
+        '02-body.png',
+        '03-face.png',
+        '04-eye-r.png',
+        '05-eye-l.png',
+        '06-mouth.png',
+        '07-hair-front.png',
+      ]);
+      // The same layers, at the same places, as the PSD the guide starts from.
+      const folder = await readPngFolderArt(fs, '/out');
+      const psd = readPsdArt(examplePsd());
+      expect(folder.notes).toEqual([]);
+      expect([folder.width, folder.height]).toEqual([W, H]);
+      expect(folder.layers.map((l) => [l.name, l.x, l.y, l.image.width, l.image.height])).toEqual(
+        psd.layers.map((l) => [l.name, l.x, l.y, l.image.width, l.image.height]),
+      );
+      expect(folder.layers.map((l) => l.group.join('/'))).toEqual([
+        '',
+        '',
+        'Head',
+        'Head',
+        'Head',
+        'Head',
+        'Head',
+      ]);
+      for (const [i, l] of folder.layers.entries())
+        expect(l.image.data).toEqual(psd.layers[i]!.image.data);
+
+      // And art.import takes it: a part for the group, a mesh per layer, named after it.
+      const session = Session.create();
+      const r = await runItems(
+        { session, fs, assets: new MemoryAssetStore() },
+        'Import',
+        [{ name: 'art.import', args: { path: '/out' } }],
+        { operations: ART_OPERATIONS },
+      );
+      expect(r.committed).toBe(true);
+      expect(session.view.project().canvas).toMatchObject({ width: W, height: H });
+      expect(
+        session.view
+          .ofKind('artMesh')
+          .map((m) => (m as ArtMesh).exportId)
+          .sort(),
+      ).toEqual([
+        'ArtMesh_Body',
+        'ArtMesh_Eye_L',
+        'ArtMesh_Eye_R',
+        'ArtMesh_Face',
+        'ArtMesh_Hair_back',
+        'ArtMesh_Hair_front',
+        'ArtMesh_Mouth',
+      ]);
+      expect(session.view.ofKind('layer').map((l) => (l as Layer).name)).toContain('Hair front');
+
+      // A second assembly replaces the first; a folder with other things in it is refused.
+      await assembleLayerSet(fs, set, '/out');
+      expect((await fs.list('/out')).length).toBe(8);
+      await fs.writeText('/other/notes.txt', 'x');
+      await expect(assembleLayerSet(fs, set, '/other')).rejects.toMatchObject({
+        code: 'E_FORBIDDEN',
+      });
+      await assembleLayerSet(fs, set, '/other', { force: true });
+      expect(await fs.exists('/other/notes.txt')).toBe(true);
+    },
+  );
+
+  it('keeps a hidden variant out of the picture and in the folder', { timeout: WORK }, async () => {
+    const fs = new MemoryFileSystem();
+    const layers = mochiLayers();
+    const mouth = layer(layers, 'Mouth');
+    // An open mouth: the closed one, taller. Hidden, so it is not compared with the original.
+    const open = blankImage(W, H);
+    drawImage(open, mouth.image, 0, 0, 1);
+    drawImage(open, mouth.image, 0, 8, 1);
+    layers.splice(layers.indexOf(mouth) + 1, 0, {
+      name: 'Mouth open',
+      image: open,
+      entry: {
+        file: 'mouth-open.png',
+        name: 'Mouth open',
+        role: 'mouth',
+        group: 'Head',
+        visible: false,
+      },
+    });
+    await writeSet(fs, '/set', layers);
+    const set = await readLayerSet(fs, '/set');
+    const r = checkLayerSet(set);
+    expect(r.findings).toEqual([]);
+    expect(r.layers.find((l) => l.name === 'Mouth open')).toMatchObject({
+      visible: false,
+      visiblePixels: 0,
+    });
+    await assembleLayerSet(fs, set, '/out');
+    const folder = await readPngFolderArt(fs, '/out');
+    expect(folder.layers.find((l) => l.name === 'Mouth open')!.visible).toBe(false);
+  });
+});
+
+describe('a layer set split badly', () => {
+  it('finds a layer that came back moved, and by how much', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      const hair = layer(ls, 'Hair front');
+      hair.image = moved(hair.image, 9, -5);
+    });
+    expect(r.ok).toBe(false);
+    const f = find(r, 'shifted', 'Hair front')!;
+    expect(f.severity).toBe('error');
+    expect(f.details!.offset).toEqual({ x: -9, y: 5 });
+    expect(f.message).toContain('moved by (-9, 5)');
+  });
+
+  it('finds the same picture in two layers', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      // The front hair was left in the back hair's layer as well.
+      drawImage(layer(ls, 'Hair back').image, layer(ls, 'Hair front').image, 0, 0, 1);
+    });
+    const f = find(r, 'duplicate')!;
+    expect([f.layer, f.other]).toEqual(['Hair front', 'Hair back']);
+    expect(f.details!.share).toBeGreaterThan(0.25);
+    // Nothing shows wrong while nothing moves: this is the only finding.
+    expect(checks(r)).toEqual(['duplicate']);
+    expect(r.ok).toBe(true);
+
+    // An eye painted on the back hair, under the face: hidden for good, so no double. Without
+    // the face between them, it is one.
+    const under = (ls: MochiLayer[]) =>
+      void drawImage(layer(ls, 'Hair back').image, layer(ls, 'Eye L').image, 0, 0, 1);
+    expect(find(await check(under), 'duplicate')).toBeUndefined();
+    const bare = await check((ls) => {
+      under(ls);
+      return ls.filter((l) => l.name !== 'Face');
+    });
+    expect(find(bare, 'duplicate')).toMatchObject({ layer: 'Eye L', other: 'Hair back' });
+  });
+
+  it('finds layers that are not cut out', { timeout: WORK }, async () => {
+    const whole = flatten(mochiLayers());
+    // The whole picture on white, as a model returns it when it ignores «transparent».
+    const white = blankImage(W, H, [255, 255, 255, 255]);
+    drawImage(white, whole, 0, 0, 1);
+    const r = await check((ls) => {
+      layer(ls, 'Body').image = whole;
+      layer(ls, 'Face').image = white;
+    });
+    expect(find(r, 'wholePicture', 'Body')!.severity).toBe('error');
+    const opaque = find(r, 'opaque', 'Face')!;
+    expect(opaque.message).toContain('#ffffff');
+    expect(r.ok).toBe(false);
+  });
+
+  it(
+    'finds leftovers: specks, a veil, bounds that are the whole canvas',
+    { timeout: WORK },
+    async () => {
+      const r = await check((ls) => {
+        const face = layer(ls, 'Face').image;
+        for (const [x, y] of [
+          [0, 0],
+          [W - 2, 0],
+          [0, H - 2],
+          [W - 2, H - 2],
+        ] as const)
+          for (const [dx, dy] of [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [1, 1],
+          ] as const)
+            face.data.set([20, 20, 20, 255], 4 * ((y + dy) * W + x + dx));
+        const mouth = layer(ls, 'Mouth').image;
+        for (let y = 300; y < 480; y++)
+          for (let x = 200; x < 400; x++)
+            if (mouth.data[4 * (y * W + x) + 3] === 0)
+              mouth.data.set([200, 90, 100, 10], 4 * (y * W + x));
+      });
+      expect(find(r, 'leftovers', 'Face')!.details!.count).toBe(4);
+      expect(find(r, 'canvasBounds', 'Face')).toBeDefined();
+      expect(find(r, 'haze', 'Mouth')).toBeDefined();
+    },
+  );
+
+  it('finds a layer at another size', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      const eye = layer(ls, 'Eye L');
+      eye.image = resampleImage(eye.image, W / 2, H / 2);
+      const mouth = layer(ls, 'Mouth');
+      mouth.image = resampleImage(mouth.image, 512, 512);
+    });
+    // The same shape: scaled back for the other checks, which then pass for it.
+    const eye = find(r, 'size', 'Eye L')!;
+    expect(eye.message).toContain('rescaled');
+    expect(r.layers.find((l) => l.name === 'Eye L')!.bounds).not.toBeNull();
+    // Another shape: it cannot be placed.
+    expect(find(r, 'size', 'Mouth')!.message).toContain('600 × 800');
+    expect(r.layers.find((l) => l.name === 'Mouth')!.bounds).toBeNull();
+    expect(r.ok).toBe(false);
+  });
+
+  it('finds a part blown up in its place', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      const mouth = layer(ls, 'Mouth');
+      const t = readPsdArt(examplePsd()).layers.find((l) => l.name === 'Mouth')!;
+      // Twice the size, around its center.
+      mouth.image = onCanvas(t.image, t.x - t.image.width / 2, t.y - t.image.height / 2, 2);
+    });
+    const f = find(r, 'mismatch', 'Mouth')!;
+    expect(f.severity).toBe('error');
+    expect(f.details!.differing).toBeGreaterThan(0.6);
+    expect(find(r, 'shifted')).toBeUndefined();
+  });
+
+  it(
+    'finds eyes outside the face and a highlight away from its iris',
+    { timeout: WORK },
+    async () => {
+      const r = await check((ls) => {
+        const eye = layer(ls, 'Eye L');
+        eye.image = moved(eye.image, 150, 330);
+      });
+      const f = find(r, 'inside', 'Eye L')!;
+      expect(f.other).toBe('Face');
+      expect(f.severity).toBe('error');
+
+      // The left eye split further, in code: the dark iris and the white highlight.
+      const split = (ls: MochiLayer[], dx: number) => {
+        const eye = layer(ls, 'Eye L');
+        const at = ls.indexOf(eye);
+        const part = (name: string, role: string, image: Image): MochiLayer => ({
+          name,
+          image,
+          entry: { file: fileOf(name), name, role, group: 'Head/Eye L' },
+        });
+        ls.splice(
+          at,
+          1,
+          part(
+            'Iris L',
+            'irisL',
+            keep(eye.image, (rr) => rr < 128),
+          ),
+          part(
+            'Highlight L',
+            'highlightL',
+            moved(
+              keep(eye.image, (rr) => rr >= 128),
+              dx,
+              0,
+            ),
+          ),
+        );
+      };
+      const good = await check((ls) => split(ls, 0));
+      expect(checks(good)).toEqual([]);
+      const bad = await check((ls) => split(ls, 60));
+      expect(find(bad, 'inside', 'Highlight L')!.other).toBe('Iris L');
+    },
+  );
+
+  it('finds what no layer covers, and a part that is in no layer', { timeout: WORK }, async () => {
+    const r = await check((ls) => ls.filter((l) => l.name !== 'Hair back'));
+    const f = find(r, 'uncovered')!;
+    expect(f.severity).toBe('error');
+    expect(r.coverage.covered).toBeLessThan(0.95);
+    expect((f.details!.regions as unknown[]).length).toBeGreaterThan(0);
+
+    // Without the mouth, the face below covers its place: nothing is bare, but the picture differs.
+    const m = await check((ls) => ls.filter((l) => l.name !== 'Mouth'));
+    expect(find(m, 'uncovered')).toBeUndefined();
+    const d = find(m, 'differs')!;
+    expect(d.layer).toBe('Face');
+    expect((d.details!.regions as { x: number; y: number }[])[0]).toMatchObject({ x: 270, y: 377 });
+  });
+
+  it('finds back hair that is larger than the head at the crown', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      const back = layer(ls, 'Hair back');
+      const raised = moved(back.image, 0, -14);
+      drawImage(raised, back.image, 0, 0, 1);
+      back.image = raised;
+    });
+    const f = find(r, 'crownRing', 'Hair back')!;
+    expect(f.message).toContain('ring');
+    expect(find(r, 'outside')).toBeUndefined();
+  });
+
+  it(
+    'finds eyes named the wrong way round, and a list in the wrong order',
+    { timeout: WORK },
+    async () => {
+      const r = await check((ls) => {
+        layer(ls, 'Eye L').entry.role = 'eyeR';
+        layer(ls, 'Eye R').entry.role = 'eyeL';
+        // The back hair on top of everything.
+        ls.push(ls.shift()!);
+      });
+      expect(find(r, 'side')).toMatchObject({ layer: 'Eye R', other: 'Eye L' });
+      expect(find(r, 'order', 'Hair back')).toBeDefined();
+    },
+  );
+
+  it('refuses to assemble a set with errors, unless told to', { timeout: WORK }, async () => {
+    const fs = new MemoryFileSystem();
+    const layers = mochiLayers();
+    layer(layers, 'Hair front').image = moved(layer(layers, 'Hair front').image, 9, -5);
+    await writeSet(fs, '/set', layers);
+    const set = await readLayerSet(fs, '/set');
+    await expect(assembleLayerSet(fs, set, '/out')).rejects.toMatchObject({
+      code: 'E_ASSET_FORMAT',
+    });
+    expect(await fs.list('/out')).toEqual([]);
+    const a = await assembleLayerSet(fs, set, '/out', { allowErrors: true });
+    expect(a.report.ok).toBe(false);
+    expect(a.layers.length).toBe(7);
+  });
+});
+
+describe('reading a set', () => {
+  it('reports files that are missing, names used twice and unknown roles', async () => {
+    const fs = new MemoryFileSystem();
+    const layers = mochiLayers();
+    layer(layers, 'Eye R').entry.name = 'Eye L';
+    layer(layers, 'Mouth').entry.role = 'lips';
+    await writeSet(fs, '/set', layers);
+    await fs.remove('/set/face.png');
+    const r = checkLayerSet(await readLayerSet(fs, '/set'));
+    expect(find(r, 'file', 'Face')!.message).toContain('face.png does not exist');
+    expect(find(r, 'name', 'Eye L')!.severity).toBe('error');
+    expect(find(r, 'role', 'Mouth')!.message).toContain('"lips"');
+  });
+
+  it('refuses a set it cannot read, and paths out of its folder', async () => {
+    const fs = new MemoryFileSystem();
+    await expect(readLayerSet(fs, '/nowhere')).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    await fs.writeText('/empty/readme.txt', 'x');
+    await expect(readLayerSet(fs, '/empty')).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    await fs.writeText('/bad/layerset.json', '{"original": "base.png"}');
+    await expect(readLayerSet(fs, '/bad')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
+    await fs.writeText('/bad/layerset.json', 'not json');
+    await expect(readLayerSet(fs, '/bad')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
+    await fs.writeBytes('/secret.png', encodePng(blankImage(4, 4, [1, 2, 3, 255])));
+    await fs.writeBytes('/set/base.png', encodePng(blankImage(4, 4)));
+    for (const file of ['../secret.png', '/secret.png', 'a/../../secret.png']) {
+      await fs.writeText(
+        '/set/layerset.json',
+        JSON.stringify({ original: 'base.png', layers: [{ file }] }),
+      );
+      const e = await readLayerSet(fs, '/set').catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(MochiError);
+      expect((e as MochiError).message).toContain('inside the set');
+    }
+    await fs.writeText(
+      '/set/layerset.json',
+      JSON.stringify({ original: '../secret.png', layers: [{ file: 'base.png' }] }),
+    );
+    await expect(readLayerSet(fs, '/set')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
+  });
+});
+
+describe('the base picture and close-ups', () => {
+  it('prepares a base: background check, trim, margin, and an exact size', async () => {
+    const whole = flatten(mochiLayers());
+    const plain = prepareBase(whole);
+    expect(plain.findings).toEqual([]);
+    // «Mochi» spans x 122–478 and y 95–790; the margin is 4 % of the longer side.
+    expect(plain.content).toEqual({ x: 122, y: 95, width: 356, height: 695 });
+    expect([plain.image.width, plain.image.height]).toEqual([356 + 56, 695 + 56]);
+    expect(plain.offset).toEqual({ x: 122 - 28, y: 95 - 28 });
+
+    const sized = prepareBase(whole, { width: 512, height: 768 });
+    expect([sized.image.width, sized.image.height]).toEqual([512, 768]);
+    // A point of the source lands where the result says.
+    const eye = { x: 355, y: 305 };
+    const px = Math.round((eye.x - sized.offset.x) * sized.scale);
+    const py = Math.round((eye.y - sized.offset.y) * sized.scale);
+    const at = 4 * (py * 512 + px);
+    expect([...sized.image.data.subarray(at, at + 4)]).toEqual([0x2c, 0x23, 0x40, 255]);
+    expect(sized.findings).toEqual([]);
+
+    const white = blankImage(W, H, [255, 255, 255, 255]);
+    drawImage(white, whole, 0, 0, 1);
+    expect(prepareBase(white).findings.map((f) => f.check)).toEqual(['opaque']);
+    expect(prepareBase(whole, { width: 2048, height: 3072 }).findings.map((f) => f.check)).toEqual([
+      'size',
+    ]);
+    expect(() => prepareBase(blankImage(8, 8))).toThrow(MochiError);
+    expect(() => prepareBase(whole, { width: 512 })).toThrow(MochiError);
+
+    const fs = new MemoryFileSystem();
+    await fs.writeBytes('/in/mochi.png', encodePng(whole));
+    const r = await prepareBaseFile(fs, '/in/mochi.png', '/work/base.png', {
+      width: 512,
+      height: 768,
+    });
+    expect(r).toMatchObject({ out: '/work/base.png', width: 512, height: 768 });
+    expect(decodePng(await fs.readBytes('/work/base.png')).width).toBe(512);
+  });
+
+  it('cuts a close-up and puts its layers back in place', { timeout: WORK }, async () => {
+    const fs = new MemoryFileSystem();
+    const layers = mochiLayers();
+    await writeSet(fs, '/set', layers);
+    // The face, with room around it, enlarged to the size a model returns.
+    const face = { x: 160, y: 140, width: 280, height: 320 };
+    const c = await cropCloseUpFile(fs, '/set/base.png', face, '/set/face.png', {
+      width: 1024,
+      height: 1024,
+    });
+    expect(c.record).toBe('/set/face.crop.json');
+    expect(c.box).toEqual({ x: 92, y: 92, width: 416, height: 416 });
+    expect([c.width, c.height]).toEqual([1024, 1024]);
+    expect(JSON.parse(await fs.readText(c.record))).toMatchObject({
+      format: 'mochi-maker-crop',
+      source: 'base.png',
+      canvas: { width: W, height: H },
+      box: c.box,
+      size: { width: 1024, height: 1024 },
+    });
+    // The eyes and the mouth «split from the close-up»: the same cut of each layer.
+    for (const name of ['Eye R', 'Eye L', 'Mouth']) {
+      const l = layer(layers, name);
+      l.image = cropCloseUp(l.image, face, { width: 1024, height: 1024 }).image;
+      l.entry =
+        name === 'Mouth' ? { ...l.entry, box: c.box } : { ...l.entry, crop: 'face.crop.json' };
+    }
+    // The close-up itself stays in the folder; the set does not list it.
+    const base = decodePng(await fs.readBytes('/set/base.png'));
+    await writeSet(fs, '/set', layers, base);
+    const set = await readLayerSet(fs, '/set');
+    const r = checkLayerSet(set);
+    expect(r.findings).toEqual([]);
+    const psd = readPsdArt(examplePsd());
+    for (const name of ['Eye R', 'Eye L', 'Mouth']) {
+      const got = r.layers.find((l) => l.name === name)!;
+      const want = psd.layers.find((l) => l.name === name)!;
+      expect(got.scale).toBeCloseTo(1024 / 416, 2);
+      // Within a pixel: the close-up was enlarged and brought back.
+      expect(Math.abs(got.bounds!.x - want.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(got.bounds!.y - want.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(got.bounds!.width - want.image.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(got.bounds!.height - want.image.height)).toBeLessThanOrEqual(2);
+    }
+    // A layer that came back in another shape than its close-up cannot be put back.
+    layer(layers, 'Mouth').image = blankImage(1024, 768, [200, 90, 100, 128]);
+    await writeSet(fs, '/set', layers, base);
+    const bad = checkLayerSet(await readLayerSet(fs, '/set'));
+    expect(find(bad, 'size', 'Mouth')!.message).toContain("close-up's box");
+    // A crop record for another picture.
+    await fs.writeText(
+      '/set/face.crop.json',
+      JSON.stringify({
+        ...JSON.parse(await fs.readText(c.record)),
+        canvas: { width: 10, height: 10 },
+      }),
+    );
+    const other = checkLayerSet(await readLayerSet(fs, '/set'));
+    expect(find(other, 'size', 'Eye L')!.message).toContain('10 × 10');
+  });
+
+  it('keeps a close-up inside the picture, and lets it reach past when it must', () => {
+    const whole = flatten(mochiLayers());
+    // Near the left edge: moved in rather than padded with nothing.
+    const edge = cropCloseUp(whole, { x: 0, y: 300, width: 100, height: 100 }, { pad: 20 });
+    expect(edge.box).toEqual({ x: 0, y: 280, width: 140, height: 140 });
+    // Wider than the picture: it reaches past both sides, transparent there.
+    const wide = cropCloseUp(whole, { x: 0, y: 0, width: W, height: 100 }, { pad: 50 });
+    expect(wide.box).toEqual({ x: -50, y: 0, width: 700, height: 200 });
+    expect(wide.image.data[3]).toBe(0);
+    expect(() => cropCloseUp(whole, { x: 900, y: 0, width: 10, height: 10 })).toThrow(MochiError);
+    expect(() => cropCloseUp(whole, { x: 0, y: 0, width: 0, height: 10 })).toThrow(MochiError);
+  });
+
+  it(
+    'draws an overlay that marks what is bare, outside and different',
+    { timeout: WORK },
+    async () => {
+      const fs = new MemoryFileSystem();
+      const layers = mochiLayers().filter((l) => l.name !== 'Hair back' && l.name !== 'Mouth');
+      const body = layer(layers, 'Body');
+      body.image = moved(body.image, 0, 40);
+      await writeSet(fs, '/set', layers);
+      const o = layerSetOverlay(await readLayerSet(fs, '/set'), { maxSize: 400 });
+      expect([o.width, o.height]).toEqual([300, 400]);
+      const colors = new Set<string>();
+      for (let i = 0; i < o.data.length; i += 4) colors.add(o.data.subarray(i, i + 3).join(','));
+      expect(colors.has('230,40,40')).toBe(true); // bare: the back hair's ring
+      expect(colors.has('240,200,30')).toBe(true); // different: the mouth's place
+    },
+  );
+});

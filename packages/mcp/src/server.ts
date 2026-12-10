@@ -23,7 +23,16 @@ import {
   STANDARD_PARAMETERS,
   STANDARD_PARAMETER_GROUPS,
 } from '@mochi-maker/core';
-import { Project, errorJson, type ErrorJson, type RenderOptions } from '@mochi-maker/api';
+import {
+  Project,
+  errorJson,
+  layers,
+  type Box,
+  type ErrorJson,
+  type RenderOptions,
+} from '@mochi-maker/api';
+import { LAYER_ROLES, decodePng, encodePng, resampleImage } from '@mochi-maker/art';
+import { readFile } from 'node:fs/promises';
 import { BridgeBackend, ProjectBackend, type Backend, type MovieArgs } from './backend.js';
 import { docText, docTopics } from './docs.js';
 import { PathPolicy } from './paths.js';
@@ -618,6 +627,90 @@ export class MochiMcpServer {
         },
       },
       {
+        name: 'mochi_layers',
+        title: 'Layer sets',
+        description: `Tools around splitting one illustration into layers (the splitting itself is yours: Mochi Maker calls no image model). Needs no open project; mochi://docs/illustration-to-model has the workflow. Actions: "prepare" (path: a PNG, out: the base PNG; checks that the background is removed, trims, adds a margin and, with size, scales to that size exactly); "crop" (path: a PNG, box, out: the close-up PNG; writes a .crop.json next to it that puts layers split from the close-up back in place); "check" (path: a folder with layerset.json = { original, layers: [{ file, name, role?, group?, crop? or box?, visible? }] } bottom to top; reports per layer whether it is cut out, lines up with the original, repeats another layer or is out of place, and what the original has that no layer covers, with an overlay image: bare red, outside blue, different yellow); "assemble" (path: the set, out: a folder with layers.json that mochi_import_art takes; refused while the set has errors). Roles: ${Object.keys(LAYER_ROLES).join(', ')}.`,
+        inputSchema: obj(
+          {
+            action: str('What to do', { enum: ['prepare', 'crop', 'check', 'assemble'] }),
+            path: str('prepare, crop: a PNG; check, assemble: the set folder or its layerset.json'),
+            out: str('prepare, crop: the PNG to write; assemble: the folder to write'),
+            size: obj({ width: num('pixels'), height: num('pixels') }, ['width', 'height']),
+            margin: num('prepare: room around the picture, a share of its longer side (0.04)'),
+            box: obj(
+              {
+                x: num('pixels from the left'),
+                y: num('pixels from the top'),
+                width: num('pixels'),
+                height: num('pixels'),
+              },
+              ['x', 'y', 'width', 'height'],
+            ),
+            pad: num('crop: room around the box, pixels, or a share of it below 1 (0.15)'),
+            colorTolerance: num('check: a channel difference above this is another color (40)'),
+            force: bool('assemble: write into a folder that holds other files'),
+            allowErrors: bool('assemble: write although the set has errors'),
+          },
+          ['action', 'path'],
+        ),
+        readOnly: false,
+        scope: (a) => (a.action === 'check' ? 'read' : 'edit'),
+        call: async (a) => {
+          const action = need<string>(a, 'action', 'string');
+          const path = this.paths.check(need<string>(a, 'path', 'string'), 'The path');
+          const size = a.size as { width: number; height: number } | undefined;
+          const tolerance = a.colorTolerance as number | undefined;
+          const outPath = () => this.paths.check(need<string>(a, 'out', 'string'), 'The output');
+          /** A written picture, for the reply: at most MAX_IMAGE a side. */
+          const shown = async (file: string) => {
+            const img = decodePng(new Uint8Array(await readFile(file)), file);
+            const s = Math.min(1, MAX_IMAGE / Math.max(img.width, img.height));
+            return s === 1
+              ? encodePng(img)
+              : encodePng(
+                  resampleImage(img, Math.round(img.width * s), Math.round(img.height * s)),
+                );
+          };
+          if (action === 'prepare') {
+            const r = await layers.prepare(path, outPath(), {
+              ...size,
+              margin: a.margin as number | undefined,
+            });
+            return new WithImages(r, [
+              { label: `the base picture, ${r.out}`, png: await shown(r.out) },
+            ]);
+          }
+          if (action === 'crop') {
+            const box = need<Box>(a, 'box', 'object');
+            const r = await layers.crop(path, box, outPath(), {
+              ...size,
+              pad: a.pad as number | undefined,
+            });
+            return new WithImages(r, [
+              { label: `the close-up, ${r.out}`, png: await shown(r.out) },
+            ]);
+          }
+          if (action === 'check') {
+            const r = await layers.check(path, { colorTolerance: tolerance, maxSize: MAX_IMAGE });
+            return new WithImages(r.report, [
+              { label: 'the layers together', png: r.preview },
+              {
+                label:
+                  'over the original: red in no layer, blue outside the original, yellow different',
+                png: r.overlay,
+              },
+            ]);
+          }
+          if (action === 'assemble')
+            return layers.assemble(path, outPath(), {
+              colorTolerance: tolerance,
+              force: a.force === true,
+              allowErrors: a.allowErrors === true,
+            });
+          throw new MochiError('E_SCHEMA', `Unknown action "${action}".`, { path: 'args.action' });
+        },
+      },
+      {
         name: 'mochi_export',
         title: 'Export',
         description:
@@ -837,7 +930,7 @@ export class MochiMcpServer {
           },
           serverInfo: { name: SERVER_NAME, title: 'Mochi Maker', version: SERVER_VERSION },
           instructions:
-            'Mochi Maker edits models for Live2D Cubism-compatible apps through commands. Start with mochi://docs/getting-started, then mochi_project and mochi_describe. Changes go through mochi_run, which is atomic and undoable.',
+            'Mochi Maker edits models for Live2D Cubism-compatible apps through commands. Start with mochi://docs/getting-started, then mochi_project and mochi_describe. Changes go through mochi_run, which is atomic and undoable. To start from one flat illustration instead of layered art, read mochi://docs/illustration-to-model.',
         };
       }
       case 'notifications/initialized':

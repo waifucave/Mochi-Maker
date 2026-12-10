@@ -1,0 +1,342 @@
+# From one illustration to a model
+
+A workflow for an agent: start from a single flat character illustration, split it into layers
+with an image model, bring the layers into Mochi Maker, rig them, check the result by renders, and
+export a model.
+
+**Who does what.** The image model is the agent's own tool. Mochi Maker has no image model in it,
+no provider's SDK, no key and no network call; it never sees the model. What Mochi Maker adds are
+the tools around the splitting, which make each stage checkable and repeatable
+(`mochi-maker layers …`, the MCP tool `mochi_layers`, `layers` in `@mochi-maker/api`; reference in
+[art.md](art.md#layer-sets-art-split-from-one-illustration)), and everything after it: import,
+rigging, renders and export. Any image model that can take a picture and return a **transparent
+layer** works.
+
+The MCP server gives the short form of this page as the resource
+`mochi://docs/illustration-to-model`, and the prompt `illustration_to_model` starts it.
+
+## Before you start
+
+**The person decides, and pays.** Image calls cost money and time.
+
+- Try **one layer** before any batch, and show it.
+- Before a batch, say **how many calls** it is and **what it will cost, roughly**, and wait for
+  the person's yes. A whole character is about 20 to 25 calls (the budget is at the end).
+- Keys stay out of files, commands and chat. The agent's own tooling holds them.
+- Use only an illustration the person gave you or made for this, and say so if you are not sure
+  it is theirs to use.
+
+**The same request gives different results on different runs.** So nothing a model returns is
+trusted until it is checked, every time, and a bad result is asked for again rather than patched
+around. After three tries at one layer, stop and ask the person: change the request, change the
+plan (keep that part unsplit), or paint it by hand.
+
+**A working folder** holds everything, inside a directory the agent may use:
+
+```
+work/
+  source.png          the illustration as given
+  base.png            stage 1: prepared; every layer is checked against it
+  layerset.json       the layers, bottom to top (stages 2 and 3)
+  hair-back.png …     one file per layer, as returned
+  face.png            a close-up, with face.crop.json next to it (stage 3)
+  layers/             stage 4: assembled for import
+  Character.mochi/    stage 5: the project
+  export/             stage 8
+```
+
+## 1. Prepare the base image
+
+The base image decides most of the quality: every layer is cut from it and checked against it.
+
+1. **Remove the background.** The picture must be the character alone on a transparent
+   background. Use the image model, or any background remover; look at the result on a dark and
+   on a light backdrop for a halo.
+2. **Soften harsh lighting on the face, if there is any** (a hard shadow across the face, strong
+   rim light). Split layers carry their lighting with them, and a shadow that crossed two parts
+   breaks when they move. Ask the model for two or three candidates with flatter, even light and
+   let the person choose. This changes their picture, so it is their decision. Skip it if the
+   light is already even.
+3. **Fit the canvas to the size the model returns.** Models return a few fixed sizes. Make one
+   call, read the size of what comes back, and prepare the base at exactly that size, so that
+   nothing is rescaled between calls:
+
+   ```sh
+   mochi-maker layers prepare work/source.png --out work/base.png --size 1024x1536
+   ```
+
+   ```json
+   mochi_layers { "action": "prepare", "path": "…/work/source.png", "out": "…/work/base.png",
+                  "size": { "width": 1024, "height": 1536 } }
+   ```
+
+   It trims the transparent border, adds a small margin, centers the character and scales it to
+   the size. It reports `opaque` when the picture has no transparent pixels (the background is
+   still there), and warns when it had to enlarge the picture much.
+
+**Check:** `base.png` has the model's size; the character is whole, with room around it; the
+person has seen it and agrees it is the picture to build from.
+
+## 2. Split into a few big layers
+
+Fewer layers line up better. With many layers, outlines drift apart and the drawing style changes
+from one to the next. Start with **four to six**:
+
+| Layer | Role | What to ask for |
+|---|---|---|
+| Back hair | `hairBack` | all hair behind the head and shoulders, as **one complete mass**, painted also where the head hides it |
+| Body | `body` | the body without any hair and without the clothes that will be separate: head, face, neck, torso, limbs; skin painted where hair or clothes hid it |
+| Clothes | `clothes` | the clothes, complete |
+| Front hair | `hairFront` | the hair in front of the face: bangs and side locks |
+| Accessories | `accessory` | ribbons, hats, glasses, only if the picture has them |
+
+**One transparent layer per call, on the same canvas, at the same position and scale.** Give the
+model `base.png` and ask, in your own words, along these lines:
+
+> This is a character on a transparent background. Return only *the back hair*: all of the hair
+> that is behind the head and the shoulders, as one complete shape, painted also where the head
+> covers it. Everything else must be fully transparent. Keep it exactly where it is in the
+> picture and at the same size, on the same canvas; do not move it, enlarge it, center it or crop
+> it. Keep the line work and the colors as they are.
+
+Do not ask for «everything else in one flat color» to key out afterwards: that was unreliable.
+Ask for transparency, and use a model and a setting that return an alpha channel.
+
+List what comes back in `layerset.json`, bottom to top:
+
+```json
+{
+  "original": "base.png",
+  "layers": [
+    { "file": "hair-back.png",  "name": "Hair back",  "role": "hairBack" },
+    { "file": "body.png",       "name": "Body",       "role": "body" },
+    { "file": "clothes.png",    "name": "Clothes",    "role": "clothes" },
+    { "file": "hair-front.png", "name": "Hair front", "role": "hairFront", "group": "Head" }
+  ]
+}
+```
+
+**Check after the first layer, and again after each one:**
+
+```sh
+mochi-maker layers check work --overlay work/overlay.png
+```
+
+```json
+mochi_layers { "action": "check", "path": "…/work" }
+```
+
+The report names each problem and its layer; the overlay shows the layers together over the
+original, with what no layer covers in red, what lies outside the original in blue and what
+differs in yellow. Until every layer is in, `uncovered` is expected; the rest should be clean.
+
+| Finding | What happened | What to do |
+|---|---|---|
+| `opaque` | no transparent pixels: a whole picture, or a flat background | ask again for a transparent layer |
+| `size` | not the base's size: rescaled or cropped on the way | fix stage 1.3; ask again |
+| `wholePicture` | nearly the whole character is in the layer | ask again, naming what must not be in it |
+| `canvasBounds`, `leftovers`, `haze` | bounds are the whole canvas, specks, a faint veil | look at it on a dark backdrop; erase, or ask again |
+| `shifted` | fits the original better moved by (x, y) | ask again on the same canvas; or move it back by that offset |
+| `mismatch` | its visible pixels differ and moving does not help: redrawn, enlarged, recolored | compare with the base; ask again |
+| `outside` | shows where the original has nothing | too large or out of place; ask again |
+| `crownRing` | the back hair is larger than the head at the crown: it shows as a ring behind the front hair | ask for the back hair at the original's outline, or trim it |
+| `duplicate` | the same picture is in two layers: a double outline when one moves | keep it in one (stage 3, «the layer below») |
+| `uncovered`, `differs` | the original has something that is in no layer | a layer is missing or cut too tight |
+
+Also look yourself: the tools compare pixels, not drawing. Is the line weight the same in every
+layer? Did a face come back with other eyes?
+
+**Assemble and import the big layers now** (stages 4 and 5) and render them once, before
+splitting further. Problems are cheapest here.
+
+## 3. Split only what must move
+
+A layer that nothing will drive should not be split. Decide the parameters first, then the
+layers they need:
+
+| To move | Layers | Roles |
+|---|---|---|
+| Blink, gaze | per eye: white, iris (complete), highlight, lashes and lid line | `eyeWhiteL`, `irisL`, `highlightL`, `lashesL` (and `R`) |
+| Brows | each brow | `browL`, `browR` |
+| Mouth | whole-mouth variants: closed, half open, wide, smile, round | `mouth`, one visible, the others `"visible": false` |
+| Arms | each arm that will swing | `armL`, `armR` |
+| Skirt, long hair | the skirt; each long strand or tail | `skirt`, `hairStrand` |
+
+«L» is the character's own left, which is the right of the picture.
+
+**Face, eyes and mouth come from close-ups,** never from the full picture: asked for «the face
+only» on the full picture, a model tends to blow the face up to the whole canvas. Cut the
+close-up with the tool, which records where it came from:
+
+```sh
+mochi-maker layers crop work/base.png --box 380,210,260,240 --size 1024x1024 --out work/face.png
+```
+
+```json
+mochi_layers { "action": "crop", "path": "…/work/base.png", "out": "…/work/face.png",
+               "box": { "x": 380, "y": 210, "width": 260, "height": 240 },
+               "size": { "width": 1024, "height": 1024 } }
+```
+
+It adds room around the box, widens it to the size's shape and enlarges it. Give the model
+`face.png` and ask for one layer per call, as before («return only the iris of the eye on the
+right of the picture, complete, also the part the lids cover; everything else transparent; same
+place, same size»). Name the close-up's record on each layer split from it, and the tool puts the
+layer back on the base's canvas:
+
+```json
+{ "file": "iris-l.png", "name": "Iris L", "role": "irisL", "group": "Head/Eye L", "crop": "face.crop.json" }
+```
+
+One close-up of the whole face serves both eyes, the brows and the mouth; cut a tighter one per
+eye if the parts come back soft.
+
+**Mouth interiors fail.** Tongue and teeth as separate parts do not come back usable. Ask for the
+**whole mouth** in each shape instead, each a layer of its own in the same place: closed, half
+open, wide open, smile, round. One is visible (the one the picture has); the others are listed
+with `"visible": false`, and the rig shows one at a time.
+
+**Arms** asked for alone often come back as an enlarged fragment. Ask on the full picture, by
+region: «return only the arm on the left of the picture, from the shoulder to the fingertips,
+complete where the body covers it».
+
+**The layer below.** When a part moves, what is under it shows. After splitting eyes and mouth
+from the face, the body layer still has them painted on, and `check` reports `duplicate`. Ask for
+the layer below again without them («the same face with the eyes and the mouth removed, skin
+painted where they were; change nothing else»), from the same close-up, and list it as a layer of
+its own (`face`) above `body` and below the eyes: it hides the face painted on the body for good,
+and `duplicate` goes away. The same goes for an arm cut from the body, and for hair: the same
+hair in two layers gives a double outline when the head turns.
+
+**Small eyes are not segmented by color.** Thresholds on color are not reliable for cutting eye
+parts out of a small face. Ask the model for each part, from the close-up.
+
+**Check** after each layer. New here: `inside` (an eye outside the face, an iris outside its eye:
+it came back at another place or size), `side` (left and right named the wrong way round) and
+`order` (the list runs bottom to top: face, eye white, iris, highlight, lashes).
+
+## 4. Assemble
+
+When `check` has no errors, and the warnings are understood:
+
+```sh
+mochi-maker layers assemble work --out work/layers
+```
+
+```json
+mochi_layers { "action": "assemble", "path": "…/work", "out": "…/work/layers" }
+```
+
+It writes each layer trimmed, with its position, name, group, visibility and order, as a PNG
+folder with `layers.json`. A set with errors is refused (`--allow-errors` overrides, for looking
+at a set that is not done). Names matter: meshes are named after their layers (`Iris L` becomes
+`ArtMesh_Iris_L`), and a later re-import finds layers by name.
+
+## 5. Import
+
+```sh
+mochi-maker new work/Character.mochi
+mochi-maker import work/Character.mochi work/layers --include-hidden
+```
+
+```json
+mochi_project    { "action": "new", "path": "…/work/Character.mochi" }
+mochi_import_art { "path": "…/work/layers", "options": { "includeHidden": true } }
+```
+
+`includeHidden` gives the hidden mouth variants meshes too. The canvas takes the base's size;
+groups become parts; every layer gets a mesh.
+
+**When a layer changes later** (asked for again, or one more part split off): update the set,
+check, assemble into the same folder, and re-import. Meshes and their rig stay
+([art.md](art.md#re-importing-changed-art)):
+
+```json
+mochi_reimport_art { "path": "…/work/layers" }
+```
+
+## 6. Rig
+
+With the commands that exist ([guide/agent.md](guide/agent.md) builds a small model this way, and
+the prompts `rig_blink` and `head_angle_x` list the steps for an eye and a head turn). Use the
+standard parameter IDs (`mochi://standard/parameters`), so that apps and face tracking know the
+model.
+
+| Parameter | Layers | How |
+|---|---|---|
+| `ParamAngleZ` | everything of the head | a rotation deformer at the neck; `mesh.reparent` each head mesh into it; ±10° at ±30 |
+| `ParamAngleX`, `ParamAngleY` | the head | a warp over the head inside the rotation; shift the far side's columns less than the near side's |
+| `ParamEyeLOpen`, `ParamEyeROpen` | white, iris, highlight, lashes | at 0, bring the upper vertices down onto the lower ones (`mesh.moveVertices`); clip the iris and the highlight to the white (`mesh.setClip`); Eye blink group |
+| `ParamEyeBallX`, `ParamEyeBallY` | iris, highlight | move them a few pixels at −1 and 1 (`keyform.moveInCanvas`) |
+| `ParamMouthOpenY` | the mouth variants | opacity keys: closed at 0, half open at 0.5, wide at 1 (`keyform.set` with `opacity`); Lip sync group |
+| `ParamMouthForm` | smile and round variants | opacity keys at 1 and −1, or a small warp |
+| `ParamHairFront`, `ParamHairBack` | front hair, back hair, strands | a rotation near the roots, ±8°; a physics setting driven by the head's angle |
+| `ParamBodyAngleZ`, `ParamBreath` | body, clothes | a rotation at the hips; a warp that lifts the chest slightly |
+| `ParamArmLA`, `ParamArmRA` | arms | a rotation at each shoulder |
+
+Each `mochi_run` is one undoable step. Rig one thing, render it, then the next.
+
+**Still by hand.** Every row above is several commands that an agent writes out, with positions
+read from the meshes: the rotation's origin, the warp's rectangle, which vertices are the upper
+lid. For a set with the standard roles this could be one command that makes a starting rig; it
+does not exist yet.
+
+## 7. Check
+
+Look at the model, pose by pose. This is where a split that passed the pixel checks still shows
+its faults.
+
+```json
+mochi_validate { "targetVersion": "auto" }
+mochi_render   { }
+mochi_sweep    { "parameter": "@param:ParamAngleX", "steps": 5 }
+mochi_sweep    { "parameter": "@param:ParamEyeLOpen", "around": "@mesh:ArtMesh_Eye_white_L" }
+```
+
+- **At rest,** the render should be the base image. Compare them side by side.
+- **Head turn and tilt:** a double outline around the hair (the same hair in two layers); a ring
+  of back hair above the crown; a gap between head and neck; the face sliding out from under the
+  front hair.
+- **Blink:** skin or a second eye under the closing eye (the layer below still has the eye); the
+  iris showing outside the white (clip it).
+- **Mouth:** two mouths at once at a key between variants; a variant that jumps (it was returned
+  slightly moved: `check` should have said `shifted`).
+- **Hair and physics:** gaps where a strand swings away from the mass behind it.
+
+A fault that comes from the layers is fixed in the layers: ask for the layer again, check,
+assemble, `mochi_reimport_art`. Do not rig around it.
+
+## 8. Export
+
+```json
+mochi_project { "action": "save" }
+mochi_export  { "out": "…/work/export", "mocVersion": "auto" }
+```
+
+Report to the person: what was split and how many image calls it took, what the checks and the
+renders showed, what is still rough, and where the model is.
+
+## The budget, to state before a batch
+
+| Stage | Calls |
+|---|---|
+| Background removal; lighting candidates if needed | 1; 2 or 3 |
+| Big layers | 4 to 6 |
+| Eyes: four parts each | 8 |
+| Brows | 2 |
+| Mouth variants | 4 or 5 |
+| The layer below, without eyes and mouth | 1 |
+| Arms, skirt, strands, as the rig needs | 0 to 6 |
+| Asked again (plan for one in four) | 5 or so |
+
+About 20 to 25 calls for a whole character; multiply by your model's price per image for the
+estimate. Tell the person the number and the estimate, and wait for their yes.
+
+## What is known, and how
+
+The facts this workflow rests on come from people doing this with current image models: one
+transparent layer per call on the same canvas works, and keying out a flat color does not; the
+base image decides most of the quality; fewer layers line up better; face parts need close-ups;
+mouth interiors fail while whole-mouth variants work; the same request gives different results.
+The checks are tested on Mochi Maker's own example art, flattened and split again in code, well
+and badly (`packages/art/test/layerset.test.ts`); no test calls an image model.

@@ -1,6 +1,98 @@
 /** Documentation resources, `mochi://docs/{topic}` (agent API design 3.2). */
 import { describeCommand, errorCodes } from '@mochi-maker/core';
 
+/** The stages of the illustration workflow, as docs/illustration.md numbers them. */
+export const ILLUSTRATION_STAGES = [
+  'Prepare the base image',
+  'Split into a few big layers',
+  'Split only what must move',
+  'Assemble',
+  'Import',
+  'Rig',
+  'Check',
+  'Export',
+] as const;
+
+const ILLUSTRATION = `# From one illustration to a model
+
+You split a flat character illustration into transparent layers with an image model of your own,
+and Mochi Maker checks, imports, rigs, renders and exports. Mochi Maker calls no image model and
+no network: the model, its key and its cost are yours and the person's. docs/illustration.md in
+the repository is the long form of this page.
+
+Rules:
+- Try ONE layer and show it before any batch. Before a batch, tell the person how many image
+  calls it is and roughly what it costs, and wait for their yes (a whole character: 20 to 25).
+- The same request gives different results on different runs: check every result with
+  mochi_layers { action: "check" } and look at it. Ask again rather than patch; after three tries
+  at one layer, ask the person.
+- Keys stay out of files and chat. Use only a picture the person gave you or made for this.
+- One transparent layer per call, on the same canvas, at the same position and scale. Do not ask
+  for a flat background color to key out.
+
+Work in one folder inside an allowed directory: source.png, base.png, layerset.json, one PNG per
+layer, layers/ (assembled), the project, export/.
+
+## 1. ${ILLUSTRATION_STAGES[0]}
+Remove the background (transparent). If the light on the face is harsh, get two or three softer
+candidates and let the person choose. Find the size your model returns (one call), then
+mochi_layers { action: "prepare", path: source.png, out: base.png, size: { width, height } }:
+it trims, centers and scales to exactly that size, so nothing is rescaled between calls. The
+finding "opaque" means the background is still there.
+
+## 2. ${ILLUSTRATION_STAGES[1]}
+Four to six, each one call on base.png: back hair as one complete mass (role hairBack), the body
+without hair (body), clothes (clothes), front hair (hairFront), accessories (accessory). Ask:
+"Return only <the part>, complete where other things hide it. Everything else fully transparent.
+Same place, same size, same canvas; do not move, enlarge, center or crop it. Keep lines and
+colors." Write layerset.json: { "original": "base.png", "layers": [{ "file", "name", "role",
+"group"? }] }, bottom to top. Check after the first layer and after each one. Then assemble,
+import and render once before going on.
+
+## 3. ${ILLUSTRATION_STAGES[2]}
+Decide the parameters first; a layer nothing drives is not split. Eyes: white, iris (complete),
+highlight, lashes (eyeWhiteL, irisL, highlightL, lashesL and R; L is the character's left, the
+picture's right). Brows. Mouth: whole-mouth variants (closed, half open, wide, smile, round), role
+mouth, one visible and the others "visible": false; tongue and teeth as separate parts fail. Arms:
+ask on the full picture, by region. Skirt, long strands.
+Face parts come from a close-up, never from the full picture: mochi_layers { action: "crop",
+path: base.png, box, size, out: face.png } writes face.png and face.crop.json; split from
+face.png, and give each such layer "crop": "face.crop.json" so it is put back in place.
+What is under a moving part shows: after the eyes and mouth are split, ask for the face without
+them and list it as a layer (face) above body and below the eyes.
+
+## 4. ${ILLUSTRATION_STAGES[3]}
+mochi_layers { action: "check", path: folder } until no errors; then
+mochi_layers { action: "assemble", path: folder, out: folder/layers }.
+Findings: opaque, size, wholePicture (not cut out); canvasBounds, leftovers, haze (leftovers in
+it); shifted (gives the offset), mismatch, outside, crownRing (does not line up with the
+original); duplicate (the same picture in two layers: a double when one moves); inside, side,
+order (a part away from where it belongs); uncovered, differs (something of the original is in no
+layer). Each names its layer and says what to do.
+
+## 5. ${ILLUSTRATION_STAGES[4]}
+mochi_project { action: "new", path } then mochi_import_art { path: folder/layers, options:
+{ includeHidden: true } }. Meshes are named after layers (ArtMesh_Iris_L). After a layer changes:
+check, assemble into the same folder, mochi_reimport_art; the rig stays.
+
+## 6. ${ILLUSTRATION_STAGES[5]}
+Standard parameter IDs (mochi://standard/parameters). Head: a rotation at the neck for
+ParamAngleZ, a warp inside it for ParamAngleX and ParamAngleY (prompt head_angle_x). Eyes:
+ParamEyeLOpen and ParamEyeROpen close the lids (prompt rig_blink); clip iris and highlight to the
+white (mesh.setClip); ParamEyeBallX and ParamEyeBallY move the iris. Mouth: opacity keys over the
+variants on ParamMouthOpenY and ParamMouthForm. Hair: rotations with physics. One mochi_run per
+thing, then render it.
+
+## 7. ${ILLUSTRATION_STAGES[6]}
+mochi_validate { targetVersion: "auto" }; mochi_render at rest (it should be the base image);
+mochi_sweep each parameter. Look for: a double outline (the same hair or eye in two layers), a
+ring of back hair at the crown, skin or a second eye under a closing eye, gaps where parts part.
+Fix layer faults in the layers (ask again, check, assemble, re-import), not in the rig.
+
+## 8. ${ILLUSTRATION_STAGES[7]}
+mochi_project { action: "save" }; mochi_export { out, mocVersion: "auto" }. Tell the person what
+was split, how many image calls it took, what the checks and renders showed and what is rough.`;
+
 const TOPICS: Record<string, { title: string; text: () => string }> = {
   'getting-started': {
     title: 'Getting started',
@@ -62,6 +154,10 @@ opacity, draw order and colors need version 5.`,
   the project's minimum (project.setExportSettings minimumVersion).
 - A version that cannot carry the model is refused; each problem names the object, what needs the
   higher version, and a fix.`,
+  },
+  'illustration-to-model': {
+    title: 'From one illustration to a model: splitting into layers with an image model',
+    text: () => ILLUSTRATION,
   },
   errors: {
     title: 'Error codes',

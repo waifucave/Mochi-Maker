@@ -30,6 +30,20 @@ export {
 } from './history.js';
 export { contactSheet, difference, type DiffMetrics } from './images.js';
 export { openPackRenderer } from './conformance.js';
+export { layers, type LayerCheck } from './layers.js';
+export {
+  LAYER_ROLES,
+  type AssembleResult,
+  type Box,
+  type CheckOptions,
+  type CropOptions,
+  type CropRecord,
+  type Finding,
+  type LayerSetEntry,
+  type LayerSetFile,
+  type LayerSetReport,
+  type PrepareOptions,
+} from '@mochi-maker/art';
 export { readModelFolder, type ModelFolder } from './modelfolder.js';
 /** Mochi Maker's version (the API's, as every package's). */
 export { VERSION } from '@mochi-maker/core';

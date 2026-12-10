@@ -1,4 +1,6 @@
 /** MCP prompts: tested workflows as step lists over the tools (agent API design 3.3). */
+import { ILLUSTRATION_STAGES } from './docs.js';
+
 export interface PromptDef {
   name: string;
   description: string;
@@ -87,6 +89,48 @@ export const PROMPTS: PromptDef[] = [
    motion.setEvents for timed events.
 5. mochi_validate, then mochi_export and check the files; the motion order (motion.reorder) decides
    group indexes and idle playback.`,
+  },
+  {
+    name: 'illustration_to_model',
+    description:
+      'From one flat character illustration to a model: split it into layers with your own image model, check, import, rig, render, export.',
+    arguments: [
+      {
+        name: 'image',
+        description: 'The illustration, a PNG in an allowed directory',
+        required: true,
+      },
+      {
+        name: 'folder',
+        description: 'A working folder inside an allowed directory (default: next to the image)',
+        required: false,
+      },
+    ],
+    text: (a) => {
+      const dir = a.folder || `${a.image!.replace(/[\\/][^\\/]*$/, '')}/work`;
+      return `Make a model from the illustration ${a.image}, working in ${dir}. Read
+mochi://docs/illustration-to-model first and follow its stages; Mochi Maker calls no image model,
+you do. The person approves every batch of image calls: say how many and roughly what they cost,
+and wait.
+1. ${ILLUSTRATION_STAGES[0]}: remove the background; then mochi_layers { action: "prepare",
+   path: "${a.image}", out: "${dir}/base.png", size: the size your image model returns }.
+2. ${ILLUSTRATION_STAGES[1]}: back hair, body, clothes, front hair, accessories; one transparent
+   layer per call on base.png, same canvas, same place. Try one layer and show it before the
+   rest. List them in ${dir}/layerset.json and run mochi_layers { action: "check", path: "${dir}" }
+   after each.
+3. ${ILLUSTRATION_STAGES[2]}: eye parts, brows and mouth variants from a close-up
+   (mochi_layers { action: "crop" }), arms and long hair from the full picture; then the face
+   without eyes and mouth as a layer below them.
+4. ${ILLUSTRATION_STAGES[3]}: check until no errors, then mochi_layers { action: "assemble",
+   path: "${dir}", out: "${dir}/layers" }.
+5. ${ILLUSTRATION_STAGES[4]}: mochi_project { action: "new" }, mochi_import_art { path:
+   "${dir}/layers", options: { includeHidden: true } }.
+6. ${ILLUSTRATION_STAGES[5]}: standard parameters; head rotation and warp, blink, gaze, mouth
+   variants by opacity, hair with physics. One mochi_run per thing.
+7. ${ILLUSTRATION_STAGES[6]}: mochi_validate, mochi_render at rest against base.png, mochi_sweep
+   per parameter. A fault in the layers is fixed in the layers, then mochi_reimport_art.
+8. ${ILLUSTRATION_STAGES[7]}: save, mochi_export, and report the calls used and what is rough.`;
+    },
   },
   {
     name: 'export_model',

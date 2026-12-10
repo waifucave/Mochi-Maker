@@ -52,6 +52,7 @@ import {
   REPORT_FILE,
   openPackRenderer,
   Project,
+  layers,
 } from '@mochi-maker/api';
 
 const fs = new NodeFileSystem();
@@ -106,6 +107,10 @@ const VALUE_OPTIONS = new Set([
   'draw-order',
   'parameters',
   'physics',
+  'box',
+  'pad',
+  'size',
+  'overlay',
 ]);
 
 export function parseArgs(argv: string[]): Parsed {
@@ -437,6 +442,99 @@ async function cmdApplyTemplate(p: Parsed): Promise<number> {
     ].join('\n'),
   );
   return 0;
+}
+
+/** "1024x1536" as a size. */
+function parseSize(v: string | undefined): { width: number; height: number } | undefined {
+  if (v === undefined) return undefined;
+  const m = /^(\d+)x(\d+)$/i.exec(v);
+  if (!m) throw new UsageError('--size is WIDTHxHEIGHT, for example 1024x1536');
+  return { width: Number(m[1]), height: Number(m[2]) };
+}
+
+/**
+ * The tools around splitting one illustration into layers (docs/illustration.md): the base
+ * picture, close-ups, checking a set and assembling it for `import`.
+ */
+async function cmdLayers(p: Parsed): Promise<number> {
+  const usage = `layers prepare <picture.png> --out <base.png> [--size WxH] [--margin 0.04]
+       mochi-maker layers crop <picture.png> --box X,Y,W,H --out <close-up.png> [--pad N] [--size WxH]
+       mochi-maker layers check <set folder|layerset.json> [--overlay out.png] [--preview out.png]
+       mochi-maker layers assemble <set folder|layerset.json> --out <folder> [--force] [--allow-errors]`;
+  const [, action, path] = need(p, 3, usage);
+  const number = (name: string) => {
+    const v = opt(p, name);
+    if (v === undefined) return undefined;
+    if (!Number.isFinite(Number(v))) throw new UsageError(`--${name} is a number`);
+    return Number(v);
+  };
+  const target = () => {
+    const v = opt(p, 'out');
+    if (!v) throw new UsageError(`layers ${action} needs --out`);
+    return v;
+  };
+  const lines = (findings: { severity: string; message: string; check: string }[]) =>
+    findings.map((f) => `  ${f.severity}: ${f.message} [${f.check}]`);
+  if (action === 'prepare') {
+    const r = await layers.prepare(path!, target(), {
+      ...parseSize(opt(p, 'size')),
+      margin: number('margin'),
+    });
+    out(p, r, () =>
+      [
+        `Wrote ${r.out} (${r.width} × ${r.height}): the picture's ${r.content.width} × ${r.content.height} pixels at scale ${r.scale}.`,
+        ...lines(r.findings),
+      ].join('\n'),
+    );
+    return r.findings.some((f) => f.severity === 'error') ? 1 : 0;
+  }
+  if (action === 'crop') {
+    const b = (opt(p, 'box') ?? '').split(',').map(Number);
+    if (b.length !== 4 || b.some((v) => !Number.isFinite(v)))
+      throw new UsageError('layers crop needs --box X,Y,WIDTH,HEIGHT in the picture’s pixels');
+    const r = await layers.crop(
+      path!,
+      { x: b[0]!, y: b[1]!, width: b[2]!, height: b[3]! },
+      target(),
+      { ...parseSize(opt(p, 'size')), pad: number('pad') },
+    );
+    out(
+      p,
+      r,
+      () =>
+        `Wrote ${r.out} (${r.width} × ${r.height}) and ${r.record}: the picture's box ${r.box.width} × ${r.box.height} at (${r.box.x}, ${r.box.y}), scale ${r.scale}.`,
+    );
+    return 0;
+  }
+  if (action === 'check') {
+    const r = await layers.check(path!);
+    if (opt(p, 'overlay')) await fs.writeBytes(opt(p, 'overlay')!, r.overlay);
+    if (opt(p, 'preview')) await fs.writeBytes(opt(p, 'preview')!, r.preview);
+    const { report } = r;
+    const errors = report.findings.filter((f) => f.severity === 'error').length;
+    out(p, report, () =>
+      [
+        `${report.layers.length} layer(s) on a ${report.canvas.width} × ${report.canvas.height} canvas; they cover ${(report.coverage.covered * 100).toFixed(1)} % of the original.`,
+        ...lines(report.findings),
+        `${errors} error(s), ${report.findings.length - errors} warning(s).`,
+      ].join('\n'),
+    );
+    return report.ok ? 0 : 1;
+  }
+  if (action === 'assemble') {
+    const r = await layers.assemble(path!, target(), {
+      force: p.flags.has('force'),
+      allowErrors: p.flags.has('allow-errors'),
+    });
+    out(p, r, () =>
+      [
+        `Wrote ${r.layers.length} layer(s) and layers.json to ${r.out}; import it with: mochi-maker import <project> ${r.out}`,
+        ...lines(r.report.findings),
+      ].join('\n'),
+    );
+    return 0;
+  }
+  throw new UsageError(`usage: mochi-maker ${usage}`);
 }
 
 function parseWhere(list: string[] | undefined): Record<string, unknown> | undefined {
@@ -862,6 +960,10 @@ Usage:
   mochi-maker export-template <project> --out <file.mochitemplate> [--name N] [--description D] [--author A] [--no-physics]
   mochi-maker apply-template <project> <file.mochitemplate> [--targets ref,…] [--parameters merge|add] [--physics merge|add|none] [--dry-run]
   mochi-maker reimport <project> <file.psd|file.ora|file.png|folder> [--no-add] [--preview out.png] [--dry-run]
+  mochi-maker layers prepare <picture.png> --out <base.png> [--size WxH] [--margin 0.04]   (one illustration, split into layers: docs/illustration.md)
+  mochi-maker layers crop <picture.png> --box X,Y,W,H --out <close-up.png> [--pad N] [--size WxH]
+  mochi-maker layers check <set folder|layerset.json> [--overlay out.png] [--preview out.png]
+  mochi-maker layers assemble <set folder|layerset.json> --out <folder> [--force] [--allow-errors]
   mochi-maker query <project> [kind] [--where field=value] [--fields a,b] [--limit N] [--offset N]
   mochi-maker get <project> <ref>
   mochi-maker validate <project> [--export] [--target-version auto|3|4|5]
@@ -882,6 +984,7 @@ const COMMAND_TABLE: Record<string, (p: Parsed) => Promise<number>> = {
   run: cmdRun,
   import: cmdImport,
   reimport: cmdReimport,
+  layers: cmdLayers,
   'import-physics': cmdImportPhysics,
   'import-model': cmdImportModel,
   'export-template': cmdExportTemplate,
