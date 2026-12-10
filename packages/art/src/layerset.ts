@@ -89,6 +89,16 @@ export interface LayerSetEntry {
   box?: Box;
   /** A crop record written by `cropCloseUp` (a `.crop.json` in the set's folder), instead of `box`. */
   crop?: string;
+  /**
+   * Only this area of the canvas is kept; the rest of the file is dropped. For one file that
+   * holds two parts (both eyes, split into left and right), and for a part cut out of a whole
+   * picture (a mouth variant from a close-up that came back complete).
+   */
+  keep?: Box;
+  /** With `keep`: pixels over which the cut's edge fades out, inside the area (default 0). */
+  feather?: number;
+  /** Names of other layers whose pixels are removed from this one (hair that is also in another layer). */
+  without?: string[];
   /** False for a layer that is kept but not shown (a mouth variant); default true. */
   visible?: boolean;
   opacity?: number;
@@ -849,6 +859,18 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
       if (e[k] !== undefined && typeof e[k] !== 'string') wrong(k, 'a string');
     for (const k of ['visible', 'clipped'] as const)
       if (e[k] !== undefined && typeof e[k] !== 'boolean') wrong(k, 'true or false');
+    if (e.keep !== undefined && !isBox(e.keep))
+      wrong('keep', 'a box {"x", "y", "width", "height"} on the original\'s canvas');
+    if (
+      e.feather !== undefined &&
+      (typeof e.feather !== 'number' || !(e.feather >= 0 && e.feather <= 256))
+    )
+      wrong('feather', 'a number of pixels from 0 to 256');
+    if (
+      e.without !== undefined &&
+      (!Array.isArray(e.without) || e.without.some((n) => typeof n !== 'string'))
+    )
+      wrong('without', 'a list of layer names');
     if (
       e.opacity !== undefined &&
       (typeof e.opacity !== 'number' || !(e.opacity >= 0 && e.opacity <= 1))
@@ -936,7 +958,8 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
     );
     placed.fileSize = { width: img.width, height: img.height };
     const tr = transparency(img);
-    if (tr.share < 0.001) {
+    // A whole picture is what a cut-out area is taken from; without one it is not a layer.
+    if (tr.share < 0.001 && e.keep === undefined) {
       findings.push({
         check: 'opaque',
         severity: 'error',
@@ -978,6 +1001,18 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
       bx === 0 && by === 0 && fitted.width === W && fitted.height === H
         ? fitted
         : cropImage(fitted, { x: -bx, y: -by, width: W, height: H });
+    if (e.keep !== undefined) {
+      const k = wholeBox(e.keep, `${file}: layer "${name}"'s keep`, 'keep');
+      const f = Math.min(e.feather ?? 0, k.width / 2, k.height / 2);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          // How far inside the area the pixel is, from its nearest edge.
+          const depth = Math.min(x - k.x, k.x + k.width - 1 - x, y - k.y, k.y + k.height - 1 - y);
+          const i = 4 * (y * W + x) + 3;
+          if (depth < 0) on.data[i] = 0;
+          else if (depth < f) on.data[i] = Math.round((on.data[i]! * (depth + 0.5)) / f);
+        }
+    }
     const trimmed = trimImage(on);
     if (!trimmed) {
       findings.push({
@@ -991,6 +1026,44 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
     placed.x = trimmed.x;
     placed.y = trimmed.y;
     placed.image = trimmed.image;
+  }
+  // Pixels of other layers taken out of a layer, with a few pixels around them.
+  const grown = new Map<string, Uint8Array>();
+  const reach = Math.max(2, Math.round(Math.max(W, H) * 0.004));
+  for (const [i, e] of json.layers.entries()) {
+    const l = layers[i]!;
+    if (!e.without?.length || !l.image) continue;
+    const full = cropImage(l.image, { x: -l.x, y: -l.y, width: W, height: H });
+    for (const other of e.without) {
+      const o = layers.find((x) => x.name === other);
+      if (!o || o === l)
+        throw new MochiError(
+          'E_ASSET_FORMAT',
+          `${file}: layer "${l.name}": "without" names "${other}", which is ${o ? 'the layer itself' : 'not a layer of the set'}.`,
+        );
+      if (!o.image) continue;
+      let mask = grown.get(other);
+      if (!mask) {
+        const on = new Uint8Array(W * H);
+        for (let y = 0; y < o.image.height; y++)
+          for (let x = 0; x < o.image.width; x++)
+            if (o.image.data[4 * (y * o.image.width + x) + 3]! >= FAINT)
+              on[(o.y + y) * W + o.x + x] = 1;
+        grown.set(other, (mask = dilate(on, W, H, reach)));
+      }
+      for (let p = 0; p < W * H; p++) if (mask[p]) full.data[4 * p + 3] = 0;
+    }
+    const t = trimImage(full);
+    l.image = t ? t.image : null;
+    l.x = t ? t.x : 0;
+    l.y = t ? t.y : 0;
+    if (!t)
+      findings.push({
+        check: 'empty',
+        severity: 'error',
+        layer: l.name,
+        message: `"${l.name}" has nothing left without ${e.without.map((n) => `"${n}"`).join(', ')}.`,
+      });
   }
   for (const [name, n] of names)
     if (n > 1)

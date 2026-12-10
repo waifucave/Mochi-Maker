@@ -207,6 +207,18 @@ A box is in whole pixels (fractions are rounded), at most an image's size, and n
 the canvas than 16,384 pixels. Every field is checked: a wrong type, an `opacity` outside 0 to 1
 or a `blendMode` that is not a blend mode's name refuses the set, naming the layer and the field,
 as does a crop record that lacks its canvas, box or size.
+Three fields cut a layer when the set is read, and `assemble` writes the result:
+
+- `keep` (a box on the canvas): only that area of the file is kept. One file that holds both
+  eyes is listed twice, once per side; a variant that came back as a whole picture, changed in
+  one place, is cut to that place (a file with `keep` may be a whole picture; without it, `opaque`
+  is reported).
+- `feather` (pixels, 0 to 256, with `keep`): the cut's edge fades out over that many pixels
+  inside the area, so that a patch of skin around a mouth does not end in a line.
+- `without` (names of other layers): their pixels, with a few pixels around them, are removed
+  from this layer. It is the fix for `duplicate`: hair that is also in another layer, taken out
+  of the one below.
+
 `visible: false` keeps a layer out of the comparison with the original (a mouth variant).
 `opacity`, `blendMode` and `clipped` pass through to the import. Roles: `hairBack`, `body`,
 `clothes`, `face`, `hairFront`, `hairStrand`, `accessory`, `eyeL`, `eyeWhiteL`, `irisL`,

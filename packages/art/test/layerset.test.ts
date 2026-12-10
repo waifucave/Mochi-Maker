@@ -506,6 +506,89 @@ describe('reading a set', () => {
   });
 });
 
+describe('cutting layers in the set', () => {
+  it('splits one file that holds both eyes into left and right', { timeout: WORK }, async () => {
+    const r = await check((ls) => {
+      // Both eyes came back as one layer, as asked for from an eye close-up.
+      const both = layer(ls, 'Eye R');
+      drawImage(both.image, layer(ls, 'Eye L').image, 0, 0, 1);
+      both.entry = { ...both.entry, file: 'eyes.png', keep: { x: 0, y: 0, width: 300, height: H } };
+      const left = layer(ls, 'Eye L');
+      left.image = both.image;
+      left.entry = {
+        ...left.entry,
+        file: 'eyes.png',
+        keep: { x: 300, y: 0, width: 300, height: H },
+      };
+    });
+    expect(r.findings).toEqual([]);
+    expect(r.layers.find((l) => l.name === 'Eye L')!.bounds).toEqual({
+      x: 333,
+      y: 275,
+      width: 44,
+      height: 60,
+    });
+    expect(r.layers.find((l) => l.name === 'Eye R')!.bounds!.x).toBe(223);
+  });
+
+  it('cuts a part out of a whole picture, with a soft edge', { timeout: WORK }, async () => {
+    const fs = new MemoryFileSystem();
+    const layers = mochiLayers();
+    // A variant came back as the whole close-up, changed in one place: opaque, on white.
+    const whole = blankImage(W, H, [255, 255, 255, 255]);
+    drawImage(whole, flatten(mochiLayers()), 0, 0, 1);
+    const at = layers.indexOf(layer(layers, 'Mouth')) + 1;
+    const patch = (entry: object): MochiLayer => ({
+      name: 'Mouth smile',
+      image: whole,
+      entry: { file: 'smile.png', name: 'Mouth smile', role: 'mouth', visible: false, ...entry },
+    });
+    layers.splice(at, 0, patch({ keep: { x: 260, y: 370, width: 80, height: 36 }, feather: 8 }));
+    await writeSet(fs, '/set', layers);
+    const set = await readLayerSet(fs, '/set');
+    expect(checkLayerSet(set).findings).toEqual([]);
+    const cut = set.layers[at]!;
+    expect([cut.x, cut.y, cut.image!.width, cut.image!.height]).toEqual([260, 370, 80, 36]);
+    const alpha = (x: number, y: number) => cut.image!.data[4 * (y * 80 + x) + 3]!;
+    expect(alpha(40, 18)).toBe(255);
+    expect(alpha(0, 18)).toBeLessThan(32);
+    expect(alpha(4, 18)).toBeGreaterThan(100);
+    expect(alpha(4, 18)).toBeLessThan(200);
+    // Without an area to keep, a whole picture is still not a layer.
+    layers[at] = patch({});
+    await writeSet(fs, '/set', layers);
+    expect(
+      find(checkLayerSet(await readLayerSet(fs, '/set')), 'opaque', 'Mouth smile'),
+    ).toBeDefined();
+  });
+
+  it('takes another layer’s pixels out of a layer', { timeout: WORK }, async () => {
+    // The eye was left in the back hair's layer; with no face between them it shows as a double.
+    const twice = (ls: MochiLayer[], without?: string[]) => {
+      const back = layer(ls, 'Hair back');
+      drawImage(back.image, layer(ls, 'Eye L').image, 0, 0, 1);
+      if (without) back.entry = { ...back.entry, without };
+      return ls.filter((l) => l.name !== 'Face');
+    };
+    expect(find(await check((ls) => twice(ls)), 'duplicate')).toBeDefined();
+    const fixed = await check((ls) => twice(ls, ['Eye L']));
+    expect(find(fixed, 'duplicate')).toBeUndefined();
+
+    const fs = new MemoryFileSystem();
+    for (const without of [['Nobody'], ['Hair back']]) {
+      const layers = mochiLayers();
+      layer(layers, 'Hair back').entry.without = without;
+      await writeSet(fs, '/set', layers);
+      await expect(readLayerSet(fs, '/set')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
+    }
+    // Nothing left: said, not crashed on.
+    const layers = mochiLayers();
+    layer(layers, 'Mouth').entry.without = ['Face'];
+    await writeSet(fs, '/set', layers);
+    expect(find(checkLayerSet(await readLayerSet(fs, '/set')), 'empty', 'Mouth')).toBeDefined();
+  });
+});
+
 describe('arguments and files that ask for too much', () => {
   const whole = () => flatten(mochiLayers());
   const code = (f: () => unknown) => {
@@ -612,6 +695,12 @@ describe('arguments and files that ask for too much', () => {
       ['name', {}],
       ['role', ['face']],
       ['crop', 5],
+      ['keep', { x: 0, y: 0, width: 0, height: 5 }],
+      ['keep', 'all'],
+      ['feather', -1],
+      ['feather', 1e6],
+      ['without', 'Face'],
+      ['without', [3]],
     ] as const) {
       const r = await read(field, value);
       expect(r, `${field}: ${JSON.stringify(value)}`).toMatch(/^E_ASSET_FORMAT: /);

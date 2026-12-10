@@ -33,6 +33,8 @@ Rules:
 - The same request gives different results on different runs: check every result with
   mochi_layers { action: "check" } and look at it. Ask again rather than patch; after three tries
   at one layer, ask the person.
+- Try a change of wording on one layer before a batch. If the tool says the budget or quota is
+  used up, stop and tell the person; do not retry.
 - Keys stay out of files and chat. Use only a picture the person gave you or made for this.
 - One transparent layer per call, on the same canvas, at the same position and scale. Do not ask
   for a flat background color to key out.
@@ -42,7 +44,7 @@ layer, layers/ (assembled), the project, export/.
 
 ## 1. ${ILLUSTRATION_STAGES[0]}
 Remove the background (transparent). If the light on the face is harsh, get two or three softer
-candidates and let the person choose. Find the size your model returns (one call), then
+candidates (face and neck only) and let the person choose; then remove the background again. Find the size your model returns (one call), then
 mochi_layers { action: "prepare", path: source.png, out: base.png, size: { width, height } }:
 it trims, centers and scales to exactly that size, so nothing is rescaled between calls. The
 finding "opaque" means the background is still there.
@@ -64,7 +66,12 @@ mouth, one visible and the others "visible": false; tongue and teeth as separate
 ask on the full picture, by region. Skirt, long strands.
 Face parts come from a close-up, never from the full picture: mochi_layers { action: "crop",
 path: base.png, box, size, out: face.png } writes face.png and face.crop.json; split from
-face.png, and give each such layer "crop": "face.crop.json" so it is put back in place.
+face.png, and give each such layer "crop": "face.crop.json" so it is put back in place. Use a
+face close-up (face without features, brows, mouth) and a close-up of both eyes enlarged about
+twice (eye parts). A part asked for both eyes at once is listed twice with "keep": { x, y, width,
+height } (a canvas area) for each side. A variant that comes back as the whole close-up ("change
+only the mouth") is cut with "keep" and "feather": pixels. "without": ["Other layer"] takes
+another layer's pixels out of a layer, the fix for duplicate.
 What is under a moving part shows: after the eyes and mouth are split, ask for the face without
 them and list it as a layer (face) above body and below the eyes.
 
