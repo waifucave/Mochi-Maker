@@ -628,6 +628,9 @@ describe('MCP server', () => {
       })
     ).result.messages[0].content.text as string;
     for (const [i, s] of stages.entries()) expect(start).toContain(`${i + 1}. ${s}:`);
+    // The images are the agent's own tool's: no key is asked for.
+    for (const text of [workflow, start, long])
+      expect(text).toMatch(/[Nn]ever ask for an API key|Do not ask for an API key/);
     expect(start).toContain('"/art/work/base.png"');
     // Every tool action and finding the pages name exists.
     for (const text of [workflow, long])

@@ -110,7 +110,8 @@ export const PROMPTS: PromptDef[] = [
       const dir = a.folder || `${a.image!.replace(/[\\/][^\\/]*$/, '')}/work`;
       return `Make a model from the illustration ${a.image}, working in ${dir}. Read
 mochi://docs/illustration-to-model first and follow its stages; Mochi Maker calls no image model,
-you do. The person approves every batch of image calls: say how many and roughly what they cost,
+you do, with the image generation of your own harness or an image tool the person connected
+(with neither, stop and say so; never ask for an API key). The person approves every batch of image calls: say how many and roughly what they cost,
 and wait.
 1. ${ILLUSTRATION_STAGES[0]}: remove the background; then mochi_layers { action: "prepare",
    path: "${a.image}", out: "${dir}/base.png", size: the size your image model returns }.

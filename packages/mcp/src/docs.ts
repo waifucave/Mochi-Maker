@@ -20,6 +20,13 @@ and Mochi Maker checks, imports, rigs, renders and exports. Mochi Maker calls no
 no network: the model, its key and its cost are yours and the person's. docs/illustration.md in
 the repository is the long form of this page.
 
+Your image tool: use the image generation built into your own harness if it has one; else an
+image tool the person has connected (an MCP server of an image service, for one). With neither,
+stop and tell the person the workflow needs one. Never ask for an API key and never call a
+per-image API on your own. The tool must take a picture as input and give back a PNG you can
+save; if it cannot return a transparent background, remove the background of each result before
+checking it.
+
 Rules:
 - Try ONE layer and show it before any batch. Before a batch, tell the person how many image
   calls it is and roughly what it costs, and wait for their yes (a whole character: 20 to 25).
