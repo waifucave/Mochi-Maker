@@ -325,7 +325,7 @@ describe('mochi-maker', () => {
 
       // A starting rig by the layers' roles.
       const dry = await cli('starter-rig', project, out, '--dry-run');
-      expect(dry.stdout).toContain('Dry run: would rig 7 mesh(es)');
+      expect(dry.stdout).toContain('Dry run: would rig 7 of 7 mesh(es) with a role');
       const rigged = await cli('starter-rig', project, out, '--json');
       expect(JSON.parse(rigged.stdout).parameters).toContain('ParamEyeLOpen');
       expect((await cli('validate', project, '--export')).code).toBe(0);

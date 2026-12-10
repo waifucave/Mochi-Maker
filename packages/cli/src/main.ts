@@ -565,7 +565,7 @@ async function cmdStarterRig(p: Parsed): Promise<number> {
   const res = r.itemResults[0] as StarterResult;
   out(p, res, () =>
     [
-      `${dryRun ? 'Dry run: would rig' : 'Rigged'} ${res.meshes.length} mesh(es): ${res.parameters.length} parameter(s) created (${res.parameters.join(', ') || 'none'}), ${res.reused.length} reused, ${res.deformers.length} deformer(s), ${res.physics.length} physics setting(s).`,
+      `${dryRun ? 'Dry run: would rig' : 'Rigged'} ${res.meshes.filter((m) => m.parameters.length > 0).length} of ${res.meshes.length} mesh(es) with a role: ${res.parameters.length} parameter(s) created (${res.parameters.join(', ') || 'none'}), ${res.reused.length} reused, ${res.deformers.length} deformer(s), ${res.physics.length} physics setting(s).`,
       ...res.skipped.map((x) => `  not rigged: ${x}`),
     ].join('\n'),
   );

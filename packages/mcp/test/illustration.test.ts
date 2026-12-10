@@ -1,10 +1,10 @@
 /**
- * The illustration workflow (docs/illustration.md) from its fourth stage on, through the MCP
+ * The illustration workflow (docs/illustration.md) from its fifth stage on, through the MCP
  * tools: a layer set is checked, assembled, imported, given a starting rig, checked by numbers at
  * poses, and exported to a model Mochi2D runs. The set is the guide's art split in code; no
  * image model and no network are involved.
  */
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -66,7 +66,7 @@ describe('from a layer set to a model, by an agent', () => {
       const { layers, base } = mochiSplitSet();
       await writeSet(new NodeFileSystem(), work, layers, base);
 
-      // Stage 4: the set is clean, and assembles.
+      // Stage 5: the set is clean, and assembles.
       const checked = await tool('mochi_layers', { action: 'check', path: work });
       expect(checked.findings).toEqual([]);
       const assembled = await tool('mochi_layers', {
@@ -76,7 +76,7 @@ describe('from a layer set to a model, by an agent', () => {
       });
       expect(assembled.layers).toHaveLength(12);
 
-      // Stage 5: import, the hidden mouth variant too.
+      // Stage 6: import, the hidden mouth variant too.
       await tool('mochi_project', { action: 'new', path: join(work, 'Mochi.mochi') });
       const imported = await tool('mochi_import_art', {
         path: join(work, 'layers'),
@@ -84,7 +84,7 @@ describe('from a layer set to a model, by an agent', () => {
       });
       expect(imported.itemResults[0].meshes).toHaveLength(12);
 
-      // Stage 6: the starting rig, one transaction.
+      // Stage 7: the starting rig, one transaction.
       const dry = await tool('mochi_run', {
         label: 'Starting rig',
         commands: [{ name: 'rig.starter', args: { path: join(work, 'layers') } }],
@@ -130,7 +130,7 @@ describe('from a layer set to a model, by an agent', () => {
       expect(project.standardGroups.eyeBlink).toHaveLength(2);
       expect(project.standardGroups.lipSync).toHaveLength(1);
 
-      // Stage 7: it validates, and the numbers at poses are a rig's.
+      // Stage 8: it validates, and the numbers at poses are a rig's.
       const valid = await tool('mochi_validate', { targetVersion: 'auto' });
       expect(valid.violations).toEqual([]);
       expect(valid.lint.filter((l: Json) => l.severity === 'error')).toEqual([]);
@@ -193,7 +193,7 @@ describe('from a layer set to a model, by an agent', () => {
       const back = await at({ ParamHairBack: -1 });
       expect(back('Hair_back').minX - rest('Hair_back').minX).toBeLessThan(-5);
 
-      // Stage 8: the export runs in Mochi2D, and the hair swings after the head.
+      // Stage 9: the export runs in Mochi2D, and the hair swings after the head.
       const out = join(work, 'export');
       await tool('mochi_project', { action: 'save' });
       await tool('mochi_export', { out, mocVersion: 'auto' });
@@ -299,6 +299,56 @@ describe('from a layer set to a model, by an agent', () => {
           commands: [{ name: 'rig.starter', args: { roles: { tail: ['@mesh:ArtMesh_Body'] } } }],
         }),
       ).toMatchObject({ code: 'E_SHAPE' });
+      await tool('mochi_project', { action: 'close', discard: true });
+    },
+  );
+
+  it(
+    'refuses a layers.json that is not one, and names roles that are not roles',
+    { timeout: WORK },
+    async () => {
+      const { tool, fails } = client();
+      await tool('mochi_project', { action: 'new', path: join(root, 'Roles.mochi') });
+      await tool('mochi_import_art', { path: join(root, 'mochi.psd') });
+      const dir = join(root, 'roles');
+      await mkdir(dir, { recursive: true });
+      const starter = (layers: unknown) =>
+        writeFile(join(dir, 'layers.json'), JSON.stringify({ layers })).then(() => ({
+          label: 'Starting rig',
+          commands: [{ name: 'rig.starter', args: { path: dir } }],
+        }));
+      for (const layers of [[null, 5, 'x'], [[]], [{ name: 'Face', role: 7 }], [{ name: {} }]]) {
+        const e = await fails('mochi_run', await starter(layers));
+        expect(e, JSON.stringify(layers)).toMatchObject({ code: 'E_ASSET_FORMAT' });
+        expect(e.message).toContain('layer 1');
+      }
+      // Only roles that are not roles: nothing would be rigged, and that is an error, not a success.
+      const none = await fails(
+        'mochi_run',
+        await starter([
+          { name: 'Face', role: 'evil' },
+          { name: 'Mouth', role: 'evil' },
+        ]),
+      );
+      expect(none).toMatchObject({ code: 'E_SHAPE' });
+      expect(none.message).toContain('"evil"');
+      // Some known, some not: the known ones are rigged, the others named.
+      const r = (
+        await tool(
+          'mochi_run',
+          await starter([
+            { name: 'Mouth', role: 'mouth' },
+            { name: 'Body', role: 'other' },
+            { name: 'Face', role: 'evil' },
+            { name: 'Eye L', role: 'evil' },
+          ]),
+        )
+      ).itemResults[0] as Json;
+      expect(r.skipped[0]).toContain('2 layer(s) with the role "evil"');
+      expect(r.meshes.map((m: Json) => [m.role, m.parameters])).toEqual([
+        ['mouth', ['ParamMouthOpenY']],
+        ['other', []],
+      ]);
       await tool('mochi_project', { action: 'close', discard: true });
     },
   );

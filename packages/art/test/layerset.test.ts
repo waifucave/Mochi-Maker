@@ -612,6 +612,40 @@ describe('cutting layers in the set', () => {
       await writeSet(fs, '/set', layers);
       await expect(readLayerSet(fs, '/set')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
     }
+    // A name given many times is taken once; more names than layers are refused.
+    {
+      const layers = mochiLayers();
+      layer(layers, 'Hair back').entry.without = Array(7).fill('Eye L');
+      await writeSet(fs, '/set', layers);
+      expect((await readLayerSet(fs, '/set')).findings).toEqual([]);
+      layer(layers, 'Hair back').entry.without = Array(100_000).fill('Eye L');
+      await writeSet(fs, '/set', layers);
+      await expect(readLayerSet(fs, '/set')).rejects.toMatchObject({ code: 'E_ASSET_FORMAT' });
+    }
+    // Two layers each without the other: what they share would be in neither.
+    {
+      const layers = mochiLayers();
+      layer(layers, 'Face').entry.without = ['Hair front'];
+      layer(layers, 'Hair front').entry.without = ['Face'];
+      await writeSet(fs, '/set', layers);
+      const e = await readLayerSet(fs, '/set').catch((x: unknown) => x);
+      expect((e as MochiError).code).toBe('E_ASSET_FORMAT');
+      expect((e as MochiError).message).toContain('in neither');
+    }
+    // The list's order does not matter: every layer is taken as it was read.
+    {
+      const bounds = async (reverse: boolean) => {
+        const layers = mochiLayers();
+        layer(layers, 'Hair back').entry.without = ['Face'];
+        layer(layers, 'Face').entry.without = ['Mouth'];
+        await writeSet(fs, '/set', reverse ? layers.reverse() : layers);
+        const set = await readLayerSet(fs, '/set');
+        return set.layers
+          .map((l) => [l.name, l.x, l.y, l.image!.width, l.image!.height])
+          .sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+      };
+      expect(await bounds(true)).toEqual(await bounds(false));
+    }
     // Nothing left: said, not crashed on.
     const layers = mochiLayers();
     layer(layers, 'Mouth').entry.without = ['Face'];
@@ -738,6 +772,8 @@ describe('arguments and files that ask for too much', () => {
       expect(r).toContain(`"${field}" must be`);
       expect(r).toContain('layer 3 (face.png)');
     }
+    // A soft edge needs a cut to soften.
+    expect(await read('feather', 4)).toMatch(/^E_ASSET_FORMAT: .*there is no "keep"/);
     expect(await read('opacity', 0.5)).toBe('read');
     expect(await read('blendMode', 'Multiply')).toBe('read');
     // A box: whole pixels by rounding, and not far from the picture.
@@ -771,6 +807,20 @@ describe('the base picture and close-ups', () => {
     const white = blankImage(W, H, [255, 255, 255, 255]);
     drawImage(white, whole, 0, 0, 1);
     expect(prepareBase(white).findings.map((f) => f.check)).toEqual(['opaque']);
+    // A figure that leans: its outline's middle, row by row, is off upright.
+    const leaning = blankImage(W, H);
+    for (let y = 0; y < H; y++) {
+      const dx = Math.round((H / 2 - y) * 0.2);
+      for (let x = Math.max(0, -dx); x < Math.min(W, W - dx); x++)
+        leaning.data.set(
+          whole.data.subarray(4 * (y * W + x), 4 * (y * W + x) + 4),
+          4 * (y * W + x + dx),
+        );
+    }
+    const lean = prepareBase(leaning).findings.find((f) => f.check === 'lean')!;
+    expect(lean.severity).toBe('warning');
+    expect(lean.details!.degrees).toBeCloseTo(11.3, 0);
+    expect(lean.message).toContain('to the right');
     expect(prepareBase(whole, { width: 2048, height: 3072 }).findings.map((f) => f.check)).toEqual([
       'size',
     ]);

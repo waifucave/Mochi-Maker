@@ -127,6 +127,8 @@ async function rolesFromSet(
   ctx: OperationContext,
   d: Draft,
   path: string,
+  /** Roles the set names that are not roles, with how many layers have each. */
+  unknown: Map<string, number>,
 ): Promise<Map<string, Uid[]>> {
   const fs = ctx.fs;
   if (!fs)
@@ -154,8 +156,21 @@ async function rolesFromSet(
   const out = new Map<string, Uid[]>();
   const layers = d.ofKind('layer');
   const meshes = d.ofKind('artMesh');
-  for (const e of json.layers) {
-    if (typeof e.role !== 'string') continue;
+  for (const [i, e] of json.layers.entries()) {
+    const bad = (what: string): never => {
+      throw new MochiError('E_ASSET_FORMAT', `${file}: layer ${i + 1} ${what}.`, {
+        path: 'args.path',
+      });
+    };
+    if (typeof e !== 'object' || e === null || Array.isArray(e)) bad('must be an object');
+    for (const k of ['name', 'file', 'group', 'role'] as const)
+      if (e[k] !== undefined && typeof e[k] !== 'string')
+        bad(`: "${k}" must be a string (got ${JSON.stringify(e[k])})`);
+    if (e.role === undefined) continue;
+    if (!(e.role in LAYER_ROLES)) {
+      unknown.set(e.role, (unknown.get(e.role) ?? 0) + 1);
+      continue;
+    }
     const name = e.name ?? (e.file ?? '').replace(/\.png$/i, '');
     const full = [...(e.group ?? '').split('/').filter(Boolean), name].join('/');
     // By where it was imported from, else by its name alone.
@@ -230,7 +245,13 @@ async function starter(ctx: OperationContext, tx: Tx, a: StarterArgs): Promise<S
   };
 
   // ------------------------------------------------ who is what
-  const byRole = a.path ? await rolesFromSet(ctx, d, a.path) : new Map<string, Uid[]>();
+  const unknown = new Map<string, number>();
+  const byRole = a.path ? await rolesFromSet(ctx, d, a.path, unknown) : new Map<string, Uid[]>();
+  const known = Object.keys(LAYER_ROLES).join(', ');
+  for (const [role, n] of unknown)
+    result.skipped.push(
+      `${n} layer(s) with the role "${role}", which is not a role (${known}): left as they are`,
+    );
   for (const [role, refs] of Object.entries(a.roles ?? {})) {
     if (!(role in LAYER_ROLES))
       throw new MochiError(
@@ -245,7 +266,9 @@ async function starter(ctx: OperationContext, tx: Tx, a: StarterArgs): Promise<S
   if (roleOf.size === 0)
     throw new MochiError(
       'E_SHAPE',
-      'No mesh has a role: give `path` (an assembled layer set whose layers are in this project) or `roles`.',
+      unknown.size > 0
+        ? `No mesh has a role the starting rig knows: the set names only ${[...unknown.keys()].map((r) => `"${r}"`).join(', ')}. The roles are ${known}.`
+        : 'No mesh has a role: give `path` (an assembled layer set whose layers are in this project) or `roles`.',
       { path: 'args' },
     );
   const mesh = (u: Uid) => d.getAs(u, 'artMesh');

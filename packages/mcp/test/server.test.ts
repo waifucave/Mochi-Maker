@@ -619,7 +619,8 @@ describe('MCP server', () => {
       .result.contents[0].text as string;
     const long = await readFile(join(import.meta.dirname, '../../../docs/illustration.md'), 'utf8');
     const stages = [...long.matchAll(/^## (\d)\. (.+)$/gm)].map((m) => m[2]);
-    expect(stages).toHaveLength(8);
+    expect(stages).toHaveLength(9);
+    expect(stages[0]).toBe('Redraw in the pose for rigging');
     expect([...workflow.matchAll(/^## \d\. (.+)$/gm)].map((m) => m[1])).toEqual(stages);
     const start = (
       await rpc('prompts/get', {
@@ -632,6 +633,7 @@ describe('MCP server', () => {
     for (const text of [workflow, start, long])
       expect(text).toMatch(/[Nn]ever ask for an API key|Do not ask for an API key/);
     expect(start).toContain('"/art/work/base.png"');
+    expect(start).toContain('"/art/work/posed.png"');
     // Every tool action and finding the pages name exists.
     for (const text of [workflow, long])
       for (const m of text.matchAll(/action: "(\w+)"|"action": "(\w+)"/g))

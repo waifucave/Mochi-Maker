@@ -3,6 +3,7 @@ import { describeCommand, errorCodes } from '@mochi-maker/core';
 
 /** The stages of the illustration workflow, as docs/illustration.md numbers them. */
 export const ILLUSTRATION_STAGES = [
+  'Redraw in the pose for rigging',
   'Prepare the base image',
   'Split into a few big layers',
   'Split only what must move',
@@ -43,6 +44,17 @@ Work in one folder inside an allowed directory: source.png, base.png, layerset.j
 layer, layers/ (assembled), the project, export/.
 
 ## 1. ${ILLUSTRATION_STAGES[0]}
+The person's picture may be in any pose. A model is built from one: facing front, upright, head
+level, eyes open, mouth closed, neutral expression, arms a little away from the body, nothing
+important hidden, whole figure or bust as the person wants, no background. If the picture is not
+that, ask your image tool to redraw the SAME character in that pose (same face, eyes, hair,
+outfit with every detail and color, same style), then compare with the original yourself: same
+character, nothing invented, nothing lost, style not drifted. No tool judges this; the prepare
+action only reports "lean" when the outline tilts more than 5 degrees. Show the person both
+pictures and wait for their yes before splitting anything: the redraw replaces their picture.
+Skip the redraw if the pose is already right.
+
+## 2. ${ILLUSTRATION_STAGES[1]}
 Remove the background (transparent). If the light on the face is harsh, get two or three softer
 candidates (face and neck only) and let the person choose; then remove the background again.
 Use a standard size your tool keeps (1024x1024, 1024x1536, 1536x1024; an odd size may come back
@@ -51,7 +63,7 @@ mochi_layers { action: "prepare", path: source.png, out: base.png, size: { width
 it trims, centers and scales to exactly that size, so nothing is rescaled between calls. The
 finding "opaque" means the background is still there.
 
-## 2. ${ILLUSTRATION_STAGES[1]}
+## 3. ${ILLUSTRATION_STAGES[2]}
 Four to six, each one call on base.png: back hair as one complete mass (role hairBack), the
 character without hair and WITH her clothes on (body; never ask for a bare body: it is refused,
 and rightly), front hair (hairFront), accessories (accessory), clothes (clothes) only if they
@@ -62,7 +74,7 @@ colors." Write layerset.json: { "original": "base.png", "layers": [{ "file", "na
 "group"? }] }, bottom to top. Check after the first layer and after each one. Then assemble,
 import and render once before going on.
 
-## 3. ${ILLUSTRATION_STAGES[2]}
+## 4. ${ILLUSTRATION_STAGES[3]}
 Decide the parameters first; a layer nothing drives is not split. Eyes: white, iris (complete),
 highlight, lashes (eyeWhiteL, irisL, highlightL, lashesL and R; L is the character's left, the
 picture's right). Brows. Mouth: whole-mouth variants (closed, half open, wide, smile, round), role
@@ -81,7 +93,7 @@ them, list it as a layer (face) above body and below the eyes, and give body "wi
 ["Face"] so the head is in one layer only. Cut the close-ups from the hairless body layer, not
 from the base.
 
-## 4. ${ILLUSTRATION_STAGES[3]}
+## 5. ${ILLUSTRATION_STAGES[4]}
 mochi_layers { action: "check", path: folder } until no errors; then
 mochi_layers { action: "assemble", path: folder, out: folder/layers }.
 Findings: opaque, size, wholePicture (not cut out); canvasBounds, leftovers, haze (leftovers in
@@ -90,12 +102,12 @@ original); duplicate (the same picture in two layers: a double when one moves); 
 order (a part away from where it belongs); uncovered, differs (something of the original is in no
 layer). Each names its layer and says what to do.
 
-## 5. ${ILLUSTRATION_STAGES[4]}
+## 6. ${ILLUSTRATION_STAGES[5]}
 mochi_project { action: "new", path } then mochi_import_art { path: folder/layers, options:
 { includeHidden: true } }. Meshes are named after layers (ArtMesh_Iris_L). After a layer changes:
 check, assemble into the same folder, mochi_reimport_art; the rig stays.
 
-## 6. ${ILLUSTRATION_STAGES[5]}
+## 7. ${ILLUSTRATION_STAGES[6]}
 Start with mochi_run { label: "Starting rig", commands: [{ name: "rig.starter", args: { path:
 folder/layers } }] } (in bridge mode: args { roles: { face: ["@mesh:…"], … } }). By the layers'
 roles it makes, with the standard parameter IDs: the body's rotation (ParamBodyAngleZ); the
@@ -108,13 +120,13 @@ and why. It is a start: amounts are fixed shares of each part's size, pivots are
 by hand: adjusting those, arms, brows, a skirt, breathing (prompts rig_blink and head_angle_x
 list steps by hand). One mochi_run per change, then render it.
 
-## 7. ${ILLUSTRATION_STAGES[6]}
+## 8. ${ILLUSTRATION_STAGES[7]}
 mochi_validate { targetVersion: "auto" }; mochi_render at rest (it should be the base image);
 mochi_sweep each parameter. Look for: a double outline (the same hair or eye in two layers), a
 ring of back hair at the crown, skin or a second eye under a closing eye, gaps where parts part.
 Fix layer faults in the layers (ask again, check, assemble, re-import), not in the rig.
 
-## 8. ${ILLUSTRATION_STAGES[7]}
+## 9. ${ILLUSTRATION_STAGES[8]}
 mochi_project { action: "save" }; mochi_export { out, mocVersion: "auto" }. Tell the person what
 was split, how many image calls it took, what the checks and renders showed and what is rough.`;
 

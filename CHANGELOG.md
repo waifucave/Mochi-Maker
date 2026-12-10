@@ -5,7 +5,8 @@ Mochi Maker's releases. The version is the one in `package.json`; a release's ta
 ## Unreleased
 
 - From one illustration to a model, for agents ([`docs/illustration.md`](docs/illustration.md)):
-  a workflow in eight stages for splitting a flat character illustration into layers with an
+  a workflow in nine stages, from a picture in any pose, for redrawing it in the pose for
+  rigging and splitting a flat character illustration into layers with an
   image model of the agent's own, importing, rigging, checking by renders and exporting. Mochi
   Maker itself calls no image model and no network.
 - Layer-set tools ([`docs/art.md`](docs/art.md#layer-sets-art-split-from-one-illustration)):

@@ -524,7 +524,7 @@ agent's files, give `roles`. The roles are the layer set's
 Parameters get the standard IDs, names and ranges; a parameter that exists is reused, and gets
 the keys it lacks. The result lists the parameters created and reused, the deformers, each mesh
 with its role and the parameters that move it, the physics settings, and `skipped`: what was not
-rigged, and why (no `face` layer, so the head is part of the body; a mouth variant whose name
+rigged, and why (layers whose role is not a role; no `face` layer, so the head is part of the body; a mouth variant whose name
 says nothing; arms, brows and a skirt, which follow their parent; breathing).
 
 Without a `face` layer the head cannot turn on its own, and its parts go into the body's

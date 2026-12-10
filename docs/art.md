@@ -172,7 +172,8 @@ mochi-maker import Hana.mochi work/layers --include-hidden
 ```
 
 **`prepare`** makes the base picture: it reports a picture without transparent pixels (`opaque`:
-the background is still there), trims the transparent border, adds a margin (`--margin`, a share
+the background is still there) and a figure whose outline tilts more than 5° from upright
+(`lean`, a warning: it measures the outline, not which way the figure faces), trims the transparent border, adds a margin (`--margin`, a share
 of the longer side, default 0.04) and, with `--size`, centers and scales the picture to exactly
 that size. The result gives the scale and offset, should a point need mapping back to the source.
 The margin is from 0 to 1, and a size is whole numbers within the image caps
@@ -220,7 +221,9 @@ Three fields cut a layer when the set is read, and `assemble` writes the result:
   of the one below.
 
 `visible: false` keeps a layer out of the comparison with the original (a mouth variant).
-`opacity`, `blendMode` and `clipped` pass through to the import. Roles: `hairBack`, `body`,
+`feather` without `keep` is refused; `without` takes every layer as it was read, so the list's
+order does not matter, and two layers each without the other are refused. `opacity`, `blendMode`
+and `clipped` pass through to the import. Roles: `hairBack`, `body`,
 `clothes`, `face`, `hairFront`, `hairStrand`, `accessory`, `eyeL`, `eyeWhiteL`, `irisL`,
 `highlightL`, `lashesL`, `browL`, `armL`, `legL` (and `R`; «L» is the character's own left, the
 picture's right), `mouth`, `nose`, `skirt`, `other`.

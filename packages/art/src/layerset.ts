@@ -117,6 +117,7 @@ export type CheckName =
   | 'file'
   | 'size'
   | 'opaque'
+  | 'lean'
   | 'empty'
   | 'name'
   | 'role'
@@ -513,6 +514,41 @@ function dilate(on: Uint8Array, w: number, h: number, r: number): Uint8Array {
   return out;
 }
 
+/**
+ * How far a figure's outline leans from upright, in degrees (positive: its top is to the right
+ * of its bottom): the slope of a line through the middle of its pixels, row by row. It is the
+ * outline's lean and nothing more; it does not see which way a figure faces.
+ */
+function leanOf(img: Image): number {
+  const { width: w, height: h, data } = img;
+  let n = 0;
+  let sy = 0;
+  let sx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let y = 0; y < h; y++) {
+    let x0 = -1;
+    let x1 = -1;
+    for (let x = 0; x < w; x++)
+      if (data[4 * (y * w + x) + 3]! >= HALF) {
+        if (x0 < 0) x0 = x;
+        x1 = x;
+      }
+    if (x0 < 0) continue;
+    const mid = (x0 + x1) / 2;
+    n++;
+    sy += y;
+    sx += mid;
+    syy += y * y;
+    sxy += y * mid;
+  }
+  const spread = n * syy - sy * sy;
+  if (n < 16 || spread === 0) return 0;
+  // x grows by `slope` per row downward: a top to the right of the bottom is a negative slope.
+  const slope = (n * sxy - sy * sx) / spread;
+  return (-Math.atan(slope) * 180) / Math.PI;
+}
+
 // ---------------------------------------------------------------- prepare and crop
 
 export interface PrepareOptions {
@@ -554,6 +590,14 @@ export function prepareBase(src: Image, o: PrepareOptions = {}): PrepareResult {
       check: 'opaque',
       severity: 'error',
       message: `The picture has no transparent pixels${t.corner ? ` (its corners are ${t.corner})` : ''}: its background is still there. Remove the background first; the layers are checked against this picture's outline.`,
+    });
+  const lean = leanOf(src);
+  if (Math.abs(lean) > 5)
+    findings.push({
+      check: 'lean',
+      severity: 'warning',
+      message: `The figure leans ${round(Math.abs(lean), 1)}° to the ${lean > 0 ? 'right' : 'left'} of upright, by the middle of its outline row by row. A figure to rig stands upright, facing front; if this one is tilted or turned, have it redrawn in that pose first. (This measures the outline only: hair blown to one side leans too, and a turned head does not.)`,
+      details: { degrees: round(lean, 1) },
     });
   const trimmed = trimImage(src);
   if (!trimmed)
@@ -866,6 +910,11 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
       (typeof e.feather !== 'number' || !(e.feather >= 0 && e.feather <= 256))
     )
       wrong('feather', 'a number of pixels from 0 to 256');
+    if (e.feather !== undefined && e.keep === undefined)
+      throw new MochiError(
+        'E_ASSET_FORMAT',
+        `${file}: layer ${i + 1} (${e.file}): "feather" softens the edge of "keep", and there is no "keep".`,
+      );
     if (
       e.without !== undefined &&
       (!Array.isArray(e.without) || e.without.some((n) => typeof n !== 'string'))
@@ -1027,31 +1076,54 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
     placed.y = trimmed.y;
     placed.image = trimmed.image;
   }
-  // Pixels of other layers taken out of a layer, with a few pixels around them.
-  const grown = new Map<string, Uint8Array>();
+  // Pixels of other layers taken out of a layer, with a few pixels around them. Every layer is
+  // taken as it was read, so the result does not depend on the order of the list; two layers
+  // each without the other would leave their shared pixels in neither, and are refused.
   const reach = Math.max(2, Math.round(Math.max(W, H) * 0.004));
+  const wants = new Map<PlacedLayer, PlacedLayer[]>();
   for (const [i, e] of json.layers.entries()) {
     const l = layers[i]!;
-    if (!e.without?.length || !l.image) continue;
-    const full = cropImage(l.image, { x: -l.x, y: -l.y, width: W, height: H });
-    for (const other of e.without) {
+    if (!e.without?.length) continue;
+    if (e.without.length > json.layers.length)
+      throw new MochiError(
+        'E_ASSET_FORMAT',
+        `${file}: layer "${l.name}": "without" lists ${e.without.length} names, more than the set has layers.`,
+      );
+    const others: PlacedLayer[] = [];
+    for (const other of new Set(e.without)) {
       const o = layers.find((x) => x.name === other);
       if (!o || o === l)
         throw new MochiError(
           'E_ASSET_FORMAT',
           `${file}: layer "${l.name}": "without" names "${other}", which is ${o ? 'the layer itself' : 'not a layer of the set'}.`,
         );
-      if (!o.image) continue;
-      let mask = grown.get(other);
-      if (!mask) {
-        const on = new Uint8Array(W * H);
-        for (let y = 0; y < o.image.height; y++)
-          for (let x = 0; x < o.image.width; x++)
-            if (o.image.data[4 * (y * o.image.width + x) + 3]! >= FAINT)
-              on[(o.y + y) * W + o.x + x] = 1;
-        grown.set(other, (mask = dilate(on, W, H, reach)));
-      }
-      for (let p = 0; p < W * H; p++) if (mask[p]) full.data[4 * p + 3] = 0;
+      others.push(o);
+    }
+    wants.set(l, others);
+  }
+  for (const [l, others] of wants)
+    for (const o of others)
+      if (wants.get(o)?.includes(l))
+        throw new MochiError(
+          'E_ASSET_FORMAT',
+          `${file}: "${l.name}" is without "${o.name}" and "${o.name}" is without "${l.name}": what they share would be in neither. Take it out of one of them.`,
+        );
+  const grown = new Map<PlacedLayer, Uint8Array>();
+  for (const o of new Set([...wants.values()].flat())) {
+    if (!o.image) continue;
+    const on = new Uint8Array(W * H);
+    for (let y = 0; y < o.image.height; y++)
+      for (let x = 0; x < o.image.width; x++)
+        if (o.image.data[4 * (y * o.image.width + x) + 3]! >= FAINT)
+          on[(o.y + y) * W + o.x + x] = 1;
+    grown.set(o, dilate(on, W, H, reach));
+  }
+  for (const [l, others] of wants) {
+    if (!l.image) continue;
+    const full = cropImage(l.image, { x: -l.x, y: -l.y, width: W, height: H });
+    for (const o of others) {
+      const mask = grown.get(o);
+      if (mask) for (let p = 0; p < W * H; p++) if (mask[p]) full.data[4 * p + 3] = 0;
     }
     const t = trimImage(full);
     l.image = t ? t.image : null;
@@ -1062,7 +1134,7 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
         check: 'empty',
         severity: 'error',
         layer: l.name,
-        message: `"${l.name}" has nothing left without ${e.without.map((n) => `"${n}"`).join(', ')}.`,
+        message: `"${l.name}" has nothing left without ${others.map((o) => `"${o.name}"`).join(', ')}.`,
       });
   }
   for (const [name, n] of names)

@@ -113,25 +113,28 @@ mochi://docs/illustration-to-model first and follow its stages; Mochi Maker call
 you do, with the image generation of your own harness or an image tool the person connected
 (with neither, stop and say so; never ask for an API key). The person approves every batch of image calls: say how many and roughly what they cost,
 and wait.
-1. ${ILLUSTRATION_STAGES[0]}: remove the background; then mochi_layers { action: "prepare",
-   path: "${a.image}", out: "${dir}/base.png", size: the size your image model returns }.
-2. ${ILLUSTRATION_STAGES[1]}: back hair, body, clothes, front hair, accessories; one transparent
+1. ${ILLUSTRATION_STAGES[0]}: if the picture is not facing front, upright, arms clear and
+   unhidden, have your image tool redraw the same character so, save it as "${dir}/posed.png",
+   compare it with the original, and get the person's yes for it before going on.
+2. ${ILLUSTRATION_STAGES[1]}: remove the background; then mochi_layers { action: "prepare",
+   path: "${dir}/posed.png" (or "${a.image}" if it was already in the pose), out: "${dir}/base.png", size: the size your image model returns }.
+3. ${ILLUSTRATION_STAGES[2]}: back hair, body, clothes, front hair, accessories; one transparent
    layer per call on base.png, same canvas, same place. Try one layer and show it before the
    rest. List them in ${dir}/layerset.json and run mochi_layers { action: "check", path: "${dir}" }
    after each.
-3. ${ILLUSTRATION_STAGES[2]}: eye parts, brows and mouth variants from a close-up
+4. ${ILLUSTRATION_STAGES[3]}: eye parts, brows and mouth variants from a close-up
    (mochi_layers { action: "crop" }), arms and long hair from the full picture; then the face
    without eyes and mouth as a layer below them.
-4. ${ILLUSTRATION_STAGES[3]}: check until no errors, then mochi_layers { action: "assemble",
+5. ${ILLUSTRATION_STAGES[4]}: check until no errors, then mochi_layers { action: "assemble",
    path: "${dir}", out: "${dir}/layers" }.
-5. ${ILLUSTRATION_STAGES[4]}: mochi_project { action: "new" }, mochi_import_art { path:
+6. ${ILLUSTRATION_STAGES[5]}: mochi_project { action: "new" }, mochi_import_art { path:
    "${dir}/layers", options: { includeHidden: true } }.
-6. ${ILLUSTRATION_STAGES[5]}: mochi_run { label: "Starting rig", commands: [{ name: "rig.starter",
+7. ${ILLUSTRATION_STAGES[6]}: mochi_run { label: "Starting rig", commands: [{ name: "rig.starter",
    args: { path: "${dir}/layers" } }] }; read what it skipped, then adjust by hand, one
    mochi_run per change.
-7. ${ILLUSTRATION_STAGES[6]}: mochi_validate, mochi_render at rest against base.png, mochi_sweep
+8. ${ILLUSTRATION_STAGES[7]}: mochi_validate, mochi_render at rest against base.png, mochi_sweep
    per parameter. A fault in the layers is fixed in the layers, then mochi_reimport_art.
-8. ${ILLUSTRATION_STAGES[7]}: save, mochi_export, and report the calls used and what is rough.`;
+9. ${ILLUSTRATION_STAGES[8]}: save, mochi_export, and report the calls used and what is rough.`;
     },
   },
   {
