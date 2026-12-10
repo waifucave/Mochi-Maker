@@ -506,6 +506,128 @@ describe('reading a set', () => {
   });
 });
 
+describe('arguments and files that ask for too much', () => {
+  const whole = () => flatten(mochiLayers());
+  const code = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return e instanceof MochiError ? e.code : `untyped: ${String(e)}`;
+    }
+    return 'no error';
+  };
+
+  it('refuses sizes, margins, pads and boxes before allocating for them', () => {
+    const src = whole();
+    // A long, thin target would widen the picture's area to millions of pixels a side.
+    expect(code(() => prepareBase(src, { width: 16000, height: 1 }))).toBe('E_TOO_LARGE');
+    expect(code(() => prepareBase(src, { width: 99999, height: 99999 }))).toBe('E_TOO_LARGE');
+    expect(code(() => prepareBase(src, { width: 0, height: 0 }))).toBe('E_RANGE');
+    expect(code(() => prepareBase(src, { width: 512.5, height: 768 }))).toBe('E_RANGE');
+    expect(code(() => prepareBase(src, { margin: 1000 }))).toBe('E_RANGE');
+    expect(code(() => prepareBase(src, { margin: -5 }))).toBe('E_RANGE');
+    expect(code(() => prepareBase(src, { margin: NaN }))).toBe('E_RANGE');
+    expect(prepareBase(src, { margin: 0 }).image.width).toBe(356);
+
+    const box = { x: 10, y: 10, width: 50, height: 50 };
+    expect(code(() => cropCloseUp(src, { x: 0, y: 0, width: 1e7, height: 1e7 }))).toBe(
+      'E_TOO_LARGE',
+    );
+    expect(code(() => cropCloseUp(src, box, { pad: 1e9 }))).toBe('E_RANGE');
+    expect(code(() => cropCloseUp(src, box, { pad: -1 }))).toBe('E_RANGE');
+    expect(code(() => cropCloseUp(src, box, { pad: 16000 }))).toBe('E_TOO_LARGE');
+    expect(code(() => cropCloseUp(src, box, { width: 16000, height: 1, pad: 400 }))).toBe(
+      'E_TOO_LARGE',
+    );
+    expect(code(() => cropCloseUp(src, box, { width: 0, height: 0 }))).toBe('E_RANGE');
+    expect(code(() => cropCloseUp(src, { ...box, x: NaN }))).toBe('E_RANGE');
+    expect(code(() => cropCloseUp(src, { ...box, x: -1e12 }))).toBe('E_RANGE');
+    expect(code(() => resampleImage(src, 0, 10))).toBe('E_RANGE');
+    // A box in fractions is taken in whole pixels: outward for a close-up.
+    expect(cropCloseUp(src, { x: 10.6, y: 10.2, width: 49.5, height: 50 }, { pad: 0 }).box).toEqual(
+      { x: 10, y: 10, width: 50, height: 50 },
+    );
+  });
+
+  it('refuses a crop record that is not whole', async () => {
+    const fs = new MemoryFileSystem();
+    await writeSet(fs, '/set', mochiLayers());
+    const good = {
+      format: 'mochi-maker-crop',
+      version: 1,
+      source: 'base.png',
+      canvas: { width: W, height: H },
+      box: { x: 92, y: 92, width: 416, height: 416 },
+      size: { width: 1024, height: 1024 },
+    };
+    const set = JSON.parse(await fs.readText('/set/layerset.json'));
+    set.layers[5].crop = 'face.crop.json';
+    await fs.writeText('/set/layerset.json', JSON.stringify(set));
+    const read = async (record: unknown) => {
+      await fs.writeText('/set/face.crop.json', JSON.stringify(record));
+      return readLayerSet(fs, '/set').then(
+        () => 'read',
+        (e: unknown) => (e instanceof MochiError ? e.code : `untyped: ${String(e)}`),
+      );
+    };
+    expect(await read(good)).toBe('read');
+    for (const bad of [
+      { format: good.format, version: 1, box: good.box },
+      { ...good, canvas: undefined },
+      { ...good, size: { width: 0, height: 10 } },
+      { ...good, version: 2 },
+      { ...good, canvas: { width: 'wide', height: H } },
+      null,
+      [],
+    ])
+      expect(await read(bad), JSON.stringify(bad)).toBe('E_ASSET_FORMAT');
+    expect(await read({ ...good, box: { ...good.box, width: 1e9 } })).toBe('E_TOO_LARGE');
+    expect(await read({ ...good, box: { ...good.box, x: -1e12 } })).toBe('E_RANGE');
+    expect(await read({ ...good, size: { width: 99999, height: 99999 } })).toBe('E_TOO_LARGE');
+  });
+
+  it('refuses fields of layerset.json that are not what they say', async () => {
+    const fs = new MemoryFileSystem();
+    await writeSet(fs, '/set', mochiLayers());
+    const text = await fs.readText('/set/layerset.json');
+    const read = async (field: string, value: unknown) => {
+      const set = JSON.parse(text);
+      set.layers[2][field] = value;
+      await fs.writeText('/set/layerset.json', JSON.stringify(set));
+      return readLayerSet(fs, '/set').then(
+        () => 'read',
+        (e: unknown) =>
+          e instanceof MochiError ? `${e.code}: ${e.message}` : `untyped: ${String(e)}`,
+      );
+    };
+    for (const [field, value] of [
+      ['opacity', 'abc'],
+      ['opacity', 1e9],
+      ['opacity', -0.1],
+      ['visible', 'no'],
+      ['clipped', 1],
+      ['blendMode', 'evil'],
+      ['blendMode', 7],
+      ['group', 123],
+      ['name', {}],
+      ['role', ['face']],
+      ['crop', 5],
+    ] as const) {
+      const r = await read(field, value);
+      expect(r, `${field}: ${JSON.stringify(value)}`).toMatch(/^E_ASSET_FORMAT: /);
+      expect(r).toContain(`"${field}" must be`);
+      expect(r).toContain('layer 3 (face.png)');
+    }
+    expect(await read('opacity', 0.5)).toBe('read');
+    expect(await read('blendMode', 'Multiply')).toBe('read');
+    // A box: whole pixels by rounding, and not far from the picture.
+    expect(await read('box', { x: 0.4, y: -0.4, width: 600.4, height: 799.6 })).toBe('read');
+    expect(await read('box', { x: -1e12, y: 0, width: 320.5, height: 480.75 })).toMatch(/^E_RANGE/);
+    expect(await read('box', { x: 0, y: 0, width: 1e9, height: 1e9 })).toMatch(/^E_TOO_LARGE/);
+    expect(await read('box', { x: 0, y: 0, width: -3, height: 5 })).toMatch(/^E_ASSET_FORMAT/);
+  });
+});
+
 describe('the base picture and close-ups', () => {
   it('prepares a base: background check, trim, margin, and an exact size', async () => {
     const whole = flatten(mochiLayers());

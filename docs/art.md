@@ -175,6 +175,10 @@ mochi-maker import Hana.mochi work/layers --include-hidden
 the background is still there), trims the transparent border, adds a margin (`--margin`, a share
 of the longer side, default 0.04) and, with `--size`, centers and scales the picture to exactly
 that size. The result gives the scale and offset, should a point need mapping back to the source.
+The margin is from 0 to 1, and a size is whole numbers within the image caps
+([`limits.md`](limits.md)); so is the area the picture takes at that size's shape, which a very
+long, thin size would make huge. `crop`'s box, room and size are bounded the same way. What
+passes a bound is refused by name before anything is allocated for it.
 
 **`crop`** cuts a close-up: the box, with room around it (`--pad`: pixels, or a share of the box
 below 1; default 0.15), widened to the shape of `--size` and enlarged to it. The box is kept
@@ -199,6 +203,10 @@ layer split from the close-up back in its place.
 Layers run bottom to top. A file is on the original's canvas (the same size), or it is a
 close-up's layer with `crop` (a crop record) or `box` (`{x, y, width, height}` on the canvas),
 and is brought back to that box's size. Files are named relative to the folder, without `..`.
+A box is in whole pixels (fractions are rounded), at most an image's size, and no farther from
+the canvas than 16,384 pixels. Every field is checked: a wrong type, an `opacity` outside 0 to 1
+or a `blendMode` that is not a blend mode's name refuses the set, naming the layer and the field,
+as does a crop record that lacks its canvas, box or size.
 `visible: false` keeps a layer out of the comparison with the original (a mouth variant).
 `opacity`, `blendMode` and `clipped` pass through to the import. Roles: `hairBack`, `body`,
 `clothes`, `face`, `hairFront`, `hairStrand`, `accessory`, `eyeL`, `eyeWhiteL`, `irisL`,

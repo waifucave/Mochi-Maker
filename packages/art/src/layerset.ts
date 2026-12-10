@@ -26,6 +26,7 @@ import {
   type FileSystem,
 } from '@mochi-maker/core';
 import { blankImage, checkerboard, drawImage, fitScale, type Image } from '@mochi-maker/geometry';
+import { normalizeBlendMode } from './art.js';
 import { decodePng, encodePng, trimImage } from './png.js';
 
 // ---------------------------------------------------------------- types
@@ -222,6 +223,58 @@ const round = (v: number, digits = 4) => {
 };
 const pct = (v: number) => `${round(v * 100, v < 0.01 ? 2 : 1)} %`;
 
+/**
+ * A wanted size: both sides or neither, whole numbers of at least 1, within the image caps.
+ * Checked before anything is allocated for it.
+ */
+function wantedSize(
+  o: { width?: number; height?: number },
+  what: string,
+): { width: number; height: number } | undefined {
+  if (o.width === undefined && o.height === undefined) return undefined;
+  if (o.width === undefined || o.height === undefined)
+    throw new MochiError('E_SCHEMA', 'A size needs both a width and a height.', {
+      path: 'args.size',
+    });
+  if (!Number.isInteger(o.width) || !Number.isInteger(o.height) || o.width < 1 || o.height < 1)
+    throw new MochiError(
+      'E_RANGE',
+      `${what}'s size must be whole numbers of at least 1 (got ${o.width} × ${o.height}).`,
+      { path: 'args.size' },
+    );
+  checkImageSize(o.width, o.height, what);
+  return { width: o.width, height: o.height };
+}
+
+/**
+ * A box on a canvas, in whole pixels (values are rounded: a canvas has no half pixels), refused
+ * when it is larger than an image may be or lies farther from the canvas than an image is wide:
+ * no box makes a reader allocate past the caps.
+ */
+function wholeBox(b: Box, what: string, path: string): Box {
+  if (![b.x, b.y, b.width, b.height].every(Number.isFinite) || !(b.width > 0 && b.height > 0))
+    throw new MochiError(
+      'E_RANGE',
+      `${what} needs finite numbers, and a width and a height above 0.`,
+      { path },
+    );
+  const box = {
+    x: Math.round(b.x),
+    y: Math.round(b.y),
+    width: Math.max(1, Math.round(b.width)),
+    height: Math.max(1, Math.round(b.height)),
+  };
+  // Its size first: a box that is too large is also far away, and the size is what to say.
+  checkImageSize(box.width, box.height, what);
+  if (Math.abs(box.x) > LIMITS.imageSide || Math.abs(box.y) > LIMITS.imageSide)
+    throw new MochiError(
+      'E_RANGE',
+      `${what} is at (${box.x}, ${box.y}), farther from the picture than ${LIMITS.imageSide} pixels.`,
+      { path },
+    );
+  return box;
+}
+
 function boxOf(l: { x: number; y: number; image: Image | null }): Box | null {
   return l.image ? { x: l.x, y: l.y, width: l.image.width, height: l.image.height } : null;
 }
@@ -255,6 +308,11 @@ function colorDiff(a: Uint8Array, i: number, b: Uint8Array, j: number): number {
  */
 export function resampleImage(src: Image, width: number, height: number): Image {
   if (width === src.width && height === src.height) return src;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1)
+    throw new MochiError(
+      'E_RANGE',
+      `An image's size must be whole numbers of at least 1 (got ${width} × ${height}).`,
+    );
   checkImageSize(width, height, 'A resampled image');
   /** Per output position: the source positions and their weights. */
   const taps = (from: number, to: number) => {
@@ -330,7 +388,8 @@ export function resampleImage(src: Image, width: number, height: number): Image 
 }
 
 /** A box of an image as its own image; the parts outside the image are transparent. */
-export function cropImage(src: Image, box: Box): Image {
+export function cropImage(src: Image, at: Box): Image {
+  const box = wholeBox(at, 'The box', 'args.box');
   const out = blankImage(box.width, box.height);
   const x0 = Math.max(0, box.x);
   const x1 = Math.min(src.width, box.x + box.width);
@@ -471,6 +530,14 @@ export interface PrepareResult {
  */
 export function prepareBase(src: Image, o: PrepareOptions = {}): PrepareResult {
   const findings: Finding[] = [];
+  const size = wantedSize(o, 'The prepared picture');
+  const margin = o.margin ?? 0.04;
+  if (!Number.isFinite(margin) || margin < 0 || margin > 1)
+    throw new MochiError(
+      'E_RANGE',
+      `The margin is a share of the picture's longer side, from 0 to 1 (got ${o.margin}).`,
+      { path: 'args.margin' },
+    );
   const t = transparency(src);
   if (t.share < 0.001)
     findings.push({
@@ -489,18 +556,14 @@ export function prepareBase(src: Image, o: PrepareOptions = {}): PrepareResult {
     width: trimmed.image.width,
     height: trimmed.image.height,
   };
-  const pad = Math.round(Math.max(content.width, content.height) * (o.margin ?? 0.04));
+  const pad = Math.round(Math.max(content.width, content.height) * margin);
   let box: Box = {
     x: content.x - pad,
     y: content.y - pad,
     width: content.width + 2 * pad,
     height: content.height + 2 * pad,
   };
-  if ((o.width === undefined) !== (o.height === undefined))
-    throw new MochiError('E_SCHEMA', 'A size needs both a width and a height.', {
-      path: 'args.size',
-    });
-  if (o.width === undefined || o.height === undefined)
+  if (!size)
     return {
       image: cropImage(src, box),
       content,
@@ -508,9 +571,8 @@ export function prepareBase(src: Image, o: PrepareOptions = {}): PrepareResult {
       offset: { x: box.x, y: box.y },
       findings,
     };
-  checkImageSize(o.width, o.height, 'The prepared picture');
   // Widen the box to the target's shape, centered, then scale it to the target's size.
-  const aspect = o.width / o.height;
+  const aspect = size.width / size.height;
   if (box.width / box.height < aspect) {
     const w = Math.round(box.height * aspect);
     box = { ...box, x: box.x - Math.round((w - box.width) / 2), width: w };
@@ -518,16 +580,22 @@ export function prepareBase(src: Image, o: PrepareOptions = {}): PrepareResult {
     const h = Math.round(box.width / aspect);
     box = { ...box, y: box.y - Math.round((h - box.height) / 2), height: h };
   }
-  const scale = o.width / box.width;
+  // A long, thin target makes the box far larger than the picture: refused before it is cut.
+  box = wholeBox(
+    box,
+    `The picture's area at the shape of ${size.width} × ${size.height}`,
+    'args.size',
+  );
+  const scale = size.width / box.width;
   if (scale > 1.5)
     findings.push({
       check: 'size',
       severity: 'warning',
-      message: `The picture is enlarged ${round(scale, 2)} times to fill ${o.width} × ${o.height}; it will be soft. A larger source picture gives sharper layers.`,
+      message: `The picture is enlarged ${round(scale, 2)} times to fill ${size.width} × ${size.height}; it will be soft. A larger source picture gives sharper layers.`,
       details: { scale: round(scale) },
     });
   return {
-    image: resampleImage(cropImage(src, box), o.width, o.height),
+    image: resampleImage(cropImage(src, box), size.width, size.height),
     content,
     scale,
     offset: { x: box.x, y: box.y },
@@ -568,31 +636,39 @@ export function cropCloseUp(
   region: Box,
   o: CropOptions = {},
 ): { image: Image; box: Box } {
-  if (!(region.width > 0 && region.height > 0))
-    throw new MochiError('E_RANGE', 'The box needs a width and a height above 0.', {
-      path: 'args.box',
-    });
-  if (!intersect(region, { x: 0, y: 0, width: src.width, height: src.height }))
+  const size = wantedSize(o, 'The close-up');
+  const area = wholeBox(
+    {
+      x: Math.floor(region.x),
+      y: Math.floor(region.y),
+      width: Math.ceil(region.width),
+      height: Math.ceil(region.height),
+    },
+    'The box',
+    'args.box',
+  );
+  if (!intersect(area, { x: 0, y: 0, width: src.width, height: src.height }))
     throw new MochiError(
       'E_RANGE',
       `The box is outside the picture (${src.width} × ${src.height}).`,
       { path: 'args.box' },
     );
-  if ((o.width === undefined) !== (o.height === undefined))
-    throw new MochiError('E_SCHEMA', 'A size needs both a width and a height.', {
-      path: 'args.size',
-    });
   const p = o.pad ?? 0.15;
-  const pad = Math.round(p < 1 ? Math.max(region.width, region.height) * p : p);
+  if (!Number.isFinite(p) || p < 0 || p > LIMITS.imageSide)
+    throw new MochiError(
+      'E_RANGE',
+      `The room around the box is a share of it below 1, or pixels up to ${LIMITS.imageSide} (got ${o.pad}).`,
+      { path: 'args.pad' },
+    );
+  const pad = Math.round(p < 1 ? Math.max(area.width, area.height) * p : p);
   let box: Box = {
-    x: Math.floor(region.x) - pad,
-    y: Math.floor(region.y) - pad,
-    width: Math.ceil(region.width) + 2 * pad,
-    height: Math.ceil(region.height) + 2 * pad,
+    x: area.x - pad,
+    y: area.y - pad,
+    width: area.width + 2 * pad,
+    height: area.height + 2 * pad,
   };
-  if (o.width !== undefined && o.height !== undefined) {
-    checkImageSize(o.width, o.height, 'The close-up');
-    const aspect = o.width / o.height;
+  if (size) {
+    const aspect = size.width / size.height;
     if (box.width / box.height < aspect) {
       const w = Math.round(box.height * aspect);
       box = { ...box, x: box.x - Math.round((w - box.width) / 2), width: w };
@@ -604,10 +680,11 @@ export function cropCloseUp(
   // Keep the box inside the picture where it fits.
   if (box.width <= src.width) box.x = Math.max(0, Math.min(src.width - box.width, box.x));
   if (box.height <= src.height) box.y = Math.max(0, Math.min(src.height - box.height, box.y));
+  // With its room and its shape the box may be far larger than asked: checked before it is cut.
+  box = wholeBox(box, "The close-up's area", 'args.box');
   const cut = cropImage(src, box);
   return {
-    image:
-      o.width !== undefined && o.height !== undefined ? resampleImage(cut, o.width, o.height) : cut,
+    image: size ? resampleImage(cut, size.width, size.height) : cut,
     box,
   };
 }
@@ -615,6 +692,29 @@ export function cropCloseUp(
 // ---------------------------------------------------------------- reading a set
 
 export const LAYERSET_FILE = 'layerset.json';
+
+/** The blend modes a layer may name (as art files name them, normalized). */
+const BLEND_MODES = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+  'linear-dodge',
+  'linear-burn',
+  'pass-through',
+];
 
 const isBox = (b: unknown): b is Box =>
   typeof b === 'object' &&
@@ -652,12 +752,36 @@ async function readJson(fs: FileSystem, path: string): Promise<unknown> {
 /** Reads a crop record (`.crop.json`). */
 export async function readCropRecord(fs: FileSystem, path: string): Promise<CropRecord> {
   const j = (await readJson(fs, path)) as Partial<CropRecord> | null;
-  if (!j || j.format !== CROP_FORMAT || !isBox(j.box))
+  const whole = (v: unknown): v is { width: number; height: number } =>
+    typeof v === 'object' &&
+    v !== null &&
+    Number.isInteger((v as Box).width) &&
+    Number.isInteger((v as Box).height) &&
+    (v as Box).width >= 1 &&
+    (v as Box).height >= 1;
+  if (
+    typeof j !== 'object' ||
+    j === null ||
+    j.format !== CROP_FORMAT ||
+    j.version !== 1 ||
+    !isBox(j.box) ||
+    !whole(j.canvas) ||
+    !whole(j.size)
+  )
     throw new MochiError(
       'E_ASSET_FORMAT',
-      `${path} is not a crop record (written next to a close-up by the crop tool).`,
+      `${path} is not a crop record (written next to a close-up by the crop tool): it needs "format": "${CROP_FORMAT}", "version": 1, and "canvas", "box" and "size" with whole-pixel sizes.`,
     );
-  return j as CropRecord;
+  checkImageSize(j.canvas.width, j.canvas.height, `${path}'s canvas`);
+  checkImageSize(j.size.width, j.size.height, `${path}'s close-up`);
+  return {
+    format: CROP_FORMAT,
+    version: 1,
+    source: typeof j.source === 'string' ? j.source : '',
+    canvas: { width: j.canvas.width, height: j.canvas.height },
+    box: wholeBox(j.box, `${path}'s box`, 'box'),
+    size: { width: j.size.width, height: j.size.height },
+  };
 }
 
 /**
@@ -714,16 +838,34 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
     if (typeof e !== 'object' || e === null)
       throw new MochiError('E_ASSET_FORMAT', `${file}: layer ${i + 1} must be an object.`);
     const layerPath = inside(dir, e.file, `${file}: layer ${i + 1}'s "file"`);
+    // Every field is what it says, or the set is refused: what is read here goes on to layers.json.
+    const wrong = (field: string, want: string): never => {
+      throw new MochiError(
+        'E_ASSET_FORMAT',
+        `${file}: layer ${i + 1} (${e.file}): "${field}" must be ${want} (got ${JSON.stringify((e as unknown as Record<string, unknown>)[field])}).`,
+      );
+    };
+    for (const k of ['name', 'role', 'group', 'crop', 'blendMode'] as const)
+      if (e[k] !== undefined && typeof e[k] !== 'string') wrong(k, 'a string');
+    for (const k of ['visible', 'clipped'] as const)
+      if (e[k] !== undefined && typeof e[k] !== 'boolean') wrong(k, 'true or false');
+    if (
+      e.opacity !== undefined &&
+      (typeof e.opacity !== 'number' || !(e.opacity >= 0 && e.opacity <= 1))
+    )
+      wrong('opacity', 'a number from 0 to 1');
+    const blendMode = normalizeBlendMode(e.blendMode);
+    if (!BLEND_MODES.includes(blendMode)) wrong('blendMode', `one of ${BLEND_MODES.join(', ')}`);
     const name = typeof e.name === 'string' && e.name ? e.name : e.file.replace(/\.png$/i, '');
     names.set(name, (names.get(name) ?? 0) + 1);
     const placed: PlacedLayer = {
       file: e.file,
       name,
-      ...(e.role !== undefined ? { role: String(e.role) } : {}),
+      ...(e.role !== undefined ? { role: e.role } : {}),
       group: typeof e.group === 'string' ? e.group.split('/').filter(Boolean) : [],
       visible: e.visible ?? true,
       opacity: e.opacity ?? 1,
-      blendMode: e.blendMode ?? 'normal',
+      blendMode,
       clipped: e.clipped ?? false,
       x: 0,
       y: 0,
@@ -751,7 +893,7 @@ export async function readLayerSet(fs: FileSystem, path: string): Promise<LayerS
           'E_ASSET_FORMAT',
           `${file}: layer "${name}": "box" is {"x", "y", "width", "height"} in the original's pixels.`,
         );
-      placed.box = e.box;
+      placed.box = wholeBox(e.box, `${file}: layer "${name}"'s box`, 'box');
       placed.closeUp = true;
     } else if (e.crop !== undefined) {
       const cropPath = inside(dir, e.crop, `${file}: layer "${name}"'s "crop"`);
