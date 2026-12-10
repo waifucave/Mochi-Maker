@@ -24,8 +24,8 @@ const json = (p: string) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 const V = json('package.json').version as string;
 
 describe('one version', () => {
-  it('is 0.1.0, a version', () => {
-    expect(V).toBe('0.1.0');
+  it('is 0.1.1, a version', () => {
+    expect(V).toBe('0.1.1');
   });
 
   it('is every package’s, and every dependency between them', () => {

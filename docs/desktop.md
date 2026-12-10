@@ -86,21 +86,22 @@ Each problem is named: for example «The tag v0.1.0 exists already: the release 
 by a tag. Nothing is built.» A run by hand without «release» checks only the version and the
 changelog.
 
-**The release job.** After the four builds (the macOS x64 app is always built for a release), it
-runs the same gate again, then the steps in `packages/desktop/release.mjs`:
+**The release job.** After the four builds (the macOS x64 app is always built for a release) and
+the `web` job (the editor's web build, zipped as `mochi-maker-web.zip`), it runs the same gate
+again, then the steps in `packages/desktop/release.mjs`:
 
 1. `draft`: reads the tag (the tag rule below), then creates a draft pre-release at the run's
    commit, titled «Mochi Maker 0.1.0», with the notes from `packages/desktop/release-notes.md`
-   (what Mochi Maker is, the four zips, what each system says about an unsigned app and what to
+   (what Mochi Maker is, the five zips, what each system says about an unsigned app and what to
    do, what works and what is switched off, and where to report a problem), and uploads the four
-   zipped apps to it;
+   zipped apps and the zipped web build to it;
 2. `files`: downloads every file of the draft back and compares it, by SHA-256, with what was
    built;
 3. `publish`: reads the tag again, then publishes the draft (a pre-release, while the apps are
    unsigned). If the call gets no answer, it reads the release again: published, it goes on;
    still a draft, it sends the call again;
 4. `verify`: checks that the tag points at the run's commit, that the release is a published
-   pre-release, and that it holds the four files with the sizes and digests that were built. It
+   pre-release, and that it holds the five files with the sizes and digests that were built. It
    reads again a few times, some seconds apart, before it concludes anything.
 
 **The tag rule** is the one difference between the two starts; every call is the same. On a

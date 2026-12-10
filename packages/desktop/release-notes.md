@@ -1,8 +1,8 @@
-**Mochi Maker {{version}} is a first pre-release.** Mochi Maker is an open-source editor for
+**Mochi Maker {{version}} is a pre-release.** Mochi Maker is an open-source editor for
 creating and rigging models for Live2D Cubism-compatible apps, built on the Mochi2D runtime and
 MIT licensed. This is the desktop app for Windows (x64), macOS (Apple silicon and Intel) and Linux
-(x64). It is early software, not yet at a 1.0 release: keep copies of your work, and of any model
-you open.
+(x64), and the editor as a web app. It is early software, not yet at a 1.0 release: keep copies of
+your work, and of any model you open.
 
 ## Download
 
@@ -14,6 +14,11 @@ Each zip holds the whole app. Unzip it and start the app from there; there is no
 | macOS, Apple silicon | `mochi-maker-darwin-arm64.zip` | `Mochi Maker.app` (move it to Applications) |
 | macOS, Intel | `mochi-maker-darwin-x64.zip` | `Mochi Maker.app` (move it to Applications) |
 | Linux (x64) | `mochi-maker-linux-x64.zip` | `./mochi-maker` in the unzipped folder |
+
+`mochi-maker-web.zip` holds the editor as a web app: its static files, with relative paths and
+`index.html` at the top, to serve from any folder of a web server or to host inside another app.
+In a browser it opens what you drop on it and saves by download (`docs/editor.md`). It is the same
+editor build as the desktop app's, made by the same workflow run.
 
 ## The apps are not signed
 

@@ -2,6 +2,12 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
+## 0.1.1
+
+Adds a web build of the editor; no other change. The release also holds `mochi-maker-web.zip`:
+the editor's static files, with relative paths and `index.html` at the top, to serve from a web
+server or to host inside another app.
+
 ## 0.1.0
 
 The first release: a pre-release of the desktop app, unsigned, for Windows (x64), macOS (Apple
