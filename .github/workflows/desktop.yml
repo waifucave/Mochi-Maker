@@ -148,6 +148,14 @@ jobs:
             /tr http://timestamp.digicert.com /td sha256 "$env:APP_DIR\mochi-maker.exe"
       # ------------------------------------------------------------------------------------------
 
+      # Rosetta 2 translates the x64 app the first time it starts, which on the macOS runners takes
+      # about a minute: longer than the smoke test gives one command. One start here does that
+      # translation, so the smoke test then times the app, not the translation.
+      - name: Rosetta 2's first translation of the x64 app
+        if: matrix.platform == 'darwin' && matrix.arch == 'x64'
+        timeout-minutes: 10
+        run: time "$APP_DIR/Mochi Maker.app/Contents/MacOS/mochi-maker" --version
+
       - name: Smoke test (start, open golden 1, export, quit)
         working-directory: packages/desktop
         run: node smoke.mjs ${{ matrix.platform }} ${{ matrix.arch }}
