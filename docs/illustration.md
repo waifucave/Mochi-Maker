@@ -15,6 +15,25 @@ layer** works.
 The MCP server gives the short form of this page as the resource
 `mochi://docs/illustration-to-model`, and the prompt `illustration_to_model` starts it.
 
+## Your image tool
+
+Mochi Maker gives the instructions and the checks; **you generate the images with what your own
+harness has.** Look, in this order:
+
+1. **Image generation built into your harness.** Some agents can make and edit images
+   themselves, as part of the person's plan. Use that.
+2. **An image tool the person has connected,** for example an MCP server of an image service
+   they subscribe to. Use that.
+3. **Neither:** stop and tell the person that this workflow needs an image tool, and that they
+   can connect one. Do not ask for an API key, and do not call an image API on your own: a
+   per-image API bills every call, and that is the person's decision to make, not yours.
+
+What the tool must do: take a picture as input (the base image, or a close-up), follow a request
+about it, and give back a PNG you can save into the working folder. It should return a
+**transparent** background. If yours cannot, there is one more step per layer: remove the
+background of what comes back, with the same tool or another, before `check`, which reports
+`opaque` for a layer that still has one. Find out with the first layer, before any batch.
+
 ## Before you start
 
 **The person decides, and pays.** Image calls cost money and time.
@@ -22,7 +41,10 @@ The MCP server gives the short form of this page as the resource
 - Try **one layer** before any batch, and show it.
 - Before a batch, say **how many calls** it is and **what it will cost, roughly**, and wait for
   the person's yes. A whole character is about 20 to 25 calls (the budget is at the end).
-- Keys stay out of files, commands and chat. The agent's own tooling holds them.
+- Prefer a tool the person's plan already covers over one that bills per image. Either way, the
+  number of calls is theirs to approve: a plan has limits too.
+- Keys stay out of files, commands and chat. If your image tool needs one, the person sets it up
+  in the tool; you never handle it.
 - Use only an illustration the person gave you or made for this, and say so if you are not sure
   it is theirs to use.
 
@@ -329,8 +351,10 @@ renders showed, what is still rough, and where the model is.
 | Arms, skirt, strands, as the rig needs | 0 to 6 |
 | Asked again (plan for one in four) | 5 or so |
 
-About 20 to 25 calls for a whole character; multiply by your model's price per image for the
-estimate. Tell the person the number and the estimate, and wait for their yes.
+About 20 to 25 calls for a whole character. For the estimate: with a tool that bills per image,
+multiply by its price; with one the person's plan covers, say so, and say what limit the calls
+count against if you know it. Tell the person the number and the estimate, and wait for their
+yes.
 
 ## What is known, and how
 
