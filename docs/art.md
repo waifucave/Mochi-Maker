@@ -220,18 +220,21 @@ pixels of another color than the original's in yellow.
 | `canvasBounds` | warning | the layer reaches all four edges of the canvas |
 | `leftovers` | warning | specks apart from the layer's pieces (islands below 12 pixels, or 0.05 % of its largest piece), with their boxes |
 | `haze` | warning | more than a fifth of its pixels are nearly transparent |
-| `shifted` | error | where it is visible, it fits the original better moved; `details.offset` is the move, searched up to 2 % of the canvas (at least 8 pixels) |
+| `shifted` | error | where it is visible, it fits the original better moved; `details.offset` is the move (within a pixel for soft edges), searched up to 2 % of the canvas (at least 8 pixels). A small, even drift in color does not count |
 | `mismatch` | warning, error above 40 % | more than 15 % of its visible pixels differ from the original, and moving does not help |
 | `outside` | warning, error above 10 % | it shows where the original has nothing (beyond a few pixels of its outline) |
 | `crownRing` | as `outside` | the same for the back hair, mostly at the crown: it is larger than the head there |
 | `uncovered` | warning from 0.1 %, error from 1 % | pixels of the original that no layer covers, with the largest gaps' boxes |
-| `differs` | warning | places where the layers together have another color than the original, not explained by a `shifted` or `mismatch` layer: a part that is in no layer, painted over below |
+| `differs` | warning | places where the layers together have another color than the original, not explained by a `shifted` or `mismatch` layer: a part that is in no layer, painted over below. Thin lines along outlines (a layer one pixel off, a softer edge) do not count |
 | `duplicate` | warning | two layers hold the same picture where nothing solid lies between them: a double when one moves. Two layers of one flat color overlapping are reported too; the tool cannot tell those apart |
 | `inside` | error | by role: an eye, the mouth or the nose not inside the face (or the body, without a face layer); an iris not on its eye; a highlight or lashes away from theirs |
 | `side`, `order` | warning | «L» to the left of «R» in the picture; a list that is not bottom to top for its roles |
 
 A color differs when a channel is more than 40 of 255 apart (`colorTolerance`). The comparison is
 of pixels, not of drawing: a layer redrawn in another hand at the same place and colors passes.
+The thresholds were set on generated art, and on the same art softened, tinted and nudged by a
+pixel in code, as a stand-in for what an image model returns; they have not been tried on an
+image model's own output.
 
 **`assemble`** writes the set as a PNG folder with `layers.json` («Importing art», above, reads
 it): each layer trimmed, at its canvas position, with its name, group, visibility and order. A

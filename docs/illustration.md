@@ -339,4 +339,6 @@ transparent layer per call on the same canvas works, and keying out a flat color
 base image decides most of the quality; fewer layers line up better; face parts need close-ups;
 mouth interiors fail while whole-mouth variants work; the same request gives different results.
 The checks are tested on Mochi Maker's own example art, flattened and split again in code, well
-and badly (`packages/art/test/layerset.test.ts`); no test calls an image model.
+and badly, also softened and tinted as a stand-in for a model's output
+(`packages/art/test/layerset.test.ts`); no test calls an image model, and the workflow has not
+yet been run with one from end to end.
