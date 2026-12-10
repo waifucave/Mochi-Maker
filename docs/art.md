@@ -236,10 +236,10 @@ pixels of another color than the original's in yellow.
 | `role` | warning | a role the checks do not know |
 | `size` | error | not the original's size (or not its close-up's shape): rescaled or cropped on the way. A layer of the right shape is scaled back for the other checks |
 | `opaque`, `empty` | error | no transparent pixels (a whole picture, or a flat background); nothing in it |
-| `wholePicture` | error | 85 % or more of the original is in this one layer |
+| `wholePicture` | error | 95 % or more of the original is in this one layer (a clothed body without its hair is most of a picture, and passes) |
 | `canvasBounds` | warning | the layer reaches all four edges of the canvas |
 | `leftovers` | warning | specks apart from the layer's pieces (islands below 12 pixels, or 0.05 % of its largest piece), with their boxes |
-| `haze` | warning | more than a fifth of its pixels are nearly transparent |
+| `haze` | warning | more than a fifth of its pixels are nearly transparent, and they are many (0.1 % of the canvas): a small part that is mostly soft edge does not count |
 | `shifted` | error | where it is visible, it fits the original better moved; `details.offset` is the move (within a pixel for soft edges), searched up to 2 % of the canvas (at least 8 pixels). A small, even drift in color does not count |
 | `mismatch` | warning, error above 40 % | more than 15 % of its visible pixels differ from the original, and moving does not help |
 | `outside` | warning, error above 10 % | it shows where the original has nothing (beyond a few pixels of its outline) |
@@ -252,9 +252,10 @@ pixels of another color than the original's in yellow.
 
 A color differs when a channel is more than 40 of 255 apart (`colorTolerance`). The comparison is
 of pixels, not of drawing: a layer redrawn in another hand at the same place and colors passes.
-The thresholds were set on generated art, and on the same art softened, tinted and nudged by a
-pixel in code, as a stand-in for what an image model returns; they have not been tried on an
-image model's own output.
+The thresholds were set on generated art, on the same art softened, tinted and nudged by a pixel
+in code, and then on one real run: a character generated and split into fourteen layers by an
+agent's built-in image generation ([illustration.md](illustration.md#what-is-known-and-how)).
+That run moved `wholePicture` and `haze`. One run is not many; expect to look at warnings.
 
 **`assemble`** writes the set as a PNG folder with `layers.json` («Importing art», above, reads
 it): each layer trimmed, at its canvas position, with its name, group, visibility and order. A

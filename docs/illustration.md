@@ -83,9 +83,12 @@ The base image decides most of the quality: every layer is cut from it and check
    light is already even. Ask it to change only the face and the neck, and to keep the shading of
    the clothes and the hair. **Then remove the background again:** relighting tends to bring a
    haze of the old background back.
-3. **Fit the canvas to the size the model returns.** Models return a few fixed sizes. Make one
-   call, read the size of what comes back, and prepare the base at exactly that size, so that
-   nothing is rescaled between calls:
+3. **Fit the canvas to a size your tool keeps.** Many tools return a few standard sizes
+   (1024 × 1024, 1024 × 1536, 1536 × 1024) and have no size setting at all. In the trial below, a
+   base of an odd size came back in another shape on every call (1199 × 1312 gave 1108 × 1420,
+   then 1065 × 1477), and a base of 1024 × 1536, with that size named in the request, came back
+   as it was. So prepare the base at a standard size, name the size in every request, and make
+   one call to see that it holds, before anything else:
 
    ```sh
    mochi-maker layers prepare work/source.png --out work/base.png --size 1024x1536
@@ -111,8 +114,8 @@ from one to the next. Start with **four to six**:
 | Layer | Role | What to ask for |
 |---|---|---|
 | Back hair | `hairBack` | all hair behind the head and shoulders, as **one complete mass**, painted also where the head hides it |
-| Body | `body` | the body without any hair and without the clothes that will be separate: head, face, neck, torso, limbs; skin painted where hair or clothes hid it |
-| Clothes | `clothes` | the clothes, complete |
+| Body | `body` | the character **without her hair and with her clothes on**: head, face, neck, clothes, hands; the scalp painted as skin where the hair was, the clothes completed where hair covered them |
+| Clothes | `clothes` | only if the clothes will move apart from the body: then the clothes, complete, as their own layer |
 | Front hair | `hairFront` | the hair in front of the face: bangs and side locks |
 | Accessories | `accessory` | ribbons, hats, glasses, only if the picture has them |
 
@@ -124,6 +127,10 @@ model `base.png` and ask, in your own words, along these lines:
 > covers it. Everything else must be fully transparent. Keep it exactly where it is in the
 > picture and at the same size, on the same canvas; do not move it, enlarge it, center it or crop
 > it. Keep the line work and the colors as they are.
+
+**Never ask for a bare body.** A request for the body without its clothes is refused by image
+tools for a character like this, and should be. The body layer keeps its clothes; nothing in a
+rig needs what is under them.
 
 Do not ask for «everything else in one flat color» to key out afterwards: that was unreliable.
 Ask for transparency, and use a model and a setting that return an alpha channel.
@@ -154,7 +161,9 @@ mochi_layers { "action": "check", "path": "…/work" }
 
 The report names each problem and its layer; the overlay shows the layers together over the
 original, with what no layer covers in red, what lies outside the original in blue and what
-differs in yellow. Until every layer is in, `uncovered` is expected; the rest should be clean.
+differs in yellow. Until every layer is in, `uncovered` is expected, and so are `mismatch` and
+`differs` for a lower layer where an upper one is still to come (the back hair alone «differs»
+all over the face); the rest should be clean.
 
 | Finding | What happened | What to do |
 |---|---|---|
@@ -220,7 +229,8 @@ layer back on the base's canvas:
 { "file": "iris-l.png", "name": "Iris L", "role": "irisL", "group": "Head/Eye L", "crop": "face.crop.json" }
 ```
 
-Use two close-ups: **the face** (for the face without its features, the brows and the mouth),
+Cut the close-ups from **the body layer, which has no hair**, not from the base: bangs cover
+brows and eyes, and the parts come back cut by them. Use two close-ups: **the face** (for the face without its features, the brows and the mouth),
 and **both eyes together, enlarged about twice** (for the whites, irises, highlights and lashes;
 eye parts cut from the face close-up come back soft). An eye part can be asked for both eyes at
 once, which halves the calls: list the file twice and keep one side of the canvas in each:
@@ -261,8 +271,11 @@ own sway: the back mass, the bangs, the side locks, long tails.
 from the face, the body layer still has them painted on, and `check` reports `duplicate`. Ask for
 the layer below again without them («the same face with the eyes and the mouth removed, skin
 painted where they were; change nothing else»), from the same close-up, and list it as a layer of
-its own (`face`) above `body` and below the eyes: it hides the face painted on the body for good,
-and `duplicate` goes away. The same goes for an arm cut from the body, and for hair: the same
+its own (`face`) above `body` and below the eyes, and take it out of the body, so that the head
+is in one layer only and turns without a second head behind it:
+`{ "file": "body.png", "name": "Body", "role": "body", "without": ["Face"] }`. `duplicate` goes
+away; `uncovered` may then show a thin seam at the collar, which the neck's turning hides or
+shows, so look at it in the renders. The same goes for an arm cut from the body, and for hair: the same
 hair in two layers gives a double outline when the head turns.
 
 **Small eyes are not segmented by color.** Thresholds on color are not reliable for cutting eye
@@ -386,7 +399,8 @@ renders showed, what is still rough, and where the model is.
 | Arms, skirt, strands, as the rig needs | 0 to 6 |
 | Asked again (plan for one in four) | 5 or so |
 
-About 20 to 25 calls for a whole character. For the estimate: with a tool that bills per image,
+About 20 to 25 calls for a whole character (the run described below took 14, with both eyes per
+call and one mouth variant). For the estimate: with a tool that bills per image,
 multiply by its price; with one the person's plan covers, say so, and say what limit the calls
 count against if you know it. Tell the person the number and the estimate, and wait for their
 yes.
@@ -404,5 +418,24 @@ base image decides most of the quality; fewer layers line up better; face parts 
 mouth interiors fail while whole-mouth variants work; the same request gives different results.
 The checks are tested on Mochi Maker's own example art, flattened and split again in code, well
 and badly, also softened and tinted as a stand-in for a model's output
-(`packages/art/test/layerset.test.ts`); no test calls an image model, and the workflow has not
-yet been run with one from end to end.
+(`packages/art/test/layerset.test.ts`); no test calls an image model.
+
+**One run from end to end** was made while this was written, by a coding agent with image
+generation built into its harness, on a character it generated for the purpose (the pictures are
+not in the repository). Fourteen image calls gave a model of fourteen layers:
+
+- one call for the character, with a transparent background from the tool itself;
+- three tries at the first layer, the back hair, until the canvas held (stage 1);
+- body, front hair and clothes in one call each; the first request for the body was refused
+  (stage 2), and the clothes layer was not needed;
+- from a face close-up: the face without its features, the mouth, and an open mouth as an edit
+  of the close-up, cut out with `keep` and `feather`; a 1024 × 1024 close-up came back at
+  1254 × 1254, the same shape, and went back in place;
+- from an eye close-up, both eyes per call: whites, irises, highlights, lashes, each listed per
+  side with `keep`.
+
+The three big layers together covered 99.7 % of the original, with thin differences along the
+hair's edges. The set assembled, imported, took the starting rig, validated and exported; in
+the renders the head turns, the eyes close, the gaze moves inside the whites and the mouth
+changes to its open variant (through a blend of both halfway). What it did not try: lighting
+candidates, arms, more mouth variants, a second character.

@@ -44,14 +44,18 @@ layer, layers/ (assembled), the project, export/.
 
 ## 1. ${ILLUSTRATION_STAGES[0]}
 Remove the background (transparent). If the light on the face is harsh, get two or three softer
-candidates (face and neck only) and let the person choose; then remove the background again. Find the size your model returns (one call), then
+candidates (face and neck only) and let the person choose; then remove the background again.
+Use a standard size your tool keeps (1024x1024, 1024x1536, 1536x1024; an odd size may come back
+in another shape each call) and name it in every request; one call shows whether it holds. Then
 mochi_layers { action: "prepare", path: source.png, out: base.png, size: { width, height } }:
 it trims, centers and scales to exactly that size, so nothing is rescaled between calls. The
 finding "opaque" means the background is still there.
 
 ## 2. ${ILLUSTRATION_STAGES[1]}
-Four to six, each one call on base.png: back hair as one complete mass (role hairBack), the body
-without hair (body), clothes (clothes), front hair (hairFront), accessories (accessory). Ask:
+Four to six, each one call on base.png: back hair as one complete mass (role hairBack), the
+character without hair and WITH her clothes on (body; never ask for a bare body: it is refused,
+and rightly), front hair (hairFront), accessories (accessory), clothes (clothes) only if they
+move apart from the body. Ask:
 "Return only <the part>, complete where other things hide it. Everything else fully transparent.
 Same place, same size, same canvas; do not move, enlarge, center or crop it. Keep lines and
 colors." Write layerset.json: { "original": "base.png", "layers": [{ "file", "name", "role",
@@ -73,7 +77,9 @@ height } (a canvas area) for each side. A variant that comes back as the whole c
 only the mouth") is cut with "keep" and "feather": pixels. "without": ["Other layer"] takes
 another layer's pixels out of a layer, the fix for duplicate.
 What is under a moving part shows: after the eyes and mouth are split, ask for the face without
-them and list it as a layer (face) above body and below the eyes.
+them, list it as a layer (face) above body and below the eyes, and give body "without":
+["Face"] so the head is in one layer only. Cut the close-ups from the hairless body layer, not
+from the base.
 
 ## 4. ${ILLUSTRATION_STAGES[3]}
 mochi_layers { action: "check", path: folder } until no errors; then

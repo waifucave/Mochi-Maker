@@ -1191,7 +1191,8 @@ export function checkLayerSet(set: LayerSet, o: CheckOptions = {}): LayerSetRepo
       }
     stats.set(l, { pixels, visible });
 
-    if (placed.length > 1 && originalPixels > 0 && pixels >= 0.85 * originalPixels)
+    // A clothed body without its hair is most of a picture, and is a layer: only nearly all of it is not.
+    if (placed.length > 1 && originalPixels > 0 && pixels >= 0.95 * originalPixels)
       findings.push({
         check: 'wholePicture',
         severity: 'error',
@@ -1206,7 +1207,8 @@ export function checkLayerSet(set: LayerSet, o: CheckOptions = {}): LayerSetRepo
         layer: l.name,
         message: `${quoted(l)} reaches all four edges of the canvas. A layer whose bounds are the whole canvas usually has leftovers in it (specks, a faint veil, a strip along an edge): look at it on a dark background.`,
       });
-    if (any > 0 && faint / any > 0.2)
+    // A small part is mostly soft edge, which is no veil: the veil must also be large in itself.
+    if (any > 0 && faint / any > 0.2 && faint >= 0.001 * N)
       findings.push({
         check: 'haze',
         severity: 'warning',
@@ -1224,7 +1226,7 @@ export function checkLayerSet(set: LayerSet, o: CheckOptions = {}): LayerSetRepo
         check: 'leftovers',
         severity: 'warning',
         layer: l.name,
-        message: `${quoted(l)} has ${specks.length} speck(s) apart from its ${islands.length - specks.length} piece(s) (${specks.reduce((s, c) => s + c.area, 0)} pixels in all): leftovers of other parts. Erase them, or ask again.`,
+        message: `${quoted(l)} has ${specks.length} speck(s) apart from its ${islands.length - specks.length} piece(s) (${specks.reduce((s, c) => s + c.area, 0)} pixels in all): leftovers of other parts, unless the part has such small pieces of its own (lower lashes, sparkles). Look at them; erase what does not belong.`,
         details: {
           count: specks.length,
           boxes: specks

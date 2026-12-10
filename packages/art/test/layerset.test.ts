@@ -282,6 +282,37 @@ describe('a layer set split badly', () => {
     },
   );
 
+  it(
+    'takes a body that is most of the picture, and a small soft part, as layers',
+    { timeout: WORK },
+    async () => {
+      // Everything below the crown in one layer: nine tenths of the picture, and still a layer.
+      const r = await check((ls) => {
+        const body = layer(ls, 'Body');
+        body.image = flatten(mochiLayers());
+        body.image.data.fill(0, 0, 4 * W * 185);
+        return [layer(ls, 'Hair back'), body];
+      });
+      const share = r.layers[1]!.pixels / r.coverage.original;
+      expect(share).toBeGreaterThan(0.85);
+      expect(share).toBeLessThan(0.95);
+      expect(find(r, 'wholePicture')).toBeUndefined();
+      // A highlight a few pixels across is mostly soft edge: no veil.
+      const soft = await check((ls) => {
+        const dot = blankImage(W, H);
+        for (let y = 290; y < 296; y++)
+          for (let x = 360; x < 366; x++)
+            dot.data.set([255, 255, 255, x === 362 || x === 363 ? 255 : 20], 4 * (y * W + x));
+        ls.splice(ls.length - 1, 0, {
+          name: 'Sparkle',
+          image: dot,
+          entry: { file: 'sparkle.png', name: 'Sparkle', role: 'highlightL', group: 'Head' },
+        });
+      });
+      expect(find(soft, 'haze')).toBeUndefined();
+    },
+  );
+
   it('finds a layer at another size', { timeout: WORK }, async () => {
     const r = await check((ls) => {
       const eye = layer(ls, 'Eye L');
