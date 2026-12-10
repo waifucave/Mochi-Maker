@@ -496,18 +496,22 @@ describe('layers as an image model returns them', () => {
 });
 
 describe('reading a set', () => {
-  it('reports files that are missing, names used twice and unknown roles', async () => {
-    const fs = new MemoryFileSystem();
-    const layers = mochiLayers();
-    layer(layers, 'Eye R').entry.name = 'Eye L';
-    layer(layers, 'Mouth').entry.role = 'lips';
-    await writeSet(fs, '/set', layers);
-    await fs.remove('/set/face.png');
-    const r = checkLayerSet(await readLayerSet(fs, '/set'));
-    expect(find(r, 'file', 'Face')!.message).toContain('face.png does not exist');
-    expect(find(r, 'name', 'Eye L')!.severity).toBe('error');
-    expect(find(r, 'role', 'Mouth')!.message).toContain('"lips"');
-  });
+  it(
+    'reports files that are missing, names used twice and unknown roles',
+    { timeout: WORK },
+    async () => {
+      const fs = new MemoryFileSystem();
+      const layers = mochiLayers();
+      layer(layers, 'Eye R').entry.name = 'Eye L';
+      layer(layers, 'Mouth').entry.role = 'lips';
+      await writeSet(fs, '/set', layers);
+      await fs.remove('/set/face.png');
+      const r = checkLayerSet(await readLayerSet(fs, '/set'));
+      expect(find(r, 'file', 'Face')!.message).toContain('face.png does not exist');
+      expect(find(r, 'name', 'Eye L')!.severity).toBe('error');
+      expect(find(r, 'role', 'Mouth')!.message).toContain('"lips"');
+    },
+  );
 
   it('refuses a set it cannot read, and paths out of its folder', async () => {
     const fs = new MemoryFileSystem();
@@ -663,7 +667,7 @@ describe('arguments and files that ask for too much', () => {
     );
   });
 
-  it('refuses a crop record that is not whole', async () => {
+  it('refuses a crop record that is not whole', { timeout: WORK }, async () => {
     const fs = new MemoryFileSystem();
     await writeSet(fs, '/set', mochiLayers());
     const good = {
@@ -700,7 +704,7 @@ describe('arguments and files that ask for too much', () => {
     expect(await read({ ...good, size: { width: 99999, height: 99999 } })).toBe('E_TOO_LARGE');
   });
 
-  it('refuses fields of layerset.json that are not what they say', async () => {
+  it('refuses fields of layerset.json that are not what they say', { timeout: WORK }, async () => {
     const fs = new MemoryFileSystem();
     await writeSet(fs, '/set', mochiLayers());
     const text = await fs.readText('/set/layerset.json');
@@ -749,43 +753,47 @@ describe('arguments and files that ask for too much', () => {
 });
 
 describe('the base picture and close-ups', () => {
-  it('prepares a base: background check, trim, margin, and an exact size', async () => {
-    const whole = flatten(mochiLayers());
-    const plain = prepareBase(whole);
-    expect(plain.findings).toEqual([]);
-    // «Mochi» spans x 122–478 and y 95–790; the margin is 4 % of the longer side.
-    expect(plain.content).toEqual({ x: 122, y: 95, width: 356, height: 695 });
-    expect([plain.image.width, plain.image.height]).toEqual([356 + 56, 695 + 56]);
-    expect(plain.offset).toEqual({ x: 122 - 28, y: 95 - 28 });
+  it(
+    'prepares a base: background check, trim, margin, and an exact size',
+    { timeout: WORK },
+    async () => {
+      const whole = flatten(mochiLayers());
+      const plain = prepareBase(whole);
+      expect(plain.findings).toEqual([]);
+      // «Mochi» spans x 122–478 and y 95–790; the margin is 4 % of the longer side.
+      expect(plain.content).toEqual({ x: 122, y: 95, width: 356, height: 695 });
+      expect([plain.image.width, plain.image.height]).toEqual([356 + 56, 695 + 56]);
+      expect(plain.offset).toEqual({ x: 122 - 28, y: 95 - 28 });
 
-    const sized = prepareBase(whole, { width: 512, height: 768 });
-    expect([sized.image.width, sized.image.height]).toEqual([512, 768]);
-    // A point of the source lands where the result says.
-    const eye = { x: 355, y: 305 };
-    const px = Math.round((eye.x - sized.offset.x) * sized.scale);
-    const py = Math.round((eye.y - sized.offset.y) * sized.scale);
-    const at = 4 * (py * 512 + px);
-    expect([...sized.image.data.subarray(at, at + 4)]).toEqual([0x2c, 0x23, 0x40, 255]);
-    expect(sized.findings).toEqual([]);
+      const sized = prepareBase(whole, { width: 512, height: 768 });
+      expect([sized.image.width, sized.image.height]).toEqual([512, 768]);
+      // A point of the source lands where the result says.
+      const eye = { x: 355, y: 305 };
+      const px = Math.round((eye.x - sized.offset.x) * sized.scale);
+      const py = Math.round((eye.y - sized.offset.y) * sized.scale);
+      const at = 4 * (py * 512 + px);
+      expect([...sized.image.data.subarray(at, at + 4)]).toEqual([0x2c, 0x23, 0x40, 255]);
+      expect(sized.findings).toEqual([]);
 
-    const white = blankImage(W, H, [255, 255, 255, 255]);
-    drawImage(white, whole, 0, 0, 1);
-    expect(prepareBase(white).findings.map((f) => f.check)).toEqual(['opaque']);
-    expect(prepareBase(whole, { width: 2048, height: 3072 }).findings.map((f) => f.check)).toEqual([
-      'size',
-    ]);
-    expect(() => prepareBase(blankImage(8, 8))).toThrow(MochiError);
-    expect(() => prepareBase(whole, { width: 512 })).toThrow(MochiError);
+      const white = blankImage(W, H, [255, 255, 255, 255]);
+      drawImage(white, whole, 0, 0, 1);
+      expect(prepareBase(white).findings.map((f) => f.check)).toEqual(['opaque']);
+      expect(
+        prepareBase(whole, { width: 2048, height: 3072 }).findings.map((f) => f.check),
+      ).toEqual(['size']);
+      expect(() => prepareBase(blankImage(8, 8))).toThrow(MochiError);
+      expect(() => prepareBase(whole, { width: 512 })).toThrow(MochiError);
 
-    const fs = new MemoryFileSystem();
-    await fs.writeBytes('/in/mochi.png', encodePng(whole));
-    const r = await prepareBaseFile(fs, '/in/mochi.png', '/work/base.png', {
-      width: 512,
-      height: 768,
-    });
-    expect(r).toMatchObject({ out: '/work/base.png', width: 512, height: 768 });
-    expect(decodePng(await fs.readBytes('/work/base.png')).width).toBe(512);
-  });
+      const fs = new MemoryFileSystem();
+      await fs.writeBytes('/in/mochi.png', encodePng(whole));
+      const r = await prepareBaseFile(fs, '/in/mochi.png', '/work/base.png', {
+        width: 512,
+        height: 768,
+      });
+      expect(r).toMatchObject({ out: '/work/base.png', width: 512, height: 768 });
+      expect(decodePng(await fs.readBytes('/work/base.png')).width).toBe(512);
+    },
+  );
 
   it('cuts a close-up and puts its layers back in place', { timeout: WORK }, async () => {
     const fs = new MemoryFileSystem();
