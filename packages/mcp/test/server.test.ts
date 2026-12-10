@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MochiMcpServer, MAX_CALLS_PER_SECOND, serveStdio } from '@mochi-maker/mcp';
+import { NodeFileSystem } from '@mochi-maker/core/node';
+import { decodePng } from '@mochi-maker/art';
 import { syntheticPsd } from '../../art/test/synthetic.js';
+import { mochiLayers, moved, writeSet } from '../../art/test/mochiset.js';
 
 /**
  * The limit for the tests here that take a project through a whole session (art, runs, save,
@@ -77,6 +80,7 @@ describe('MCP server', () => {
       'mochi_validate',
       'mochi_import_art',
       'mochi_reimport_art',
+      'mochi_layers',
       'mochi_export',
       'mochi_export_movie',
     ]);
@@ -467,6 +471,86 @@ describe('MCP server', () => {
     ).toBe('forbidden');
   });
 
+  it(
+    'prepares, crops, checks and assembles a layer set, and imports the result',
+    { timeout: WORK },
+    async () => {
+      const { tool } = client();
+      const set = join(root, 'set');
+      await writeSet(new NodeFileSystem(), set, mochiLayers());
+      // No project is open: these work on files.
+      const base = await tool('mochi_layers', {
+        action: 'prepare',
+        path: join(set, 'base.png'),
+        out: join(root, 'prepared', 'base.png'),
+        size: { width: 512, height: 768 },
+      });
+      expect(base.data).toMatchObject({ width: 512, height: 768, findings: [] });
+      expect(base.raw.content.map((c: Json) => c.type)).toEqual(['text', 'text', 'image']);
+      const crop = await tool('mochi_layers', {
+        action: 'crop',
+        path: join(set, 'base.png'),
+        box: { x: 160, y: 140, width: 280, height: 320 },
+        out: join(set, 'close-up.png'),
+        size: { width: 2048, height: 2048 },
+      });
+      expect(crop.data).toMatchObject({ box: { x: 92, y: 92, width: 416, height: 416 } });
+      // Images in replies are at most 1024 a side.
+      const shown = decodePng(
+        new Uint8Array(Buffer.from(crop.raw.content[2].data as string, 'base64')),
+      );
+      expect([shown.width, shown.height]).toEqual([1024, 1024]);
+
+      const good = await tool('mochi_layers', { action: 'check', path: set });
+      expect(good.data).toMatchObject({ ok: true, findings: [], coverage: { covered: 1 } });
+      expect(good.raw.content.filter((c: Json) => c.type === 'image')).toHaveLength(2);
+      const out = join(root, 'assembled');
+      const assembled = await tool('mochi_layers', { action: 'assemble', path: set, out });
+      expect(assembled.data.layers).toHaveLength(7);
+      await tool('mochi_project', { action: 'new', path: join(root, 'from-set.mochi') });
+      const imported = await tool('mochi_import_art', { path: out });
+      expect(imported.data.committed).toBe(true);
+      const meshes = await tool('mochi_query', { kind: 'artMesh', fields: ['exportId'] });
+      expect(meshes.data.items.map((m: Json) => m.exportId)).toContain('ArtMesh_Hair_front');
+      await tool('mochi_project', { action: 'close', discard: true });
+
+      // A set with a moved layer: the check says so, and assembling is refused.
+      const layers = mochiLayers();
+      const hair = layers.find((l) => l.name === 'Hair front')!;
+      hair.image = moved(hair.image, 9, -5);
+      const bad = join(root, 'bad-set');
+      await writeSet(new NodeFileSystem(), bad, layers);
+      const checked = await tool('mochi_layers', { action: 'check', path: bad });
+      expect(checked.error).toBeUndefined();
+      expect(checked.data.ok).toBe(false);
+      expect(checked.data.findings[0]).toMatchObject({ check: 'shifted', layer: 'Hair front' });
+      const refused = await tool('mochi_layers', {
+        action: 'assemble',
+        path: bad,
+        out: join(root, 'bad-out'),
+      });
+      expect(refused.error).toMatchObject({ code: 'E_ASSET_FORMAT' });
+      expect(refused.error.details.findings[0].check).toBe('shifted');
+
+      // Files only inside the allowed directories, and by scope.
+      expect(
+        (await tool('mochi_layers', { action: 'check', path: join(outside, 'set') })).error,
+      ).toMatchObject({ code: 'E_FORBIDDEN' });
+      expect(
+        (await tool('mochi_layers', { action: 'assemble', path: set, out: join(outside, 'x') }))
+          .error,
+      ).toMatchObject({ code: 'E_FORBIDDEN' });
+      expect((await tool('mochi_layers', { action: 'split', path: set })).error).toMatchObject({
+        code: 'E_SCHEMA',
+      });
+      const read = client({ scope: 'read' });
+      expect((await read.tool('mochi_layers', { action: 'check', path: set })).data.ok).toBe(true);
+      expect(
+        (await read.tool('mochi_layers', { action: 'assemble', path: set, out })).error.category,
+      ).toBe('forbidden');
+    },
+  );
+
   it('serves resources, announces changes to subscribers, and offers prompts', async () => {
     const { rpc, tool, notes } = client();
     const list = (await rpc('resources/list')).result.resources as Json[];
@@ -526,8 +610,32 @@ describe('MCP server', () => {
       'head_angle_x',
       'review_rig',
       'make_motion',
+      'illustration_to_model',
       'export_model',
     ]);
+    // The illustration workflow: the resource, the prompt and docs/illustration.md name the
+    // same stages, in the same order.
+    const workflow = (await rpc('resources/read', { uri: 'mochi://docs/illustration-to-model' }))
+      .result.contents[0].text as string;
+    const long = await readFile(join(import.meta.dirname, '../../../docs/illustration.md'), 'utf8');
+    const stages = [...long.matchAll(/^## (\d)\. (.+)$/gm)].map((m) => m[2]);
+    expect(stages).toHaveLength(8);
+    expect([...workflow.matchAll(/^## \d\. (.+)$/gm)].map((m) => m[1])).toEqual(stages);
+    const start = (
+      await rpc('prompts/get', {
+        name: 'illustration_to_model',
+        arguments: { image: '/art/mio.png' },
+      })
+    ).result.messages[0].content.text as string;
+    for (const [i, s] of stages.entries()) expect(start).toContain(`${i + 1}. ${s}:`);
+    // The images are the agent's own tool's: no key is asked for.
+    for (const text of [workflow, start, long])
+      expect(text).toMatch(/[Nn]ever ask for an API key|Do not ask for an API key/);
+    expect(start).toContain('"/art/work/base.png"');
+    // Every tool action and finding the pages name exists.
+    for (const text of [workflow, long])
+      for (const m of text.matchAll(/action: "(\w+)"|"action": "(\w+)"/g))
+        expect(['prepare', 'crop', 'check', 'assemble', 'new', 'save']).toContain(m[1] ?? m[2]);
     const blink = (await rpc('prompts/get', { name: 'rig_blink', arguments: { eye: '@mesh:Eye' } }))
       .result;
     expect(blink.messages[0].content.text).toContain('meta.setStandardGroups');
@@ -556,6 +664,6 @@ describe('MCP server', () => {
     // Replies follow the input, the error for the line that is not JSON included.
     expect(lines.map((l) => l.id)).toEqual([1, null, 2]);
     expect(lines[1].error.code).toBe(-32700);
-    expect(lines[2].result.tools.length).toBe(16);
+    expect(lines[2].result.tools.length).toBe(17);
   });
 });

@@ -2,6 +2,22 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
+## Unreleased
+
+- From one illustration to a model, for agents ([`docs/illustration.md`](docs/illustration.md)):
+  a workflow in eight stages for splitting a flat character illustration into layers with an
+  image model of the agent's own, importing, rigging, checking by renders and exporting. Mochi
+  Maker itself calls no image model and no network.
+- Layer-set tools ([`docs/art.md`](docs/art.md#layer-sets-art-split-from-one-illustration)):
+  `mochi-maker layers prepare`, `crop`, `check` and `assemble`, the MCP tool `mochi_layers` and
+  `layers` in `@mochi-maker/api`. They prepare the base picture, cut close-ups whose layers go
+  back in place, check a set of layers against the original and against each other, and write
+  the PNG folder that `import` takes. A set can also cut its layers: keep an area of a file (one
+  image for both eyes, a part of a whole picture), feather that cut, and take another layer's
+  pixels out of a layer.
+- The MCP server has the resource `mochi://docs/illustration-to-model` and the prompt
+  `illustration_to_model`.
+
 ## 0.1.1
 
 Adds a web build of the editor; no other change. The release also holds `mochi-maker-web.zip`:

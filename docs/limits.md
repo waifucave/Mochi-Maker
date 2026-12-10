@@ -22,8 +22,8 @@ please say so in an issue.
 | One file read whole: a PSD, OpenRaster file, PNG, sound, template, project asset | 512 MiB |
 | One image's width or height | 16,384 pixels |
 | One image's pixels (width × height) | 2^27 (134,217,728; 512 MiB as RGBA) |
-| Layers in one art file or PNG folder (groups included) | 2,000 |
-| The pixels of all layers and masks of one art file, or of all of a model's textures | 2^28 (268,435,456; 1 GiB as RGBA) |
+| Layers in one art file, PNG folder or layer set (groups included) | 2,000 |
+| The pixels of all layers and masks of one art file, of a layer set's files with its original, or of all of a model's textures | 2^28 (268,435,456; 1 GiB as RGBA) |
 | A PNG's embedded color profile, inflated | 16 MiB |
 | A model from others, in a folder or a zip: each file, all files, the number of files | 64 MiB, 256 MiB, 2,000 |
 | A zipped project or a template: each entry, all entries, the number of entries | 256 MiB, 1 GiB, 50,000 |
