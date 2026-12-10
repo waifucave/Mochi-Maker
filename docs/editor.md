@@ -395,6 +395,80 @@ Save or Cancel. The bridge runs inside the app, and the window connects to it as
 itself. `src/desktop.ts` (`DesktopFiles`) holds this side; the browser build never uses it.
 `window.mochiEditor.desktop` is it, or null in a browser.
 
+## The web build (`mochi-maker-web.zip`)
+
+Each release also holds the editor as a web app: `npm run build:editor`'s output, the same files
+as the desktop app's window shows, zipped with `index.html` at the top. Every path in it is
+relative (`vite.config.ts`: `base: './'`; `webcheck.mjs` checks the build before it is zipped), so
+it works from any folder of a web server. It needs no server code: three files and an icon,
+served as they are. `test/webbuild.test.ts` serves it from a sub-folder, drops a project on it and
+saves it.
+
+**Serving it.** Unzip it into a folder of any static web server and open that folder's address.
+
+- **The address must end with a slash** (`…/tools/mochi/`) or be `…/index.html`, since the files
+  are found from the page's own address. Most servers send `…/tools/mochi` on to
+  `…/tools/mochi/` by themselves.
+- **Not from `file://`.** Opening `index.html` from the disk shows an empty page: the browser
+  refuses the module script and the style sheet from a `file://` page.
+- **What a browser gives it** (Chromium, tried here):
+
+| | Over `http://localhost` or `127.0.0.1`, or `https://` | Over `http://` from another address |
+| --- | --- | --- |
+| Open by dropping a project folder, a `.mochi.zip` or art, or with Home's Open buttons | yes | yes |
+| Save (Ctrl+S) and every export | download | download |
+| The live link (File › Link Art…) | yes (Chromium's file picker) | no: the menu item is off |
+| Copy and paste of objects across tabs | the system clipboard | within the tab only |
+| The bridge (Agent access) | see below | no: the browser refuses it |
+
+- **What it does without the desktop parts:**
+  - there are no auto-saved copies: closing a tab with unsaved work asks first, and work not saved
+    is lost;
+  - File › Open Recent shows Home, which lists recent names only: a browser keeps no paths, so
+    they are opened again from their folder.
+  - `window.mochiEditor.desktop` is null.
+
+**The bridge.** The page connects only when the person asks, in **Agent access**; it makes no
+connection when it starts.
+
+- The bridge runs on the person's own machine (`mochi-maker bridge`), on `127.0.0.1`.
+- **On `localhost` or `127.0.0.1`,** the editor connects as it does from `npm run editor`.
+- **From any other address:**
+  - start the bridge with `--allow-origin <the page's origin>` (`docs/bridge.md`);
+  - the page must be on `https://`;
+  - Chromium asks the person to allow the page to reach devices on their local network. Without
+    that permission, or from plain `http://`, the browser refuses the connection.
+
+**Hosting it inside another app** (an `<iframe>`):
+
+- **Sandbox flags:** a sandboxed frame needs `allow-scripts allow-same-origin` to start (the
+  module script and style sheet are loaded with CORS, which a frame without its own origin
+  fails). It also needs `allow-downloads` to save; without it, Save does nothing.
+- **Clipboard:** to use the system clipboard for copy and paste, the frame also needs
+  `allow="clipboard-read; clipboard-write"`. Without it, a copy stays in the tab.
+- **The bridge from a frame** on another address has not been tried; it needs at least what a
+  page on that address needs.
+- **Storage:** it keeps its settings in the page's `localStorage`, under keys that start with
+  `mochi-maker.`:
+
+  | Key | Holds |
+  | --- | --- |
+  | `settings` | the settings |
+  | `workspaces` | the docking layout |
+  | `shortcuts` | rebound shortcuts |
+  | `recent` | recent project names |
+  | `meshPresets` | mesh presets |
+  | `templateAuthor` | a template's author name |
+  | `modelImportNotice` | that the model import notice was read |
+  | `hostToken:<bridge address>` | the bridge's host token |
+
+  Projects are never stored there: they live only in the open tab until saved. In a frame, the
+  browser keeps this storage apart for each embedding site.
+- **What it listens for:** no `postMessage`. A page on another origin cannot reach
+  `window.mochi` in the frame. An app that drives the editor does it as an agent, through the
+  bridge.
+- **The address:** `?nohome` keeps the Home dialog from opening at startup.
+
 ## `window.mochi`: agents in the editor
 
 `window.mochi` is the agent API's surface (agent API design 2.1), bound to the session the editor

@@ -198,14 +198,8 @@ jobs:
       - run: npm run build:editor
       - name: Zip the editor's web build
         run: |
-          if grep -E -q '(src|href)="/' packages/editor/dist/index.html; then
-            echo '::error::index.html names a path from the root; the web build needs relative paths'
-            exit 1
-          fi
-          if grep -r -E -q --include='*.css' 'url\(/' packages/editor/dist; then
-            echo '::error::a style sheet names a path from the root; the web build needs relative paths'
-            exit 1
-          fi
+          # Every path relative (packages/editor/webcheck.mjs: HTML, CSS and the bundle's strings).
+          node packages/editor/webcheck.mjs packages/editor/dist
           (cd packages/editor/dist && zip -qr ../../../mochi-maker-web.zip .)
           ls -l mochi-maker-web.zip
           sha256sum mochi-maker-web.zip
