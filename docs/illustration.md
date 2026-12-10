@@ -51,7 +51,9 @@ background of what comes back, with the same tool or another, before `check`, wh
 **The same request gives different results on different runs.** So nothing a model returns is
 trusted until it is checked, every time, and a bad result is asked for again rather than patched
 around. After three tries at one layer, stop and ask the person: change the request, change the
-plan (keep that part unsplit), or paint it by hand.
+plan (keep that part unsplit), or paint it by hand. Try every change of wording on one layer
+before using it for several. If the tool says the budget or the quota is used up, stop at once
+and tell the person; do not retry.
 
 **A working folder** holds everything, inside a directory the agent may use:
 
@@ -78,7 +80,9 @@ The base image decides most of the quality: every layer is cut from it and check
    rim light). Split layers carry their lighting with them, and a shadow that crossed two parts
    breaks when they move. Ask the model for two or three candidates with flatter, even light and
    let the person choose. This changes their picture, so it is their decision. Skip it if the
-   light is already even.
+   light is already even. Ask it to change only the face and the neck, and to keep the shading of
+   the clothes and the hair. **Then remove the background again:** relighting tends to bring a
+   haze of the old background back.
 3. **Fit the canvas to the size the model returns.** Models return a few fixed sizes. Make one
    call, read the size of what comes back, and prepare the base at exactly that size, so that
    nothing is rescaled between calls:
@@ -165,6 +169,12 @@ differs in yellow. Until every layer is in, `uncovered` is expected; the rest sh
 | `duplicate` | the same picture is in two layers: a double outline when one moves | keep it in one (stage 3, «the layer below») |
 | `uncovered`, `differs` | the original has something that is in no layer | a layer is missing or cut too tight |
 
+Two findings have a fix in the set itself, without another call. For `duplicate`, name the
+upper layer in the lower one's `"without"`, and its pixels are taken out:
+`{ "file": "hair-back.png", "name": "Hair back", "role": "hairBack", "without": ["Tail L", "Tail R"] }`.
+For `crownRing`, trim the back hair inward at the crown in an image tool; the back hair's top
+belongs inside the front hair's.
+
 Also look yourself: the tools compare pixels, not drawing. Is the line weight the same in every
 layer? Did a face come back with other eyes?
 
@@ -210,17 +220,42 @@ layer back on the base's canvas:
 { "file": "iris-l.png", "name": "Iris L", "role": "irisL", "group": "Head/Eye L", "crop": "face.crop.json" }
 ```
 
-One close-up of the whole face serves both eyes, the brows and the mouth; cut a tighter one per
-eye if the parts come back soft.
+Use two close-ups: **the face** (for the face without its features, the brows and the mouth),
+and **both eyes together, enlarged about twice** (for the whites, irises, highlights and lashes;
+eye parts cut from the face close-up come back soft). An eye part can be asked for both eyes at
+once, which halves the calls: list the file twice and keep one side of the canvas in each:
+
+```json
+{ "file": "iris.png", "name": "Iris L", "role": "irisL", "crop": "eyes.crop.json", "keep": { "x": 512, "y": 0, "width": 512, "height": 1536 } },
+{ "file": "iris.png", "name": "Iris R", "role": "irisR", "crop": "eyes.crop.json", "keep": { "x": 0, "y": 0, "width": 512, "height": 1536 } }
+```
+
+Ask for each part **complete**: the white as the whole eyeball, also under the iris and the lid;
+the iris as a whole disc, also under the upper lid.
 
 **Mouth interiors fail.** Tongue and teeth as separate parts do not come back usable. Ask for the
 **whole mouth** in each shape instead, each a layer of its own in the same place: closed, half
 open, wide open, smile, round. One is visible (the one the picture has); the others are listed
 with `"visible": false`, and the rig shows one at a time.
 
+A variant can also be asked for as an edit of the close-up: «keep everything identical, change
+only the mouth: wide open». What comes back is the whole close-up, not a layer; cut the mouth out
+of it in the set, with a soft edge so that the skin around it does not end in a line:
+`"crop": "face.crop.json", "keep": { the mouth's box on the canvas }, "feather": 12`. Its skin may
+be a shade off the face's; look at the variant over the face before relying on it. The same works
+for eye variants (closed, smiling). An alternative for the open mouth is two layers, the inside
+as a plain dark shape without teeth or tongue and the lips over it; it has not been tried here.
+
 **Arms** asked for alone often come back as an enlarged fragment. Ask on the full picture, by
 region: «return only the arm on the left of the picture, from the shoulder to the fingertips,
-complete where the body covers it».
+complete where the body covers it». What has worked better: ask first for the body **without**
+its arms (the sides and shoulders painted where the arms were), then take each arm from the
+whole picture by its area (`"file": "base.png", "keep": { the arm's box }`), which includes what
+is around the arm in that box, so it suits an arm that stands clear of the body.
+
+**Hair in more pieces, later.** A model looks alive mostly through its hair. Once the big layers
+hold, the hair can be split further, each piece complete where others hide it and each with its
+own sway: the back mass, the bangs, the side locks, long tails.
 
 **The layer below.** When a part moves, what is under it shows. After splitting eyes and mouth
 from the face, the body layer still has them painted on, and `check` reports `duplicate`. Ask for
@@ -382,7 +417,12 @@ yes.
 
 ## What is known, and how
 
-The facts this workflow rests on come from people doing this with current image models: one
+The method follows the layer-splitting workflow of the open-source project
+[lobehub/lobehub-live2d-studio](https://github.com/lobehub/lobehub-live2d-studio) (MIT), which
+worked it out on real illustrations with an image model: its stages, what it asks of the model
+and the failures it met. The text, the requests and the code here are Mochi Maker's own, and
+none of that project's art is used. The facts this workflow rests on come from it and from the
+people it cites: one
 transparent layer per call on the same canvas works, and keying out a flat color does not; the
 base image decides most of the quality; fewer layers line up better; face parts need close-ups;
 mouth interiors fail while whole-mouth variants work; the same request gives different results.
