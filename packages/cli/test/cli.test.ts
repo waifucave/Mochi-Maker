@@ -350,6 +350,21 @@ describe('mochi-maker', () => {
           .code,
       ).toBe(0);
 
+      // Sizes that ask for too much are refused by name, at once: no hang, no internal error.
+      const base0 = join(set, 'base.png');
+      for (const args of [
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--size', '16000x1'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--size', '0x0'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--margin', '1000'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--margin=-5'],
+        ['crop', base0, '--out', join(dir, 'x.png'), '--box', '0,0,10000000,10000000'],
+        ['crop', base0, '--out', join(dir, 'x.png'), '--box', '10,10,50,50', '--pad', '1000000000'],
+      ]) {
+        const r = await cli('layers', ...args);
+        expect(r.code, args.join(' ')).toBe(1);
+        expect(r.stderr, args.join(' ')).toMatch(/E_RANGE|E_TOO_LARGE/);
+      }
+
       expect((await cli('layers', 'check')).code).toBe(2);
       expect((await cli('layers', 'crop', join(set, 'base.png'), '--out', 'x.png')).code).toBe(2);
       expect((await cli('layers', 'split', set)).code).toBe(2);
