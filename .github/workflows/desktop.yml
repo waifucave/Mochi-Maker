@@ -194,6 +194,10 @@ jobs:
             echo '::error::index.html names a path from the root; the web build needs relative paths'
             exit 1
           fi
+          if grep -r -E -q --include='*.css' 'url\(/' packages/editor/dist; then
+            echo '::error::a style sheet names a path from the root; the web build needs relative paths'
+            exit 1
+          fi
           (cd packages/editor/dist && zip -qr ../../../mochi-maker-web.zip .)
           ls -l mochi-maker-web.zip
           sha256sum mochi-maker-web.zip
@@ -230,7 +234,7 @@ jobs:
 
   # The release, when the run makes one: on a pushed tag v<version>, or by hand with «release»
   # (the tag is then created with the release, at the run's commit). One path for both starts
-  # (packages/desktop/release.mjs): the gate again, a draft pre-release with the four zips and the
+  # (packages/desktop/release.mjs): the gate again, a draft pre-release with the five zips and the
   # notes, every file downloaded back and compared with what was built, the tag read again, then
   # published. The starts differ only in the tag rule: a pushed tag must point at the run's
   # commit; by hand, no tag may exist yet. Nothing half-made is left: a failure before publishing
