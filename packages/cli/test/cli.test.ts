@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { main } from '../src/main.js';
 import { decodePng } from '@mochi-maker/art';
+import { NodeFileSystem } from '@mochi-maker/core/node';
 import { reimportPsd, syntheticPsd } from '../../art/test/synthetic.js';
+import { mochiLayers, moved, writeSet } from '../../art/test/mochiset.js';
 
 /**
  * The limit for the tests here that export models through the command line and load them in
@@ -273,6 +275,100 @@ describe('mochi-maker', () => {
           { name: 'art.import', kind: 'operation', summary: expect.any(String) },
         ]),
       );
+    },
+  );
+
+  it(
+    'prepares, crops, checks and assembles a layer set for import',
+    { timeout: WORK },
+    async () => {
+      const set = join(dir, 'set');
+      await writeSet(new NodeFileSystem(), set, mochiLayers());
+      const base = await cli(
+        'layers',
+        'prepare',
+        join(set, 'base.png'),
+        '--out',
+        join(dir, 'prepared.png'),
+        '--size',
+        '512x768',
+      );
+      expect(base.code).toBe(0);
+      expect(base.stdout).toContain('(512 × 768)');
+      const crop = await cli(
+        'layers',
+        'crop',
+        join(set, 'base.png'),
+        '--box',
+        '160,140,280,320',
+        '--size',
+        '1024x1024',
+        '--out',
+        join(set, 'close-up.png'),
+        '--json',
+      );
+      expect(JSON.parse(crop.stdout)).toMatchObject({
+        record: join(set, 'close-up.crop.json'),
+        box: { x: 92, y: 92, width: 416, height: 416 },
+      });
+      const good = await cli('layers', 'check', set, '--overlay', join(dir, 'overlay.png'));
+      expect(good.code).toBe(0);
+      expect(good.stdout).toContain('7 layer(s) on a 600 × 800 canvas');
+      expect(good.stdout).toContain('0 error(s), 0 warning(s).');
+      expect(decodePng(await readFile(join(dir, 'overlay.png'))).height).toBe(768);
+      const out = join(dir, 'assembled');
+      expect((await cli('layers', 'assemble', set, '--out', out)).code).toBe(0);
+      const project = join(dir, 'from-set.mochi');
+      await cli('new', project);
+      const imported = await cli('import', project, out);
+      expect(imported.stdout).toContain('Imported 7 layer(s), 1 part(s), 7 mesh(es).');
+
+      // A starting rig by the layers' roles.
+      const dry = await cli('starter-rig', project, out, '--dry-run');
+      expect(dry.stdout).toContain('Dry run: would rig 7 of 7 mesh(es) with a role');
+      const rigged = await cli('starter-rig', project, out, '--json');
+      expect(JSON.parse(rigged.stdout).parameters).toContain('ParamEyeLOpen');
+      expect((await cli('validate', project, '--export')).code).toBe(0);
+      expect((await cli('starter-rig', project, out)).code).toBe(1);
+      expect((await cli('starter-rig', project)).code).toBe(2);
+
+      // A layer that came back moved: the check fails, and so does assembling.
+      const layers = mochiLayers();
+      const hair = layers.find((l) => l.name === 'Hair front')!;
+      hair.image = moved(hair.image, 9, -5);
+      const bad = join(dir, 'bad-set');
+      await writeSet(new NodeFileSystem(), bad, layers);
+      const checked = await cli('layers', 'check', bad);
+      expect(checked.code).toBe(1);
+      expect(checked.stdout).toContain('error: "Hair front" is out of place');
+      expect(checked.stdout).toContain('[shifted]');
+      const refused = await cli('layers', 'assemble', bad, '--out', join(dir, 'bad-out'));
+      expect(refused.code).toBe(1);
+      expect(refused.stderr).toContain('was not assembled');
+      expect(
+        (await cli('layers', 'assemble', bad, '--out', join(dir, 'bad-out'), '--allow-errors'))
+          .code,
+      ).toBe(0);
+
+      // Sizes that ask for too much are refused by name, at once: no hang, no internal error.
+      const base0 = join(set, 'base.png');
+      for (const args of [
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--size', '16000x1'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--size', '0x0'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--margin', '1000'],
+        ['prepare', base0, '--out', join(dir, 'x.png'), '--margin=-5'],
+        ['crop', base0, '--out', join(dir, 'x.png'), '--box', '0,0,10000000,10000000'],
+        ['crop', base0, '--out', join(dir, 'x.png'), '--box', '10,10,50,50', '--pad', '1000000000'],
+      ]) {
+        const r = await cli('layers', ...args);
+        expect(r.code, args.join(' ')).toBe(1);
+        expect(r.stderr, args.join(' ')).toMatch(/E_RANGE|E_TOO_LARGE/);
+      }
+
+      expect((await cli('layers', 'check')).code).toBe(2);
+      expect((await cli('layers', 'crop', join(set, 'base.png'), '--out', 'x.png')).code).toBe(2);
+      expect((await cli('layers', 'split', set)).code).toBe(2);
+      expect((await cli('layers', 'assemble', set)).code).toBe(2);
     },
   );
 

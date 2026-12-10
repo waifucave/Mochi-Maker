@@ -24,7 +24,7 @@ await p.save();
 | `Project.open(dir)`, `Project.create(dir, canvas)`, `Project.memory(canvas)`, `Project.fromSession(session, assets)` | open or make a project |
 | `Project.importModel(model, dir, { date?, features? })` | a `.moc3` model folder (or its `.model3.json`) as a new project in `dir`, saved; returns `{ project, report, notices }` ([`import.md`](import.md)) |
 | `transact(label, (tx) => …, { dryRun, expectRevision, author })` | one atomic transaction. `tx.<area>.<verb>(args)` is one typed method per command, with its docs as TSDoc; `tx.run(name, args)` takes the name as a string. |
-| `run(label, [{ name, args }], options)` | commands and operations (`art.import`, `mesh.generate`, `mesh.reparent`, `keyform.moveInCanvas`, …) given as data |
+| `run(label, [{ name, args }], options)` | commands and operations (`art.import`, `mesh.generate`, `mesh.reparent`, `keyform.moveInCanvas`, `rig.starter`, …) given as data |
 | `describe()`, `describe(name)`, `describe({ search })`, `schema(kind)`, `errorCodes()` | self-description |
 | `commandInfo()` | every command and operation in Mochi Studio's bridge shape: `{ name, summary, details, scope, undoable, readOnly, inputSchema }` |
 | `query(q)`, `get(ref)`, `validate()`, `history()`, `undo()`, `redo()` | reading and history |
@@ -35,6 +35,7 @@ await p.save();
 | `visualDiff(from, to, options)` | before and after renders at the same pose and view, a difference image (changed pixels red) and metrics: RMS, changed fraction, largest channel difference |
 | `close()` | closes the renderer |
 | `importArt(path, args)`, `reimportArt(path, args, { dryRun })`, `exportResult(options)`, `export(out, options)`, `save()` | files; `reimportArt` runs `art.reimport` and reports what changed and what to re-fit |
+| `layers.prepare(path, out, o)`, `layers.crop(path, box, out, o)`, `layers.check(path)`, `layers.assemble(path, out, o)` | not on a project: the tools around splitting one illustration into layers ([`art.md`](art.md#layer-sets-art-split-from-one-illustration), [`illustration.md`](illustration.md)). `check` returns the report and two PNGs (the layers together, and over the original) |
 
 The method layer (`packages/api/src/generated.ts`) is generated from the command registry. A test
 fails when it is out of date; `UPDATE_GENERATED=1 npx vitest run packages/api/test/generated.test.ts`
@@ -79,6 +80,7 @@ on files from others, and one past a cap is refused with `E_TOO_LARGE` ([`limits
 | `mochi_validate` | invariants, lint and, with `targetVersion`, the export check |
 | `mochi_import_art` | PSD, ORA, PNG or a folder, from an allowed directory |
 | `mochi_reimport_art` | the same art after it changed: new pixels for matched layers, meshes kept in place, new and removed layers, and the meshes that may need re-fitting; `dryRun` only reports |
+| `mochi_layers` | art split from one illustration, on files in an allowed directory, without a project: `prepare` (the base picture), `crop` (a close-up and its crop record), `check` (findings per layer, with the layers together and over the original as images), `assemble` (the PNG folder `mochi_import_art` takes) ([`illustration.md`](illustration.md)) |
 | `mochi_export` | a model folder or zip, in an allowed directory |
 | `mochi_export_movie` | a motion as PNG frames, a WebM (alpha when transparent) or an MP4, into a folder in an allowed directory; rendered by the editor, so `--bridge` mode only |
 
@@ -87,7 +89,8 @@ on files from others, and one past a cap is refused with `E_TOO_LARGE` ([`limits
 - `mochi://project`, `mochi://history`;
 - `mochi://document/{kind}`, `mochi://document/{kind}/{uid}`;
 - `mochi://schema/document`, `mochi://schema/commands`;
-- `mochi://docs/{topic}` (getting-started, spaces, blend-shapes, export-versions, errors);
+- `mochi://docs/{topic}` (getting-started, spaces, blend-shapes, export-versions,
+  illustration-to-model, errors);
 - `mochi://docs/commands/{name}`;
 - `mochi://standard/parameters` and `mochi://standard/parameter-groups`: the standard
   parameter IDs with their ranges, sections, meanings and Eye blink / Lip sync groups, and the
@@ -95,7 +98,8 @@ on files from others, and one past a cap is refused with `E_TOO_LARGE` ([`limits
 
 Subscribed resources get `notifications/resources/updated` whenever the document changes.
 
-**Prompts:** `rig_blink`, `head_angle_x`, `review_rig`, `make_motion`, `export_model`. They are step lists over
+**Prompts:** `rig_blink`, `head_angle_x`, `review_rig`, `make_motion`, `illustration_to_model`,
+`export_model`. They are step lists over
 the tools, with no hidden automation.
 
 **Safety** (design 6):
@@ -107,9 +111,10 @@ the tools, with no hidden automation.
 
 **Scopes** (design 6, item 3). Each tool carries its scope in `_meta["mochi-maker/scope"]`:
 
-- `read`: describe, query, history, diff, render, sweep, evaluate, validate, and opening, closing and checking
-  the status of a project;
-- `edit`: run, undo, redo, import art, and creating and saving a project;
+- `read`: describe, query, history, diff, render, sweep, evaluate, validate, checking a layer set, and
+  opening, closing and checking the status of a project;
+- `edit`: run, undo, redo, import art, preparing, cropping and assembling a layer set, and creating and
+  saving a project;
 - `export`: export.
 
 `--scope` sets what the session allows (default `export`, everything). A call beyond it fails
