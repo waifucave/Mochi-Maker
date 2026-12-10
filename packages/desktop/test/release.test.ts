@@ -397,9 +397,9 @@ describe('the release steps (release.mjs), against a stand-in for GitHub', () =>
       RELEASE_FILES.map((n) => [String(`the zip ${n}\n`.repeat(50).length), undefined]),
     );
     const storage = r.seen.filter((x) => x.url.startsWith('/storage/'));
-    expect(storage.length).toBe(4);
+    expect(storage.length).toBe(RELEASE_FILES.length);
     expect(storage.every((x) => x.authorization === undefined)).toBe(true);
-    expect(r.log.filter((l) => /^[0-9a-f]{64}  /.test(l)).length).toBe(4);
+    expect(r.log.filter((l) => /^[0-9a-f]{64}  /.test(l)).length).toBe(RELEASE_FILES.length);
     expect(left(r.state)).toEqual(['v0.0.9 published', 'v0.1.0 published']);
   });
 
