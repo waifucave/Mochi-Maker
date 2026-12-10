@@ -129,7 +129,8 @@ npm run start -w @mochi-maker/desktop           # or package:linux for an unsign
 - [`docs/core.md`](docs/core.md): the core and the CLI as they are built today
 - [`docs/art.md`](docs/art.md): art import, mesh generation and mesh editing
 - [`docs/illustration.md`](docs/illustration.md): for agents, from one flat illustration to a
-  model: splitting it into layers with an image model of the agent's own, and the checks around it
+  model: splitting it into layers with an image model of the agent's own, the checks around it,
+  and a starting rig
 - [`docs/export.md`](docs/export.md): export, golden projects and fuzzing
 - [`docs/import.md`](docs/import.md): opening a `.moc3` model folder as a project
 - [`docs/agent-api.md`](docs/agent-api.md): the typed API and the MCP server (`mochi-maker mcp`)

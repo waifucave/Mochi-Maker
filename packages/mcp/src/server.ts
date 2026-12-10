@@ -402,7 +402,8 @@ export class MochiMcpServer {
                 c.name === 'art.reimport' ||
                 c.name === 'sound.import' ||
                 c.name === 'physics.import' ||
-                c.name === 'modelTemplate.apply') &&
+                c.name === 'modelTemplate.apply' ||
+                c.name === 'rig.starter') &&
               typeof (c.args as Json | undefined)?.path === 'string'
             )
               this.paths.check((c.args as Json).path as string, 'The file');

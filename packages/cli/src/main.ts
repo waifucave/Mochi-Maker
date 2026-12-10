@@ -38,6 +38,7 @@ import {
   templateZip,
   type ExportOptions,
   type ExportProblem,
+  type StarterResult,
   type TemplateApplyResult,
 } from '@mochi-maker/export';
 import { zipSync } from 'fflate';
@@ -537,6 +538,40 @@ async function cmdLayers(p: Parsed): Promise<number> {
   throw new UsageError(`usage: mochi-maker ${usage}`);
 }
 
+/** A starting rig for meshes with standard roles (operation rig.starter). */
+async function cmdStarterRig(p: Parsed): Promise<number> {
+  const [, dir, path] = need(
+    p,
+    3,
+    'starter-rig <project> <assembled layer set|layers.json> [--no-physics] [--dry-run]',
+  );
+  const { session, assets } = await openProject(dir!);
+  const dryRun = p.flags.has('dry-run');
+  const r = await core.runItems(
+    { session, assets, fs },
+    'Starting rig',
+    [
+      {
+        name: 'rig.starter',
+        args: { path, ...(p.flags.has('no-physics') ? { physics: false } : {}) },
+      },
+    ],
+    { dryRun, author: opt(p, 'author') ?? 'person', operations: OPERATIONS },
+  );
+  if (!dryRun) {
+    await saveProject(fs, dir!, session.doc, assets);
+    await appendHistory(fs, historyPath(dir!), session.log);
+  }
+  const res = r.itemResults[0] as StarterResult;
+  out(p, res, () =>
+    [
+      `${dryRun ? 'Dry run: would rig' : 'Rigged'} ${res.meshes.length} mesh(es): ${res.parameters.length} parameter(s) created (${res.parameters.join(', ') || 'none'}), ${res.reused.length} reused, ${res.deformers.length} deformer(s), ${res.physics.length} physics setting(s).`,
+      ...res.skipped.map((x) => `  not rigged: ${x}`),
+    ].join('\n'),
+  );
+  return 0;
+}
+
 function parseWhere(list: string[] | undefined): Record<string, unknown> | undefined {
   if (!list) return undefined;
   const where: Record<string, unknown> = {};
@@ -964,6 +999,7 @@ Usage:
   mochi-maker layers crop <picture.png> --box X,Y,W,H --out <close-up.png> [--pad N] [--size WxH]
   mochi-maker layers check <set folder|layerset.json> [--overlay out.png] [--preview out.png]
   mochi-maker layers assemble <set folder|layerset.json> --out <folder> [--force] [--allow-errors]
+  mochi-maker starter-rig <project> <assembled layer set> [--no-physics] [--dry-run]   (a starting rig by the layers' roles)
   mochi-maker query <project> [kind] [--where field=value] [--fields a,b] [--limit N] [--offset N]
   mochi-maker get <project> <ref>
   mochi-maker validate <project> [--export] [--target-version auto|3|4|5]
@@ -985,6 +1021,7 @@ const COMMAND_TABLE: Record<string, (p: Parsed) => Promise<number>> = {
   import: cmdImport,
   reimport: cmdReimport,
   layers: cmdLayers,
+  'starter-rig': cmdStarterRig,
   'import-physics': cmdImportPhysics,
   'import-model': cmdImportModel,
   'export-template': cmdExportTemplate,

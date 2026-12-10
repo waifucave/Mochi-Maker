@@ -76,12 +76,17 @@ mochi_project { action: "new", path } then mochi_import_art { path: folder/layer
 check, assemble into the same folder, mochi_reimport_art; the rig stays.
 
 ## 6. ${ILLUSTRATION_STAGES[5]}
-Standard parameter IDs (mochi://standard/parameters). Head: a rotation at the neck for
-ParamAngleZ, a warp inside it for ParamAngleX and ParamAngleY (prompt head_angle_x). Eyes:
-ParamEyeLOpen and ParamEyeROpen close the lids (prompt rig_blink); clip iris and highlight to the
-white (mesh.setClip); ParamEyeBallX and ParamEyeBallY move the iris. Mouth: opacity keys over the
-variants on ParamMouthOpenY and ParamMouthForm. Hair: rotations with physics. One mochi_run per
-thing, then render it.
+Start with mochi_run { label: "Starting rig", commands: [{ name: "rig.starter", args: { path:
+folder/layers } }] } (in bridge mode: args { roles: { face: ["@mesh:…"], … } }). By the layers'
+roles it makes, with the standard parameter IDs: the body's rotation (ParamBodyAngleZ); the
+head's rotation at the neck (ParamAngleZ) and a warp over the head (ParamAngleX, ParamAngleY),
+which need a face layer; blink (ParamEyeLOpen, ParamEyeROpen) and gaze (ParamEyeBallX,
+ParamEyeBallY) with the iris clipped by the white; the mouth variants by opacity, told apart by
+their names: half, open or wide, smile, round (ParamMouthOpenY, ParamMouthForm); hair sway with
+physics (ParamHairFront, ParamHairSide, ParamHairBack). Its result's "skipped" says what it left
+and why. It is a start: amounts are fixed shares of each part's size, pivots are guessed. Still
+by hand: adjusting those, arms, brows, a skirt, breathing (prompts rig_blink and head_angle_x
+list steps by hand). One mochi_run per change, then render it.
 
 ## 7. ${ILLUSTRATION_STAGES[6]}
 mochi_validate { targetVersion: "auto" }; mochi_render at rest (it should be the base image);

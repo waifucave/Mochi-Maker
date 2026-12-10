@@ -24,7 +24,7 @@ await p.save();
 | `Project.open(dir)`, `Project.create(dir, canvas)`, `Project.memory(canvas)`, `Project.fromSession(session, assets)` | open or make a project |
 | `Project.importModel(model, dir, { date?, features? })` | a `.moc3` model folder (or its `.model3.json`) as a new project in `dir`, saved; returns `{ project, report, notices }` ([`import.md`](import.md)) |
 | `transact(label, (tx) => …, { dryRun, expectRevision, author })` | one atomic transaction. `tx.<area>.<verb>(args)` is one typed method per command, with its docs as TSDoc; `tx.run(name, args)` takes the name as a string. |
-| `run(label, [{ name, args }], options)` | commands and operations (`art.import`, `mesh.generate`, `mesh.reparent`, `keyform.moveInCanvas`, …) given as data |
+| `run(label, [{ name, args }], options)` | commands and operations (`art.import`, `mesh.generate`, `mesh.reparent`, `keyform.moveInCanvas`, `rig.starter`, …) given as data |
 | `describe()`, `describe(name)`, `describe({ search })`, `schema(kind)`, `errorCodes()` | self-description |
 | `commandInfo()` | every command and operation in Mochi Studio's bridge shape: `{ name, summary, details, scope, undoable, readOnly, inputSchema }` |
 | `query(q)`, `get(ref)`, `validate()`, `history()`, `undo()`, `redo()` | reading and history |

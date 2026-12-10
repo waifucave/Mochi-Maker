@@ -244,8 +244,9 @@ mochi_project    { "action": "new", "path": "…/work/Character.mochi" }
 mochi_import_art { "path": "…/work/layers", "options": { "includeHidden": true } }
 ```
 
-`includeHidden` gives the hidden mouth variants meshes too. The canvas takes the base's size;
-groups become parts; every layer gets a mesh.
+`includeHidden` gives the hidden mouth variants meshes too; until the rig gives them opacity
+keys, every variant is drawn. The canvas takes the base's size; groups become parts; every layer
+gets a mesh.
 
 **When a layer changes later** (asked for again, or one more part split off): update the set,
 check, assemble into the same folder, and re-import. Meshes and their rig stay
@@ -257,29 +258,52 @@ mochi_reimport_art { "path": "…/work/layers" }
 
 ## 6. Rig
 
-With the commands that exist ([guide/agent.md](guide/agent.md) builds a small model this way, and
-the prompts `rig_blink` and `head_angle_x` list the steps for an eye and a head turn). Use the
-standard parameter IDs (`mochi://standard/parameters`), so that apps and face tracking know the
-model.
+**Start with the starting rig.** One command reads the roles from the assembled set and makes a
+first rig from them ([export.md](export.md#a-starting-rig)):
 
-| Parameter | Layers | How |
+```sh
+mochi-maker starter-rig work/Character.mochi work/layers
+```
+
+```json
+mochi_run { "label": "Starting rig",
+            "commands": [{ "name": "rig.starter", "args": { "path": "…/work/layers" } }] }
+```
+
+It uses the standard parameter IDs (`mochi://standard/parameters`), so that apps and face
+tracking know the model, and makes, each when its layers are there:
+
+| Parameter | Layers | What it makes |
 |---|---|---|
-| `ParamAngleZ` | everything of the head | a rotation deformer at the neck; `mesh.reparent` each head mesh into it; ±10° at ±30 |
-| `ParamAngleX`, `ParamAngleY` | the head | a warp over the head inside the rotation; shift the far side's columns less than the near side's |
-| `ParamEyeLOpen`, `ParamEyeROpen` | white, iris, highlight, lashes | at 0, bring the upper vertices down onto the lower ones (`mesh.moveVertices`); clip the iris and the highlight to the white (`mesh.setClip`); Eye blink group |
-| `ParamEyeBallX`, `ParamEyeBallY` | iris, highlight | move them a few pixels at −1 and 1 (`keyform.moveInCanvas`) |
-| `ParamMouthOpenY` | the mouth variants | opacity keys: closed at 0, half open at 0.5, wide at 1 (`keyform.set` with `opacity`); Lip sync group |
-| `ParamMouthForm` | smile and round variants | opacity keys at 1 and −1, or a small warp |
-| `ParamHairFront`, `ParamHairBack` | front hair, back hair, strands | a rotation near the roots, ±8°; a physics setting driven by the head's angle |
-| `ParamBodyAngleZ`, `ParamBreath` | body, clothes | a rotation at the hips; a warp that lifts the chest slightly |
-| `ParamArmLA`, `ParamArmRA` | arms | a rotation at each shoulder |
+| `ParamBodyAngleZ` | body, clothes, limbs, and the head | a rotation at the bottom of the body |
+| `ParamAngleZ` | everything of the head | a rotation at the neck (needs a `face` layer) |
+| `ParamAngleX`, `ParamAngleY` | the head | a warp over the head inside that rotation |
+| `ParamEyeLOpen`, `ParamEyeROpen` | white, iris, highlight, lashes | the lids close; Eye blink group |
+| `ParamEyeBallX`, `ParamEyeBallY` | iris, highlight | they move, clipped by the white |
+| `ParamMouthOpenY`, `ParamMouthForm` | the mouth variants, by their names | opacity keys: one variant at a time; Lip sync group |
+| `ParamHairFront`, `ParamHairSide`, `ParamHairBack` | front hair, strands, back hair | sway, with physics driven by the head |
 
-Each `mochi_run` is one undoable step. Rig one thing, render it, then the next.
+Through the bridge (`mcp --bridge`), give the roles instead of the path:
+`"args": { "roles": { "face": ["@mesh:ArtMesh_Face"], … } }`.
 
-**Still by hand.** Every row above is several commands that an agent writes out, with positions
-read from the meshes: the rotation's origin, the warp's rectangle, which vertices are the upper
-lid. For a set with the standard roles this could be one command that makes a starting rig; it
-does not exist yet.
+Read its result: `skipped` says what it did not rig and why. Then look (stage 7) and adjust with
+the usual commands; it is one undo step if it is not what you want. Each `mochi_run` is one
+undoable step: change one thing, render it, then the next.
+
+**Still by hand:**
+
+- **Amounts and pivots.** The starting rig uses fixed shares of each part's size and guesses
+  pivots from bounds. Move a rotation's origin or a keyform where the render shows it is off
+  (`keyform.moveInCanvas`, `keyform.set`; the prompts `rig_blink` and `head_angle_x` list the
+  steps for an eye and a head turn made by hand).
+- **Arms** (`ParamArmLA`, `ParamArmRA`): a rotation at each shoulder; where the shoulder is takes
+  judgment.
+- **Brows** (`ParamBrowLY`, `ParamBrowRY`), **a skirt** (a warp with physics), **breathing**
+  (`ParamBreath`: a warp that lifts the chest slightly).
+- **Depth in the head turn.** Front hair, face and back hair turn together in one warp; moving
+  them by different amounts gives depth.
+- **Expressions and motions,** if the person wants them (`expression.create`, the prompt
+  `make_motion`).
 
 ## 7. Check
 

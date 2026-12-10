@@ -313,6 +313,7 @@ mochi-maker layers prepare <picture.png> --out <base.png> [--size WxH] [--margin
 mochi-maker layers crop <picture.png> --box X,Y,W,H --out <close-up.png> [--pad N] [--size WxH]
 mochi-maker layers check <set folder|layerset.json> [--overlay out.png] [--preview out.png]
 mochi-maker layers assemble <set folder|layerset.json> --out <folder> [--force] [--allow-errors]
+mochi-maker starter-rig <project> <assembled layer set|layers.json> [--no-physics] [--dry-run]
 mochi-maker query <project> [kind] [--where field=value] [--fields a,b] [--limit N] [--offset N]
 mochi-maker get <project> <ref>
 mochi-maker validate <project> [--export] [--target-version auto|3|4|5]

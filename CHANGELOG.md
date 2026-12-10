@@ -15,6 +15,10 @@ Mochi Maker's releases. The version is the one in `package.json`; a release's ta
   the PNG folder that `import` takes.
 - The MCP server has the resource `mochi://docs/illustration-to-model` and the prompt
   `illustration_to_model`.
+- A starting rig ([`docs/export.md`](docs/export.md#a-starting-rig)): the operation `rig.starter`
+  and `mochi-maker starter-rig` make a first rig for meshes whose layers have standard roles, in
+  one undoable step: the body's and the head's rotations, a head-turn warp, blink, gaze, mouth
+  variants, and hair sway with physics, on the standard parameter IDs.
 
 ## 0.1.1
 

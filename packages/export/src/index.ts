@@ -107,3 +107,4 @@ export {
   type ImportReport,
   type ImportedModel,
 } from './modelimport.js';
+export { rigStarter, type StarterArgs, type StarterResult } from './starter.js';

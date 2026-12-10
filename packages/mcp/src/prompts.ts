@@ -125,8 +125,9 @@ and wait.
    path: "${dir}", out: "${dir}/layers" }.
 5. ${ILLUSTRATION_STAGES[4]}: mochi_project { action: "new" }, mochi_import_art { path:
    "${dir}/layers", options: { includeHidden: true } }.
-6. ${ILLUSTRATION_STAGES[5]}: standard parameters; head rotation and warp, blink, gaze, mouth
-   variants by opacity, hair with physics. One mochi_run per thing.
+6. ${ILLUSTRATION_STAGES[5]}: mochi_run { label: "Starting rig", commands: [{ name: "rig.starter",
+   args: { path: "${dir}/layers" } }] }; read what it skipped, then adjust by hand, one
+   mochi_run per change.
 7. ${ILLUSTRATION_STAGES[6]}: mochi_validate, mochi_render at rest against base.png, mochi_sweep
    per parameter. A fault in the layers is fixed in the layers, then mochi_reimport_art.
 8. ${ILLUSTRATION_STAGES[7]}: save, mochi_export, and report the calls used and what is rough.`;

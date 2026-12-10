@@ -323,6 +323,15 @@ describe('mochi-maker', () => {
       const imported = await cli('import', project, out);
       expect(imported.stdout).toContain('Imported 7 layer(s), 1 part(s), 7 mesh(es).');
 
+      // A starting rig by the layers' roles.
+      const dry = await cli('starter-rig', project, out, '--dry-run');
+      expect(dry.stdout).toContain('Dry run: would rig 7 mesh(es)');
+      const rigged = await cli('starter-rig', project, out, '--json');
+      expect(JSON.parse(rigged.stdout).parameters).toContain('ParamEyeLOpen');
+      expect((await cli('validate', project, '--export')).code).toBe(0);
+      expect((await cli('starter-rig', project, out)).code).toBe(1);
+      expect((await cli('starter-rig', project)).code).toBe(2);
+
       // A layer that came back moved: the check fails, and so does assembling.
       const layers = mochiLayers();
       const hair = layers.find((l) => l.name === 'Hair front')!;

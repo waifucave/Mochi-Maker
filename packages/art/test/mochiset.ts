@@ -93,3 +93,50 @@ export function keep(image: Image, test: (r: number, g: number, b: number) => bo
       out.data.set(image.data.subarray(i, i + 4), i);
   return out;
 }
+
+/**
+ * «Mochi» split further, as stage 3 of the workflow leaves it: each eye as a white, an iris and
+ * a highlight, and a second, open mouth that is kept hidden. Returns the layers and the picture
+ * they make (its visible layers flattened).
+ */
+export function mochiSplitSet(): { layers: MochiLayer[]; base: Image } {
+  const layers: MochiLayer[] = [];
+  const add = (name: string, role: string, group: string, image: Image, visible = true) =>
+    layers.push({
+      name,
+      image,
+      entry: { file: fileOf(name), name, role, group, ...(visible ? {} : { visible: false }) },
+    });
+  for (const l of mochiLayers()) {
+    const side = /^Eye ([LR])$/.exec(l.name)?.[1];
+    if (side) {
+      // A white around the eye, drawn here; the dark iris; the highlight.
+      const cx = side === 'L' ? 355 : 245;
+      const white = blankImage(W, H);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          if (((x + 0.5 - cx) / 30) ** 2 + ((y + 0.5 - 305) / 34) ** 2 <= 1)
+            white.data.set([255, 250, 245, 255], 4 * (y * W + x));
+      const group = `Head/Eye ${side}`;
+      add(`Eye white ${side}`, `eyeWhite${side}`, group, white);
+      add(
+        `Iris ${side}`,
+        `iris${side}`,
+        group,
+        keep(l.image, (r) => r < 128),
+      );
+      add(
+        `Highlight ${side}`,
+        `highlight${side}`,
+        group,
+        keep(l.image, (r) => r >= 128),
+      );
+    } else if (l.name === 'Mouth') {
+      layers.push(l);
+      const open = blankImage(W, H);
+      for (let dy = 0; dy <= 14; dy += 2) drawImage(open, l.image, 0, dy, 1);
+      add('Mouth open', 'mouth', 'Head', open, false);
+    } else layers.push(l);
+  }
+  return { layers, base: flatten(layers.filter((l) => l.entry.visible !== false)) };
+}

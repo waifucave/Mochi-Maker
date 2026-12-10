@@ -490,6 +490,48 @@ CLI: `mochi-maker export-template` and `mochi-maker apply-template`. Agents run 
 Mochi2D's evaluation at four poses (within 2·10⁻⁴), matches by shape when the names differ, takes
 corrections, and checks merge and add with golden 11's physics.
 
+## A starting rig
+
+`rig.starter` makes the first rig for meshes whose layers have known roles: art split from one
+illustration ([illustration.md](illustration.md)), or any import with the roles given. It is an
+operation that runs ordinary commands in one transaction, so it is one undo step, a dry run
+shows what it would do, and everything it makes can be changed afterwards like a rig made by
+hand.
+
+```sh
+mochi-maker starter-rig Hana.mochi work/layers --dry-run
+```
+
+```json
+{ "name": "rig.starter", "args": { "path": "work/layers" } }
+{ "name": "rig.starter", "args": { "roles": { "face": ["@mesh:ArtMesh_Face"], "eyeL": ["@mesh:ArtMesh_Eye_L"] } } }
+```
+
+`path` is an assembled layer set: its `layers.json` names each layer's role, and the layers are
+found in the project by where they were imported from, or by name. `roles` gives meshes by role
+directly (and adds to those from `path`); through the bridge, where the editor cannot read the
+agent's files, give `roles`. The roles are the layer set's
+([art.md](art.md#layer-sets-art-split-from-one-illustration)).
+
+| What | Needs | Made |
+|---|---|---|
+| Body | `body` or `clothes` | a rotation at the bottom of the body, ±3° on `ParamBodyAngleZ`; it holds the body, clothes, limbs, skirt, and the head |
+| Head | `face` | a rotation at the neck, ±10° on `ParamAngleZ`, and inside it a 5 × 5 warp over the head on `ParamAngleX` and `ParamAngleY`: the middle moves toward the turn, the outline stays. It holds the face, the hair and the face's parts (and accessories in a part named Head) |
+| Eyes | `eyeL`, or `eyeWhiteL`, `irisL`, `highlightL`, `lashesL` (and `R`) | the lids close toward the lower lid at 0 of `ParamEyeLOpen` / `ParamEyeROpen` (Eye blink group); iris and highlight move with `ParamEyeBallX` and `ParamEyeBallY` and are clipped by the white |
+| Mouth | `mouth` | one mesh: its lower half goes down on `ParamMouthOpenY`. Several: variants told apart by name (`half`; `open` or `wide`; `smile`; `round`; the visible layer is the closed one), shown one at a time by opacity keys on `ParamMouthOpenY` (0, 0.5, 1) and `ParamMouthForm` (−1 round, 1 smile). Lip sync group |
+| Hair | `hairFront`, `hairStrand`, `hairBack` | the tips move 6 % of the hair's length at ±1 of `ParamHairFront`, `ParamHairSide`, `ParamHairBack`, the roots stay; a pendulum each, driven by `ParamAngleX`, `ParamAngleZ` and `ParamBodyAngleZ` (`physics: false` leaves them out) |
+
+Parameters get the standard IDs, names and ranges; a parameter that exists is reused, and gets
+the keys it lacks. The result lists the parameters created and reused, the deformers, each mesh
+with its role and the parameters that move it, the physics settings, and `skipped`: what was not
+rigged, and why (no `face` layer, so the head is part of the body; a mouth variant whose name
+says nothing; arms, brows and a skirt, which follow their parent; breathing).
+
+Without a `face` layer the head cannot turn on its own, and its parts go into the body's
+rotation. Meshes that already have a deformer or a binding are refused (`E_ALREADY_BOUND`): it is
+a start for meshes as imported. The amounts are fixed shares of each part's size and the pivots
+are guessed from bounds, so look at it (`mochi_sweep` each parameter) and adjust.
+
 ## The conformance pack (M12)
 
 ```
