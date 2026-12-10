@@ -2,13 +2,13 @@
 // tag, a run by hand with «release», and a rehearsal (by hand with «rehearsal», in a private
 // repository), which goes the same way with a throwaway tag and then removes what it made:
 //
-//   node release.mjs draft     the draft pre-release, with the notes and the four zips in dist/;
+//   node release.mjs draft     the draft pre-release, with the notes and the five zips in dist/;
 //                              writes its id to the step's outputs (`id`)
 //   node release.mjs files     downloads every file of the draft back; each must be one of the
-//                              four, byte for byte (SHA-256)
+//                              five, byte for byte (SHA-256)
 //   node release.mjs publish   reads the tag again, then publishes the draft
 //   node release.mjs verify    the tag points at the run's commit; a published pre-release with
-//                              the four files as built (it reads again a few times before it
+//                              the five files as built (it reads again a few times before it
 //                              concludes; a problem then is "Published, but …")
 //   node release.mjs remove    a rehearsal's end: the cleanup, then a check that nothing is left
 //   node release.mjs cleanup   after a failure: deletes what this run made, and nothing else
@@ -38,12 +38,13 @@ import { fileURLToPath } from 'node:url';
 import { github } from './github.mjs';
 import { REHEARSAL_TAG } from './release-check.mjs';
 
-/** The four zips a release holds. */
+/** The five zips a release holds: the four desktop apps and the editor's web build. */
 export const RELEASE_FILES = [
   'mochi-maker-win32-x64.zip',
   'mochi-maker-darwin-arm64.zip',
   'mochi-maker-darwin-x64.zip',
   'mochi-maker-linux-x64.zip',
+  'mochi-maker-web.zip',
 ];
 
 /** What is wrong with the tag, for the run's start (none when the release may go on). */
@@ -95,14 +96,14 @@ const sha256 = (stream) =>
     stream.on('error', reject);
   });
 
-/** The four zips in `dist`, each with its size and SHA-256; anything else there is refused. */
+/** The five zips in `dist`, each with its size and SHA-256; anything else there is refused. */
 async function built(dist) {
   const names = readdirSync(dist).filter((n) => n.endsWith('.zip'));
   const missing = RELEASE_FILES.filter((n) => !names.includes(n));
   const extra = names.filter((n) => !RELEASE_FILES.includes(n));
   if (missing.length || extra.length)
     throw new Error(
-      `dist must hold exactly the four zips: ${[...missing.map((n) => `missing ${n}`), ...extra.map((n) => `unexpected ${n}`)].join(', ')}.`,
+      `dist must hold exactly the five zips: ${[...missing.map((n) => `missing ${n}`), ...extra.map((n) => `unexpected ${n}`)].join(', ')}.`,
     );
   const files = [];
   for (const name of RELEASE_FILES) {
@@ -248,7 +249,7 @@ export const steps = {
     const assets = (await gh.call('GET', `/releases/${env.RELEASE_ID}/assets?per_page=100`)) ?? [];
     const names = assets.map((a) => a.name).sort();
     if (JSON.stringify(names) !== JSON.stringify([...RELEASE_FILES].sort()))
-      throw new Error(`The draft holds ${names.join(', ') || 'no files'}, not the four zips.`);
+      throw new Error(`The draft holds ${names.join(', ') || 'no files'}, not the five zips.`);
     for (const f of files) {
       const asset = assets.find((a) => a.name === f.name);
       // The API answers with a redirect to the file's storage; that request carries no token.

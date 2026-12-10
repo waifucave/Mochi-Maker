@@ -2,6 +2,8 @@
 # x64, and Linux x64. Each job builds the packages, the editor and the app, packages it with
 # packages/desktop/package.mjs, runs the smoke test (packages/desktop/smoke.mjs: the packaged app
 # starts, opens golden 1, exports it and quits), and keeps the zipped app as the run's artifact.
+# The `web` job zips the editor's web build (the same Vite build, with relative paths) once, on
+# Linux, for hosting the editor in a web server or inside another app.
 #
 # Unsigned by default. Signing and notarization are a place left for later: run by hand with
 # «sign» checked once the secrets named below are added to the repository; without them the signing steps
@@ -170,11 +172,47 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The editor as a web app: `npm run build:editor`'s output (packages/editor/dist; Vite's base
+  # is './', so every path in it is relative), zipped with index.html at the top of the zip. Its
+  # size and SHA-256 are printed in the log.
+  web:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:editor
+      - name: Zip the editor's web build
+        run: |
+          if grep -E -q '(src|href)="/' packages/editor/dist/index.html; then
+            echo '::error::index.html names a path from the root; the web build needs relative paths'
+            exit 1
+          fi
+          if grep -r -E -q --include='*.css' 'url\(/' packages/editor/dist; then
+            echo '::error::a style sheet names a path from the root; the web build needs relative paths'
+            exit 1
+          fi
+          (cd packages/editor/dist && zip -qr ../../../mochi-maker-web.zip .)
+          ls -l mochi-maker-web.zip
+          sha256sum mochi-maker-web.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mochi-maker-web
+          path: mochi-maker-web.zip
+          if-no-files-found: error
+          retention-days: 30
+
   # On a run that makes no release: the artifacts downloaded exactly as the release job reads
   # them (one folder, merged), so that each run checks the download still gives the zips side by
   # side, with nothing else.
   artifacts:
-    needs: [check, package]
+    needs: [check, package, web]
     if: needs.check.outputs.start == 'none'
     runs-on: ubuntu-latest
     steps:
@@ -188,7 +226,7 @@ jobs:
           X64: ${{ inputs.macos_x64 }}
         run: |
           find dist -exec ls -ld {} + | sort -k9
-          want="mochi-maker-win32-x64.zip mochi-maker-darwin-arm64.zip mochi-maker-linux-x64.zip"
+          want="mochi-maker-win32-x64.zip mochi-maker-darwin-arm64.zip mochi-maker-linux-x64.zip mochi-maker-web.zip"
           if [ "$X64" = true ]; then want="$want mochi-maker-darwin-x64.zip"; fi
           test "$(find dist -mindepth 1 | wc -l)" = "$(echo $want | wc -w)"
           for f in $want; do test -f "dist/$f"; done
@@ -196,7 +234,7 @@ jobs:
 
   # The release, when the run makes one: on a pushed tag v<version>, or by hand with «release»
   # (the tag is then created with the release, at the run's commit). One path for both starts
-  # (packages/desktop/release.mjs): the gate again, a draft pre-release with the four zips and the
+  # (packages/desktop/release.mjs): the gate again, a draft pre-release with the five zips and the
   # notes, every file downloaded back and compared with what was built, the tag read again, then
   # published. The starts differ only in the tag rule: a pushed tag must point at the run's
   # commit; by hand, no tag may exist yet. Nothing half-made is left: a failure before publishing
@@ -206,7 +244,7 @@ jobs:
   # rehearsal takes the same steps with its throwaway tag (the rule of a run by hand), then
   # removes its release and tag, even after a failed check.
   release:
-    needs: [check, package]
+    needs: [check, package, web]
     if: >-
       needs.check.outputs.start == 'tag' || needs.check.outputs.start == 'dispatch' ||
       needs.check.outputs.start == 'rehearsal'

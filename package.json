@@ -1,6 +1,6 @@
 {
   "name": "mochi-maker-workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Mochi Maker: an agent-first editor that exports models for Live2D Cubism-compatible apps",
   "license": "MIT",
