@@ -1077,27 +1077,49 @@ export class Viewport {
     return this.editor.meshEdit !== null || this.editor.level !== 3;
   }
 
-  /** Whether the overlay was last drawn with nothing picked. */
-  private bare = true;
+  /** Whether anything was drawn on the overlay since it was last wiped. */
+  private inked = false;
+  private pen: CanvasRenderingContext2D | null = null;
+
+  /** The overlay's context, which notes when something is drawn. */
+  private overlayPen(): CanvasRenderingContext2D | null {
+    if (this.pen) return this.pen;
+    const g = this.overlay.getContext('2d');
+    if (!g) return null;
+    for (const name of ['stroke', 'fill', 'strokeRect', 'fillRect', 'drawImage'] as const) {
+      const draw = g[name] as (...args: unknown[]) => void;
+      Object.assign(g, {
+        [name]: (...args: unknown[]) => {
+          this.inked = true;
+          draw.apply(g, args);
+        },
+      });
+    }
+    return (this.pen = g);
+  }
 
   drawOverlay(): void {
     const r = this.overlay.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(r.width * dpr);
     const h = Math.round(r.height * dpr);
-    // Once nothing is picked or under the pointer the canvas is made anew, not only wiped: a window drawn without a
-    // graphics card went on showing the outline of what had been picked before.
-    const bare = this.editor.selection.uids.length === 0 && this.hover === null && !this.drag;
-    const anew = bare && !this.bare;
-    this.bare = bare;
-    if (anew || this.overlay.width !== w || this.overlay.height !== h) {
+    if (this.overlay.width !== w || this.overlay.height !== h) {
       this.overlay.width = w;
       this.overlay.height = h;
     }
-    const g = this.overlay.getContext('2d');
+    const g = this.overlayPen();
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, r.width, r.height);
+    this.inked = false;
+    this.paintOverlay(g, dpr);
+    // An empty overlay is hidden, not only wiped: a window drawn without a graphics card went on showing what was on it
+    // before (it still takes the pointer).
+    const opacity = this.inked ? '' : '0';
+    if (this.overlay.style.opacity !== opacity) this.overlay.style.opacity = opacity;
+  }
+
+  private paintOverlay(g: CanvasRenderingContext2D, dpr: number): void {
     if (!this.view.model || !this.shownDoc) return;
     this.drawSnapshot(g);
     g.shadowColor = this.look.halo ?? 'transparent';

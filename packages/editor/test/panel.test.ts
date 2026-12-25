@@ -189,6 +189,25 @@ describe('the panel layout', () => {
     await p.close();
   }, 60_000);
 
+  it('shows nothing over the model once nothing is picked, and still takes the pointer', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    await importSample(p);
+    const pick = (id: string | null) =>
+      p.evaluate((id) => {
+        const { editor, viewport } = window.mochiEditor;
+        const m = editor.view.ofKind('artMesh').find((x) => x.exportId === id);
+        editor.select(m?.uid ?? null, []);
+        return getComputedStyle(viewport.overlay).opacity;
+      }, id);
+    expect(await pick('ArtMesh_Hair_front')).toBe('1');
+    expect(await pick(null)).toBe('0');
+    const { model } = await boxes(p);
+    await p.mouse.click((model.x0 + model.x1) / 2, model.y1 - 20);
+    await poll(() => p.evaluate(() => window.mochiEditor.editor.selection.uids.length)).toBe(1);
+    await p.close();
+  });
+
   it('leaves the view alone once the person has zoomed', async (t) => {
     if (!browser) return t.skip();
     const p = await open(860);
