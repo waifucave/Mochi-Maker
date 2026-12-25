@@ -2,7 +2,9 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
-## Unreleased
+## 0.2.0
+
+The editor inside another app's panel, and a fix that keeps a project from being written over.
 
 - A layout for the editor inside another app's panel (`window.mochiPanel`,
   [`docs/editor.md`](docs/editor.md#inside-another-apps-panel)): the model fills the panel at

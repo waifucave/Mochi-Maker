@@ -1,6 +1,6 @@
 {
   "name": "@mochi-maker/bridge",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Mochi Maker's live bridge: Mochi Studio's bridge protocol (version 1) between the editor and agents",
   "license": "MIT",
   "type": "module",
