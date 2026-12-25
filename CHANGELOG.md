@@ -13,6 +13,8 @@ The editor inside another app's panel, and a fix that keeps a project from being
   before it.
 - An app that hosts the editor can be asked for the folder before a save or an export is made
   (`pickFolder`), where its folder dialog opens only right after a press.
+- In a frame of its own, the editor renders and exports what the app around it opened: its bytes were
+  taken for something else (`data.arrayBuffer is not a function`).
 - A model's idle motion no longer plays over the pose while it is edited.
 - On macOS in Chromium, shortcuts use Command, as they are meant to.
 - A motion picked while the Timeline is out of sight shows there when it opens, and the Graph

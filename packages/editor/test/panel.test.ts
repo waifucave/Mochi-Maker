@@ -266,6 +266,44 @@ describe('the panel layout', () => {
   });
 });
 
+describe('a host in the page around the editor', () => {
+  it('gives files the editor renders and exports: arrays of the other page are made its own', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    const files = Object.entries(await folderFiles(SAMPLE)).map(
+      ([k, v]) => [k, Buffer.from(v).toString('base64')] as const,
+    );
+    const r = await p.evaluate(async (list) => {
+      const outside = document.body.appendChild(document.createElement('iframe'))
+        .contentWindow as unknown as { Uint8Array: Uint8ArrayConstructor };
+      const { desktop, editor, movie } = window.mochiEditor;
+      const given = list.map(([k, v]) => {
+        const s = atob(v);
+        return [k, outside.Uint8Array.from(s, (c) => c.charCodeAt(0))] as [string, Uint8Array];
+      });
+      Object.assign((window as unknown as { mochiDesktop: object }).mochiDesktop, {
+        pickModel: async () => ({ dir: 'Out', name: 'mochi', files: given }),
+      });
+      const got = (await desktop!.pickModel())!;
+      await editor.importModel(got);
+      const motion = editor.view.ofKind('motion')[0]!.uid;
+      const made = await movie.render({
+        motion,
+        width: 60,
+        height: 80,
+        fps: 2,
+        format: 'png',
+        background: null,
+        range: 'scene',
+      });
+      return { foreign: given[0]![1] instanceof Uint8Array, frames: made.frames };
+    }, files);
+    expect(r.foreign).toBe(false);
+    expect(r.frames).toBeGreaterThan(1);
+    await p.close();
+  }, 60_000);
+});
+
 describe('a host that asks for folders itself', () => {
   it('is asked before the work, and a cancelled question starts none', async (t) => {
     if (!browser) return t.skip();

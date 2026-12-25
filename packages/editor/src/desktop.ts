@@ -56,6 +56,35 @@ export interface DesktopApi {
 export const desktopApi = (): DesktopApi | null =>
   (window as unknown as { mochiDesktop?: DesktopApi }).mochiDesktop ?? null;
 
+/** The files of what a host gives, with every array of bytes one of this page's own. */
+function own<T>(v: T): T {
+  if (Object.prototype.toString.call(v) === '[object Uint8Array]')
+    return (v instanceof Uint8Array ? v : new Uint8Array(v as ArrayLike<number>)) as T;
+  if (Array.isArray(v)) return v.map(own) as T;
+  if (typeof v !== 'object' || v === null) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, own(x)])) as T;
+}
+
+/**
+ * The host's API as the editor uses it. A host may run in the page around the editor's frame, and an array made there is no
+ * `Uint8Array` here: what tells bytes from a Blob by their kind then takes them for one. What it gives is made our own.
+ */
+function hosted(api: DesktopApi): DesktopApi {
+  return new Proxy({} as DesktopApi, {
+    get(mine, name) {
+      if (name in mine) return Reflect.get(mine, name) as unknown;
+      const f = Reflect.get(api, name) as unknown;
+      if (typeof f !== 'function') return f;
+      return (...args: unknown[]) => {
+        const r = (f as (...a: unknown[]) => unknown).apply(api, args);
+        return r && typeof (r as Promise<unknown>).then === 'function'
+          ? (r as Promise<unknown>).then(own)
+          : r;
+      };
+    },
+  });
+}
+
 /** How often unsaved work is copied. */
 export const AUTOSAVE_MS = 60_000;
 
@@ -71,11 +100,14 @@ export class DesktopFiles {
   /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
   private of: Editor['session'];
 
+  readonly api: DesktopApi;
+
   constructor(
     private readonly editor: Editor,
-    readonly api: DesktopApi,
+    host: DesktopApi,
     private readonly link: LiveLink,
   ) {
+    const api = (this.api = hosted(host));
     this.of = editor.session;
     editor.on('project', () => {
       if (this.of !== editor.session) {

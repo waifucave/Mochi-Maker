@@ -2644,7 +2644,8 @@ if (inPanel && cards) {
           'file.exportPsd',
           'file.exportImages',
           'file.exportVideo',
-        ]),
+          // The button says Export already.
+        ]).map((e) => e && { ...e, label: e.label.replace(/^Export › /, '') }),
       more: () => [
         ...menuList(['tool.deformBrush', 'tool.stroke', 'tool.path', 'tool.rotation']),
         null,
