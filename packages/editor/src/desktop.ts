@@ -62,13 +62,21 @@ export class DesktopFiles {
   saved = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
   private reported = '';
+  /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
+  private of: Editor['session'];
 
   constructor(
     private readonly editor: Editor,
     readonly api: DesktopApi,
     private readonly link: LiveLink,
   ) {
+    this.of = editor.session;
     editor.on('project', () => {
+      if (this.of !== editor.session) {
+        this.of = editor.session;
+        this.dir = null;
+        this.key = DesktopFiles.newKey();
+      }
       this.saved = editor.session.revision;
       this.report();
     });
@@ -114,10 +122,8 @@ export class DesktopFiles {
     return r ? new Map(r.files) : null;
   }
 
-  /** After an import: a new project with no folder yet, and unsaved work (it asks on close). */
+  /** After an import: the new project is unsaved work (it asks on close). */
   imported(): void {
-    this.dir = null;
-    this.key = DesktopFiles.newKey();
     this.saved = -1;
     this.report();
   }

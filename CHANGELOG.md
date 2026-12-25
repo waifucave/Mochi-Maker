@@ -2,6 +2,19 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
+## Unreleased
+
+- A layout for the editor inside another app's panel (`window.mochiPanel`,
+  [`docs/editor.md`](docs/editor.md#inside-another-apps-panel)): the model fills the panel at
+  every width, and the palettes are cards that open when asked.
+- Saving a new or dropped-in project no longer writes into the folder of the project that was open
+  before it.
+- A model's idle motion no longer plays over the pose while it is edited.
+- On macOS in Chromium, shortcuts use Command, as they are meant to.
+- A motion picked while the Timeline is out of sight shows there when it opens, and the Graph
+  Editor draws each curve in its row's color.
+- Home opens and lists projects on the disk where there is one, and says how unsaved work is kept.
+
 ## 0.1.1
 
 Adds a web build of the editor; no other change. The release also holds `mochi-maker-web.zip`:

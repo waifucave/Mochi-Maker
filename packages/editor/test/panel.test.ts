@@ -1,0 +1,279 @@
+/**
+ * The editor inside another app's panel (host-panel.ts): the model keeps clear of whatever is open at every width, a
+ * dragged parameter shows its effect beside its card, and the folder a project is saved to belongs to that project.
+ * Headless Chromium through Playwright; skipped where Chromium is missing, except in CI's render job.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { buildEditor, folderFiles, launch, serve, type Browser, type Page } from './harness.js';
+
+const SAMPLE = fileURLToPath(new URL('../../../samples/mochi', import.meta.url));
+const required = process.env.MOCHI_MAKER_REQUIRE_RENDER === '1';
+let browser: Browser | null = null;
+let server: Server | undefined;
+let url = '';
+
+beforeAll(async () => {
+  browser = await launch();
+  if (!browser) {
+    if (required)
+      throw new Error('Chromium is required (MOCHI_MAKER_REQUIRE_RENDER=1) but missing.');
+    return;
+  }
+  const s = await serve(await buildEditor());
+  server = s.server;
+  url = s.url;
+}, 120_000);
+
+afterAll(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+/** The editor in a page as wide as a panel, with a host that keeps files in memory. */
+async function open(
+  width: number,
+  options: { height?: number; home?: boolean } = {},
+): Promise<Page> {
+  const p = await browser!.newPage({ viewport: { width, height: options.height ?? 760 } });
+  await p.addInitScript(() => {
+    const saves: { dir: string | null; name: string }[] = [];
+    const none = async () => null;
+    Object.assign(window, {
+      saves,
+      mochiPanel: {},
+      mochiDesktop: {
+        info: async () => ({ version: '0', platform: 'test', autosaveFolder: '', keep: 5 }),
+        openProject: none,
+        pickArt: none,
+        pickPhysics: none,
+        pickModel: none,
+        exportToFolder: none,
+        recent: async () => ['Kitsune'],
+        recovery: async () => [],
+        autosave: none,
+        clearAutosave: none,
+        watchArt: async () => false,
+        unwatchArt: async () => true,
+        setDirty: none,
+        closeWindow: none,
+        onArtChanged() {},
+        onSaveAndClose() {},
+        bridge: async () => ({ error: 'none' }),
+        saveProject: async (dir: string | null, name: string) => {
+          saves.push({ dir, name });
+          return { dir: dir ?? 'Picked', name };
+        },
+      },
+    });
+  });
+  await p.goto(options.home ? url : `${url}?nohome`);
+  await p.waitForFunction(() => window.mochi !== undefined);
+  return p;
+}
+
+async function importSample(p: Page): Promise<void> {
+  const files = Object.entries(await folderFiles(SAMPLE)).map(
+    ([k, v]) => [k, Buffer.from(v).toString('base64')] as const,
+  );
+  await p.evaluate(async (list) => {
+    await window.mochiEditor.editor.importModel(
+      new Map(list.map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))])),
+    );
+    await window.mochiEditor.viewport.idle();
+  }, files);
+}
+
+/** The drawn model's box, and those of the cards and dialogs over the canvas, in page pixels. */
+const boxes = (p: Page) =>
+  p.evaluate(() => {
+    const { viewport, editor } = window.mochiEditor;
+    const at = viewport.canvas.getBoundingClientRect();
+    const model = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const m of editor.view.ofKind('artMesh'))
+      for (const [x, y] of viewport.meshScreen(m.uid) ?? []) {
+        model.x0 = Math.min(model.x0, at.left + x);
+        model.x1 = Math.max(model.x1, at.left + x);
+        model.y0 = Math.min(model.y0, at.top + y);
+        model.y1 = Math.max(model.y1, at.top + y);
+      }
+    const over = [...document.querySelectorAll('.card, .dialog.modeless')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+    });
+    return { model, over };
+  });
+
+/** Whether the model is on the page, whole, with nothing over it. */
+async function clear(p: Page): Promise<boolean> {
+  const { model: m, over } = await boxes(p);
+  const { width, height } = p.viewportSize()!;
+  return (
+    m.x1 - m.x0 > 60 &&
+    m.x0 >= 0 &&
+    m.y0 >= 0 &&
+    m.x1 <= width &&
+    m.y1 <= height &&
+    over.every((o) => o.x1 <= m.x0 || o.x0 >= m.x1 || o.y1 <= m.y0 || o.y0 >= m.y1)
+  );
+}
+const poll = <T>(fn: () => T | Promise<T>) => expect.poll(fn, { timeout: 30_000 });
+const dirOf = (p: Page) => p.evaluate(() => window.mochiEditor.desktop!.dir);
+
+describe('the panel layout', () => {
+  for (const width of [280, 460, 860])
+    it(`keeps the model clear of what is open at ${width}`, async (t) => {
+      if (!browser) return t.skip();
+      const p = await open(width);
+      await importSample(p);
+      await poll(() => clear(p)).toBe(true);
+      for (const palette of ['parameter', 'parts', 'inspector', 'log']) {
+        await p.evaluate((id) => window.mochiEditor.dock.show(id), palette);
+        await p.waitForSelector(`[data-palette="${palette}"]`);
+        await poll(() => clear(p)).toBe(true);
+      }
+      await p.evaluate(() => window.mochiEditor.keymap.run('model.physics'));
+      await p.waitForSelector('.dialog.modeless');
+      await poll(() => clear(p)).toBe(true);
+      await p.close();
+    }, 90_000);
+
+  it('has one card open in a narrow panel, one at each side in a wide one', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    const both = async () => {
+      await p.evaluate(() => {
+        window.mochiEditor.dock.show('parts');
+        window.mochiEditor.dock.show('parameter');
+      });
+      return p.locator('.card').count();
+    };
+    expect(await both()).toBe(1);
+    await p.setViewportSize({ width: 860, height: 760 });
+    await poll(both).toBe(2);
+    await p.setViewportSize({ width: 460, height: 760 });
+    await poll(() => p.locator('.card').count()).toBe(1);
+    expect(await p.locator('[data-palette="parameter"]').count()).toBe(1);
+    await p.close();
+  });
+
+  it('turns the head as Angle Z is dragged, with the model in view', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    await importSample(p);
+    const tilt = () =>
+      p.evaluate(() => {
+        const { viewport, editor } = window.mochiEditor;
+        const eye = (id: string) => {
+          const m = editor.view.ofKind('artMesh').find((x) => x.exportId === id)!;
+          const pts = viewport.meshScreen(m.uid)!;
+          return [0, 1].map((k) => pts.reduce((s, q) => s + q[k]!, 0) / pts.length);
+        };
+        const [r, l] = [eye('ArtMesh_Eye_R'), eye('ArtMesh_Eye_L')];
+        return (Math.atan2(l[1]! - r[1]!, l[0]! - r[0]!) * 180) / Math.PI;
+      });
+    // The model's idle motion doesn't play over the pose.
+    const rest = await tilt();
+    await p.waitForTimeout(700);
+    expect(await tilt()).toBeCloseTo(rest, 3);
+    await p.getByTestId('card-values').click();
+    const rail = (await p.locator('.param[data-param="ParamAngleZ"] input.range').boundingBox())!;
+    const y = rail.y + rail.height / 2;
+    await p.mouse.move(rail.x + rail.width / 2, y);
+    await p.mouse.down();
+    await p.mouse.move(rail.x + rail.width - 8, y, { steps: 6 });
+    await poll(async () => (await tilt()) - rest).toBeGreaterThan(8);
+    expect(await clear(p)).toBe(true);
+    await p.mouse.up();
+    await p.close();
+  }, 60_000);
+
+  it('leaves the view alone once the person has zoomed', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(860);
+    await importSample(p);
+    await poll(() => clear(p)).toBe(true);
+    const view = () =>
+      p.evaluate(() => {
+        const { zoom, x, y } = window.mochiEditor.viewport.view.viewTransform;
+        return [zoom, x, y];
+      });
+    await p.evaluate(() => window.mochiEditor.viewport.zoomAt(400, 300, 2));
+    const zoomed = await view();
+    await p.evaluate(() => window.mochiEditor.dock.show('parameter'));
+    await p.waitForSelector('.card');
+    expect(await view()).toEqual(zoomed);
+    await p.evaluate(() => window.mochiEditor.keymap.run('view.fit'));
+    await poll(() => clear(p)).toBe(true);
+    await p.close();
+  });
+
+  it('opens the timeline on a motion to animate, and Done and Cancel to edit a mesh', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    await importSample(p);
+    await p.getByTestId('more').click();
+    await p.getByTestId('panel-animate').click();
+    await poll(() => p.getByTestId('timeline-readout').textContent()).toContain('/ 3 s');
+    await poll(() => clear(p)).toBe(true);
+    await p.getByTestId('card-close-timeline').click();
+    await p.getByTestId('more').click();
+    await p.getByTestId('panel-animate').click();
+    await p.evaluate(() => {
+      const { editor, keymap } = window.mochiEditor;
+      editor.select(editor.view.ofKind('artMesh')[0]!.uid);
+      keymap.run('mesh.toggle');
+    });
+    await p.getByTestId('mesh-done').click();
+    await poll(() => p.getByTestId('mesh-done').count()).toBe(0);
+    expect(await p.evaluate(() => window.mochiEditor.editor.meshEdit)).toBeNull();
+    await p.close();
+  }, 60_000);
+
+  it('fits Home into a low, narrow panel, with the projects on the disk', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(320, { height: 380, home: true });
+    await poll(() => p.getByTestId('home-recent').allTextContents()).toEqual(['Kitsune']);
+    const box = (await p.getByTestId('home').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(380);
+    expect(await p.getByTestId('home').textContent()).not.toContain('browser');
+    await p.close();
+  });
+
+  it('saves a new or imported model to a folder of its own', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { home: true });
+    const held = () => p.evaluate(() => void (window.mochiEditor.desktop!.dir = 'Before'));
+    await held();
+    await p.getByTestId('home-new').click();
+    expect(await dirOf(p)).toBeNull();
+    await p.evaluate(() => window.mochiEditor.desktop!.save());
+    expect(await p.evaluate(() => (window as unknown as { saves: unknown[] }).saves)).toEqual([
+      { dir: null, name: 'Untitled' },
+    ]);
+    // Saved: the next save goes to the same folder.
+    expect(await dirOf(p)).toBe('Picked');
+    await p.evaluate(() => window.mochiEditor.desktop!.save());
+    expect(await dirOf(p)).toBe('Picked');
+    await held();
+    await importSample(p);
+    expect(await dirOf(p)).toBeNull();
+    await p.close();
+  });
+});
+
+describe('the browser build', () => {
+  it('has no panel layout', async (t) => {
+    if (!browser) return t.skip();
+    const p = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await p.goto(`${url}?nohome`);
+    await p.waitForFunction(() => window.mochi !== undefined);
+    expect(await p.locator('.layout').count()).toBe(1);
+    expect(await p.locator('.page, .bar').count()).toBe(0);
+    await p.close();
+  });
+});

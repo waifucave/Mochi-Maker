@@ -152,9 +152,7 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
     private readonly kept = true,
   ) {
     super();
-    const saved = kept
-      ? store.get<{ workspaces: Workspace[]; active: string }>(KEY)
-      : undefined;
+    const saved = kept ? store.get<{ workspaces: Workspace[]; active: string }>(KEY) : undefined;
     this.workspaces = saved?.workspaces?.length ? saved.workspaces : PRESETS();
     // Presets that a stored list lacks (a newer version's) are added back.
     for (const p of PRESETS())

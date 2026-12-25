@@ -2257,7 +2257,10 @@ export class ParameterPalette {
       }),
       h(
         'span.onkey',
-        { title: 'on a key', dataset: { at: String(p.keys.some((k) => Math.abs(k - value) < 1e-6)) } },
+        {
+          title: 'on a key',
+          dataset: { at: String(p.keys.some((k) => Math.abs(k - value) < 1e-6)) },
+        },
         p.keys.some((k) => Math.abs(k - value) < 1e-6) ? '◆' : '◇',
       ),
     );

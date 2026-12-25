@@ -392,8 +392,32 @@ works on the disk: native dialogs open and save project folders in place, import
 files, and export into a folder; File › Recent lists the last ten projects. Unsaved work is copied
 every minute, and offered for recovery after a crash. Closing with unsaved work asks Save, Don't
 Save or Cancel. The bridge runs inside the app, and the window connects to it as the host by
-itself. `src/desktop.ts` (`DesktopFiles`) holds this side; the browser build never uses it.
+itself. A new, imported or unzipped project has no folder until it is saved: saving never writes
+into the folder of the project that was open before. `src/desktop.ts` (`DesktopFiles`) holds this side; the browser build never uses it.
 `window.mochiEditor.desktop` is it, or null in a browser.
+
+## Inside another app's panel
+
+An app that shows the editor in a panel beside its own work puts `window.mochiPanel` on the page
+before the editor starts (`src/host-panel.ts`). The editor then draws its panel layout
+(`src/panel.ts`, `src/panel.css`) in place of the window:
+
+- the model fills the page at every width, with its name (the file actions), Undo, the options and
+  Export at the top, one bar of tools, and the magnification at the foot. What is used less is
+  under More;
+- the palettes are cards that open when asked (`src/cards.ts` stands in for the dock, so
+  everything that shows a palette opens its card). Under 760 pixels one card is open, a sheet from
+  below; from there on, one at each side. A dialog that leaves the canvas free lies where a card
+  would;
+- the model keeps clear of whatever is open, so a dragged parameter shows its effect, until the
+  person zooms or moves it (Fit brings that back);
+- a mesh's points show where they have room, near the pointer and where they are picked.
+
+`mochiPanel.icon(name, size)` may return the app's own drawing for a control. The app sets its
+colors as `--q-ground`, `--q-card`, `--q-field`, `--q-hover`, `--q-on`, `--q-line`, `--q-text`,
+`--q-dim`, `--q-faint`, `--q-main` and `--q-main-ink` on the root element, and
+`data-appearance="dark"` there for its dark theme. Files go through `window.mochiDesktop`, as in
+the desktop build. Without `mochiPanel`, nothing of this is made.
 
 ## The web build (`mochi-maker-web.zip`)
 
@@ -894,7 +918,8 @@ the Inspector with an object, the Shift rotation step (45°), and the tips.
 ## Tests
 
 `packages/editor/test/` builds the editor with Vite and drives it in headless Chromium through
-Playwright. `editor.test.ts` checks:
+Playwright. `panel.test.ts` checks the layout in another app's panel, and which folder a project is
+saved to. `editor.test.ts` checks:
 
 - every golden project opens, and the view's evaluation matches the agent API's evaluation of the
   export in Node: visibility, opacity and every vertex;

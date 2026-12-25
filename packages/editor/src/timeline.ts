@@ -488,6 +488,8 @@ export class TimelinePalette {
       this.update();
     });
     playback.listeners.add(() => this.onTime());
+    // What was picked or played while another palette was in its place.
+    this.el.addEventListener('shown', () => this.onTime());
     // Keys by moving a slider at the current frame (the Dope Sheet's insert).
     editor.on('poseEdit', ({ param, value }) => this.sliderKey(param, value));
     this.render();
@@ -1702,7 +1704,10 @@ export class TimelinePalette {
       'span.track-name',
       {
         class: this.rows.has(row.key) ? 'on' : '',
-        style: this.mode === 'graph' ? `color:${COLORS[i % COLORS.length]}` : '',
+        style:
+          this.mode === 'graph'
+            ? `color:var(--graph-${i % COLORS.length}, ${COLORS[i % COLORS.length]})`
+            : '',
         title: 'Click to select the row (Ctrl or Shift: add)',
         dataset: { row: row.label },
         on: {
@@ -1917,7 +1922,13 @@ export class TimelinePalette {
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const M = this.graphMap();
-    g.clearRect(0, 0, M.w, M.hh);
+    // A page may give the graph other inks than these (panel.css).
+    const css = getComputedStyle(c);
+    const ink = (name: string, other: string) =>
+      css.getPropertyValue(`--graph-${name}`).trim() || other;
+    const at = ink('at', '#46c8ff');
+    const key = ink('key', '#ffffff');
+    const handle = ink('handle', '#e6e6f0');
     // Grid: frames are too dense; tenths of the length and of the range.
     g.strokeStyle = 'rgba(120,130,150,0.18)';
     g.lineWidth = 1;
@@ -1926,10 +1937,10 @@ export class TimelinePalette {
     // The work area as a band, and the markers as lines.
     const wa = this.playback.workArea;
     if (wa) {
-      g.fillStyle = 'rgba(70,200,255,0.08)';
+      g.fillStyle = ink('band', 'rgba(70,200,255,0.08)');
       g.fillRect(M.x(wa.start), 0, M.x(wa.end) - M.x(wa.start), M.hh);
     }
-    g.strokeStyle = 'rgba(244,201,93,0.7)';
+    g.strokeStyle = ink('mark', 'rgba(244,201,93,0.7)');
     for (const mk of this.motion?.markers ?? []) {
       g.beginPath();
       g.moveTo(M.x(mk.time), 0);
@@ -1948,7 +1959,8 @@ export class TimelinePalette {
     }
     const all = this.rowList();
     for (const row of M.rows) {
-      const color = COLORS[all.indexOf(row) % COLORS.length]!;
+      const n = all.findIndex((r) => r.key === row.key) % COLORS.length;
+      const color = ink(`${n}`, COLORS[n]!);
       g.strokeStyle = color;
       g.lineWidth = 1.5;
       g.beginPath();
@@ -1970,7 +1982,7 @@ export class TimelinePalette {
           next &&
           (on || this.isSelected(row.key, next.time))
         ) {
-          g.strokeStyle = 'rgba(230,230,240,0.7)';
+          g.strokeStyle = handle;
           g.lineWidth = 1;
           g.beginPath();
           g.moveTo(M.x(k.time), M.y(k.value));
@@ -1982,36 +1994,36 @@ export class TimelinePalette {
             [k.handles[0], k.handles[1]],
             [k.handles[2], k.handles[3]],
           ] as const) {
-            g.fillStyle = '#e6e6f0';
+            g.fillStyle = handle;
             g.fillRect(M.x(ht) - 3, M.y(hv) - 3, 6, 6);
           }
         }
         g.beginPath();
         g.arc(M.x(k.time), M.y(k.value), on ? 5 : 4, 0, Math.PI * 2);
-        g.fillStyle = on ? '#ffffff' : color;
+        g.fillStyle = on ? key : color;
         g.fill();
       });
     }
     // The box around several selected keys.
     const box = this.selectionBox(M);
     if (box) {
-      g.strokeStyle = 'rgba(70,200,255,0.9)';
+      g.strokeStyle = at;
       g.setLineDash([4, 3]);
       g.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
       g.setLineDash([]);
-      g.fillStyle = '#46c8ff';
+      g.fillStyle = at;
       g.fillRect(box.x1 - 4, (box.y0 + box.y1) / 2 - 4, 8, 8); // time scale
       g.fillRect((box.x0 + box.x1) / 2 - 4, box.y0 - 4, 8, 8); // value scale
     }
     // The playhead.
-    g.strokeStyle = '#46c8ff';
+    g.strokeStyle = at;
     g.beginPath();
     g.moveTo(M.x(this.playback.time), 0);
     g.lineTo(M.x(this.playback.time), M.hh);
     g.stroke();
     if (this.drag?.kind === 'box') {
       const d = this.drag;
-      g.strokeStyle = '#46c8ff';
+      g.strokeStyle = at;
       g.setLineDash([3, 3]);
       g.strokeRect(d.x0, d.y0, d.x - d.x0, d.y - d.y0);
       g.setLineDash([]);

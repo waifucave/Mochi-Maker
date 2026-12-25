@@ -304,7 +304,7 @@ async function importModelFiles(
 ): Promise<void> {
   try {
     const r = await editor.importModel(files);
-    if (fromDesktop) desktop?.imported();
+    desktop?.imported();
     closeHomeOnOpen();
     editor.emit('message', { level: 'info', text: `Imported ${editor.name}.` });
     // One report at a time: a new import's report replaces the last one if it is still open.
@@ -1117,7 +1117,7 @@ const actions: Action[] = [
   {
     id: 'file.recent',
     category: 'Menus',
-    label: 'File › Open Recent (Home)',
+    label: desktop ? 'File › Open Recent…' : 'File › Open Recent (Home)',
     keys: ['Ctrl+Shift+O'],
     run: () => (desktop ? void recentDialog() : openHome()),
   },
@@ -2514,17 +2514,22 @@ const regionSplitters = (['left', 'right', 'bottom'] as const).map(
   (r) => [r, dock.regionSplitter(r)] as const,
 );
 const layout = h('div.layout', menubar, toolbar, dock.left, viewArea, dock.right, dock.bottom);
-if (!inPanel) dock.onResize = () => {
-  const [l, r, b] = [dock.regionSize('left'), dock.regionSize('right'), dock.regionSize('bottom')];
-  layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
-  layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
-  for (const [name, s] of regionSplitters) {
-    const host = dock[name];
-    if (!host.contains(s)) host.append(s);
-    s.hidden = dock.regionSize(name) === 0;
-  }
-  requestAnimationFrame(() => viewport.drawOverlay());
-};
+if (!inPanel)
+  dock.onResize = () => {
+    const [l, r, b] = [
+      dock.regionSize('left'),
+      dock.regionSize('right'),
+      dock.regionSize('bottom'),
+    ];
+    layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
+    layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
+    for (const [name, s] of regionSplitters) {
+      const host = dock[name];
+      if (!host.contains(s)) host.append(s);
+      s.hidden = dock.regionSize(name) === 0;
+    }
+    requestAnimationFrame(() => viewport.drawOverlay());
+  };
 viewBody.append(status, access.band);
 
 /**
@@ -2559,37 +2564,37 @@ const syncZoom = () => {
 zoomInput.addEventListener('change', () => setScale(Number(zoomInput.value) / 100));
 viewport.view.on('frame', syncZoom);
 const viewControls = h(
-    'div.view-controls',
-    { dataset: { testid: 'view-controls' } },
-    h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
-    zoomInput,
-    h('span', '%'),
-    h('button', { title: 'Zoom in', on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
-    h(
-      'button',
-      {
-        title: 'Full scale: the art at its own size',
-        dataset: { testid: 'full-scale' },
-        on: { click: () => setScale(1) },
-      },
-      '1:1',
-    ),
-    h(
-      'button',
-      {
-        title: `Fit (${keymap.shortcut('view.fit')})`,
-        on: { click: () => keymap.run('view.fit') },
-      },
-      'Fit',
-    ),
-    h(
-      'button',
-      {
-        title: `Flip left and right (${keymap.shortcut('view.rotate')})`,
-        on: { click: () => keymap.run('view.rotate') },
-      },
-      '⇋',
-    ),
+  'div.view-controls',
+  { dataset: { testid: 'view-controls' } },
+  h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
+  zoomInput,
+  h('span', '%'),
+  h('button', { title: 'Zoom in', on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
+  h(
+    'button',
+    {
+      title: 'Full scale: the art at its own size',
+      dataset: { testid: 'full-scale' },
+      on: { click: () => setScale(1) },
+    },
+    '1:1',
+  ),
+  h(
+    'button',
+    {
+      title: `Fit (${keymap.shortcut('view.fit')})`,
+      on: { click: () => keymap.run('view.fit') },
+    },
+    'Fit',
+  ),
+  h(
+    'button',
+    {
+      title: `Flip left and right (${keymap.shortcut('view.rotate')})`,
+      on: { click: () => keymap.run('view.rotate') },
+    },
+    '⇋',
+  ),
 );
 /** What the menus hold, for the panel layout: an entry of `MENUS`, its longer lists as pages of their own. */
 const menuList = (entries: readonly MenuEntry[]): PanelMenu[] =>
@@ -2644,18 +2649,34 @@ if (inPanel && cards) {
         menuOf('show'),
         {
           label: 'Lists',
-          items: () => palettes.filter(([id]) => id !== 'agents').map(([id]) => menuItem(`window.palette.${id}`)),
+          items: () =>
+            palettes
+              .filter(([id]) => id !== 'agents')
+              .map(([id]) => menuItem(`window.palette.${id}`)),
         },
         null,
         {
           label: dock.activeId === 'animation' ? 'Back to modeling' : 'Animate',
           testid: 'panel-animate',
-          run: () => dock.switchTo(dock.activeId === 'animation' ? 'modeling' : 'animation'),
+          run: () => {
+            if (dock.activeId === 'animation') return dock.switchTo('modeling');
+            // With a motion there, one starts on it.
+            if (!playback.motion) playback.select(editor.view.ofKind('motion')[0]?.uid ?? null);
+            dock.switchTo('animation');
+            if (!playback.motion) dock.show('scene');
+          },
         },
         menuItem('edit.commandBar'),
         menuItem('file.settings'),
       ],
     },
+  });
+  // A motion picked (or made) in the list of scenes opens in the timeline, which shares its card.
+  let picked = playback.motion;
+  playback.listeners.add(() => {
+    if (picked === playback.motion) return;
+    picked = playback.motion;
+    if (picked && dock.isShown('scene')) dock.show('timeline');
   });
 } else {
   viewBody.append(viewControls);

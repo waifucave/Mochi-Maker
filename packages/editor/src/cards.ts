@@ -85,6 +85,15 @@ export class CardDock extends Dock {
     this.changed();
   }
 
+  /** Animating, the timeline is what one works in: it opens with that workspace, and goes with it. */
+  override switchTo(id: string): void {
+    const was = this.activeId;
+    super.switchTo(id);
+    if (this.activeId === was) return;
+    if (this.activeId === 'animation') this.show('timeline');
+    else this.hide('timeline');
+  }
+
   /** Opens a card at the palette it showed last, or closes it. */
   toggleCard(id: string): void {
     const c = CARDS.find((x) => x.id === id);
@@ -95,13 +104,23 @@ export class CardDock extends Dock {
 
   private openCard(c: Card): void {
     // A narrow panel has room for one, the one asked for last.
+    // The one asked for last is the last in the map: it stays when the panel gets narrow.
     if (this.narrow) this.open.clear();
+    this.open.delete(c.side);
     this.open.set(c.side, c.id);
     this.changed();
   }
 
   closeCard(id: string): void {
     for (const [side, open] of this.open) if (open === id) this.open.delete(side);
+    this.changed();
+  }
+
+  /** Makes room for something else at a side (all of them in a narrow panel, which has one). */
+  clear(side: Side): void {
+    if (this.narrow ? this.open.size === 0 : !this.open.has(side)) return;
+    if (this.narrow) this.open.clear();
+    else this.open.delete(side);
     this.changed();
   }
 
@@ -118,11 +137,19 @@ export class CardDock extends Dock {
     this.layer.classList.toggle('narrow', this.narrow);
   }
 
+  /** A card's rarer settings, shown when asked: what they are called, for the cards that have some. */
+  private readonly details = new Map([['timeline', 'Motion settings']]);
+
   override render(): void {
     this.sizes.disconnect();
     fill(
       this.layer,
-      [...this.open].map(([side, id]) => this.card(CARDS.find((c) => c.id === id)!, side)),
+      [...this.open].map(([side, id]) =>
+        this.card(
+          CARDS.find((c) => c.id === id)!,
+          side,
+        ),
+      ),
     );
     this.onResize();
     // A list fills after it is shown, and a card is as high as what it holds.
@@ -156,6 +183,18 @@ export class CardDock extends Dock {
             ),
           ),
         ),
+        this.details.has(at)
+          ? h(
+              'button.card-close.card-details',
+              {
+                title: this.details.get(at)!,
+                'aria-label': this.details.get(at)!,
+                dataset: { testid: `card-details-${c.id}` },
+                on: { click: () => el.classList.toggle('detailed') },
+              },
+              this.sign('controls', 16),
+            )
+          : null,
         h(
           'button.card-close',
           {

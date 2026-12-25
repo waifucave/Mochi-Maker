@@ -25,6 +25,13 @@ html.in-panel {
   --dim: var(--q-dim);
   --accent: var(--q-main);
   --accent-2: var(--q-text);
+  --graph-0: #2f7d77;
+  --graph-1: #1e7f47;
+  --graph-2: #a66300;
+  --graph-3: #7450ad;
+  --graph-4: #b04a2c;
+  --graph-5: #5f7420;
+  --graph-6: #7d5a48;
   color-scheme: light;
   color: var(--q-text);
   background: var(--q-ground);
@@ -43,6 +50,13 @@ html.in-panel[data-appearance='dark'] {
   --q-main: #f2f2f2;
   --q-main-ink: #111111;
   --q-shadow: 0 1px 2px #00000040, 0 8px 24px #00000040;
+  --graph-0: #7cc8bf;
+  --graph-1: #7bd88f;
+  --graph-2: #f4c95d;
+  --graph-3: #c792ea;
+  --graph-4: #ff9e64;
+  --graph-5: #c3d46a;
+  --graph-6: #d3a990;
   color-scheme: dark;
 }
 .in-panel #app {
@@ -199,6 +213,14 @@ html.in-panel[data-appearance='dark'] {
   border-radius: 18px;
   background: var(--q-card);
   box-shadow: var(--q-shadow);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* The narrowest panels: the word goes before a tool does. */
+@media (max-width: 400px) {
+  .in-panel .bar .values:not(.main) svg + span {
+    display: none;
+  }
 }
 .in-panel .bar .line {
   flex: none;
@@ -207,6 +229,12 @@ html.in-panel[data-appearance='dark'] {
   margin: 0 5px;
   background: var(--q-line);
 }
+.in-panel .bar .values.main {
+  padding: 0 12px;
+}
+.in-panel .bar .values:not(.main) {
+  background: none;
+}
 .in-panel .bar .values {
   display: inline-flex;
   align-items: center;
@@ -214,12 +242,11 @@ html.in-panel[data-appearance='dark'] {
   height: 30px;
   min-height: 0;
   padding: 0 9px 0 7px;
-  background: none;
 }
-.in-panel .bar .values:hover {
+.in-panel .bar .values:not(.main):hover {
   background: var(--q-hover);
 }
-.in-panel .bar .values.on {
+.in-panel .bar .values:not(.main).on {
   background: var(--q-on);
 }
 /* Under a sheet the bar and the foot are out of the way. */
@@ -298,8 +325,7 @@ html.in-panel[data-appearance='dark'] {
   left: 10px;
   right: 10px;
   bottom: 10px;
-  height: 230px;
-  max-height: 42%;
+  max-height: 46%;
 }
 /* In a narrow panel a sheet from below, never so high that the model has no room. */
 .in-panel .cards.narrow .card {
@@ -343,12 +369,41 @@ html.in-panel[data-appearance='dark'] {
 .in-panel .card-close {
   color: var(--q-dim);
 }
+.in-panel .card-tabs {
+  flex: 1;
+}
+.in-panel .detailed .card-details {
+  background: var(--q-on);
+}
+.in-panel .keys .key {
+  font: inherit;
+}
 .in-panel .card-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 2px 12px 12px;
+}
+/* A list longer than its card fades at the card's edge, until its end is reached. */
+@property --fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes panel-fade {
+  0%,
+  96% {
+    --fade: 30px;
+  }
+  100% {
+    --fade: 0px;
+  }
+}
+.in-panel :is(.card-body, .dialog-body) {
+  mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+  animation: panel-fade linear both;
+  animation-timeline: scroll(self);
 }
 
 /* What the lists share. */
@@ -381,9 +436,12 @@ html.in-panel[data-appearance='dark'] {
 .in-panel button.kind-filter {
   background: none;
 }
-.in-panel button.kind-filter.on {
-  background: none;
-  color: inherit;
+.in-panel button.kind-filter:not(.on) {
+  opacity: 0.35;
+}
+/* The search has the row; the kinds stand under it where they don't fit beside it. */
+.in-panel .card-body .palette-bar .filter {
+  flex: 1 1 200px;
 }
 .in-panel .group {
   text-transform: none;
@@ -497,6 +555,92 @@ html.in-panel[data-appearance='dark'] {
   box-shadow: 0 0 0 2px var(--q-card);
 }
 
+/* What does not fit beside its name goes under it, and no line of text runs out of a card. */
+.in-panel .card-body .field-input {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.in-panel .card-body .steps {
+  display: flex;
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.in-panel .card-body .uid {
+  color: var(--q-faint);
+}
+.in-panel .card-body :is(.project, .log) .row {
+  height: auto;
+  white-space: normal;
+}
+
+/* The timeline: its motion's settings when asked, the lanes in the page's colours. */
+.in-panel .card:not(.detailed) .motion-props {
+  display: none;
+}
+.in-panel .timeline .palette-bar {
+  flex-wrap: wrap;
+}
+.in-panel .timeline .palette-bar > button {
+  background: none;
+}
+.in-panel .timeline .palette-bar > button:hover {
+  background: var(--q-hover);
+}
+.in-panel :is(.track-lane, canvas.graph) {
+  background: var(--q-field);
+}
+.in-panel .track-lane:is(.markers, .events) {
+  background: none;
+}
+.in-panel :is(.keyframe, .playhead) {
+  background: var(--q-main);
+}
+.in-panel canvas.graph {
+  --graph-at: var(--q-main);
+  --graph-key: var(--q-main);
+  --graph-handle: var(--q-dim);
+  --graph-mark: var(--q-faint);
+  --graph-band: color-mix(in srgb, var(--q-main) 7%, transparent);
+}
+.in-panel .work-area {
+  border-color: var(--q-dim);
+  background: color-mix(in srgb, var(--q-main) 10%, transparent);
+}
+.in-panel .cards.narrow .track {
+  grid-template-columns: 104px 1fr;
+}
+.in-panel .cards.narrow .graph-editor {
+  grid-template-columns: 104px minmax(0, 1fr);
+}
+.in-panel canvas.graph {
+  height: 150px;
+}
+.in-panel .timeline .palette-bar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.in-panel .keyframe:not(.on) {
+  background: var(--q-dim);
+}
+.in-panel .marker {
+  border-top-color: var(--q-dim);
+}
+.in-panel .cards .tabs .tab {
+  background: none;
+  color: var(--q-dim);
+}
+.in-panel .cards .tabs .tab.on {
+  color: var(--q-text);
+  font-weight: 600;
+}
+.in-panel .view-area .mesh-bar,
+.in-panel .page .mesh-bar {
+  display: none;
+}
+
 /* Menus, dialogs and messages. */
 .in-panel .ctx-menu {
   min-width: 0;
@@ -585,6 +729,68 @@ html.in-panel[data-appearance='dark'] {
 }
 .in-panel .drop-zone {
   border: 1px dashed var(--q-faint);
+}
+.in-panel .cmd-box {
+  width: 100%;
+  max-width: 900px;
+}
+.in-panel .cmd-list,
+.in-panel .cmd-body {
+  border-color: var(--q-line);
+}
+.in-panel .cmd-item {
+  height: auto;
+  padding: 6px 8px;
+}
+.in-panel .cmd-item:not(.on) {
+  background: none;
+}
+.in-panel.narrow-panel .cmd-body {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.in-panel.narrow-panel .cmd-list {
+  border: 0;
+}
+.in-panel.narrow-panel .cmd-detail {
+  max-height: 42vh;
+  border-top: 1px solid var(--q-line);
+}
+.in-panel.narrow-panel .cmd-detail:empty {
+  display: none;
+}
+.in-panel .dialog .cmd-search {
+  width: 100%;
+  margin: 6px 0;
+}
+/* A dialog beside the canvas lies where a card would: at the right, or a sheet from below. */
+.in-panel .dialog.modeless,
+.in-panel .dialog.modeless.physics-dialog {
+  top: 62px;
+  right: 10px;
+  width: min(380px, 46%);
+  max-width: none;
+  max-height: calc(100% - 180px);
+  border-radius: 12px;
+  container-type: inline-size;
+}
+.in-panel.narrow-panel .dialog.modeless,
+.in-panel.narrow-panel .dialog.modeless.physics-dialog {
+  inset: auto 10px 10px;
+  width: auto;
+  max-height: min(50%, 440px);
+  border-radius: 14px;
+}
+@container (max-width: 620px) {
+  .in-panel .physics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.in-panel :is(.pose-group, .physics-pad) {
+  border-color: var(--q-line);
+  background-color: var(--q-field);
+}
+.in-panel .pad-dot {
+  background: var(--q-main);
 }
 .in-panel .status {
   top: 56px;

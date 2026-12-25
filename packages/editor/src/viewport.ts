@@ -207,6 +207,101 @@ type BoxGrab =
 
 type Editable = ArtMesh | Warp | Rotation;
 
+/** The colours the selection, meshes and tools are drawn in over the canvas. */
+export interface OverlayLook {
+  /** Every mesh's lines (Show › Mesh lines). */
+  lines: string;
+  focus: string;
+  highlight: string;
+  hover: string;
+  selected: string;
+  /** A mesh being edited; `editedToo` for the others edited with it. */
+  edited: string;
+  editedToo: string;
+  point: string;
+  editedPoint: string;
+  pickedPoint: string;
+  pointEdge: string;
+  /** The transform box, the marquee and the brush. */
+  box: string;
+  boxFill: string;
+  deformer: string;
+  deformerFill: string;
+  deformerEdge: string;
+  path: string;
+  pathDim: string;
+  pathFill: string;
+  anchor: string;
+  anchorEdge: string;
+  net: string;
+  /**
+   * What lies under the lines to set them off from the art. With it the drawing is quiet: a mesh is its outline with
+   * hair lines inside, and its points show where they have room, near the pointer and where they are picked.
+   */
+  halo: string | null;
+}
+
+const LOOK: OverlayLook = {
+  lines: 'rgba(120, 140, 170, 0.45)',
+  focus: 'rgba(70, 200, 255, 0.95)',
+  highlight: 'rgba(150, 230, 120, 0.9)',
+  hover: 'rgba(255, 190, 80, 0.8)',
+  selected: 'rgba(70, 200, 255, 0.9)',
+  edited: 'rgba(255, 122, 162, 0.95)',
+  editedToo: 'rgba(255, 122, 162, 0.6)',
+  point: '#ffffff',
+  editedPoint: '#ffe3ec',
+  pickedPoint: '#ff5a8a',
+  pointEdge: '#0b3954',
+  box: 'rgba(70, 200, 255, 0.95)',
+  boxFill: '#16181d',
+  deformer: 'rgba(255, 170, 60, 0.9)',
+  deformerFill: '#ffb347',
+  deformerEdge: '#3a2200',
+  path: '#c792ea',
+  pathDim: 'rgba(199, 146, 234, 0.6)',
+  pathFill: '#2a1838',
+  anchor: '#ff7aa2',
+  anchorEdge: '#4a0f22',
+  net: 'rgba(255, 122, 162, 0.85)',
+  halo: null,
+};
+
+/** Points this far apart, in CSS pixels, don't touch; nearer the pointer than the reach, they show anyway. */
+const POINT_ROOM = 13;
+const POINT_REACH = 48;
+
+/** A mesh's edges that only one triangle has: its outline. */
+const borders = new WeakMap<object, [number, number][]>();
+function border(mesh: ArtMesh): [number, number][] {
+  let out = borders.get(mesh);
+  if (!out) {
+    const edges = new Map<string, [number, number] | null>();
+    for (const [a, b, c] of triangles(mesh))
+      for (const [p, q] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ] as [number, number][]) {
+        const key = p < q ? `${p}-${q}` : `${q}-${p}`;
+        edges.set(key, edges.has(key) ? null : [p, q]);
+      }
+    out = [...edges.values()].filter((e) => e !== null);
+    borders.set(mesh, out);
+  }
+  return out;
+}
+
+/** How far apart a mesh's points are on screen, on the whole: the middle one of its edges' lengths. */
+function pointRoom(pts: [number, number][], tris: Iterable<readonly number[]>): number {
+  const all: number[] = [];
+  for (const [a, b] of tris) {
+    const [p, q] = [pts[a!], pts[b!]];
+    if (p && q) all.push(Math.hypot(p[0] - q[0], p[1] - q[1]));
+  }
+  return all.length ? all.sort((x, y) => x - y)[all.length >> 1]! : Infinity;
+}
+
 /** How much of the canvas lies under something at each edge, in CSS pixels. */
 export interface Covered {
   top: number;
@@ -872,6 +967,11 @@ export class Viewport {
     this.drawOverlay();
   }
 
+  /** The colours of what is drawn over the canvas. */
+  look: OverlayLook = LOOK;
+  /** Where the pointer rests over the canvas, for the points near it. */
+  private pointerAt: [number, number] | null = null;
+
   /** What lies over the canvas at its edges, in CSS pixels, when something does (a host's panel). */
   covered: Covered | null = null;
   /** The view as the last fit over the covered edges left it, to tell whether the person has moved it since. */
@@ -907,10 +1007,7 @@ export class Viewport {
       }
     // Without art, the model's canvas; art that reaches past the canvas is fitted as far as the canvas goes.
     [x0, x1] = [Math.max(x0, c.left), Math.min(x1, c.right)];
-    [y0, y1] = [
-      Math.max(y0, Math.min(c.bottom, c.top)),
-      Math.min(y1, Math.max(c.bottom, c.top)),
-    ];
+    [y0, y1] = [Math.max(y0, Math.min(c.bottom, c.top)), Math.min(y1, Math.max(c.bottom, c.top))];
     if (!(x1 > x0 && y1 > y0)) [x0, x1, y0, y1] = [c.left, c.right, c.bottom, c.top];
     const free = {
       w: Math.max(40, r.width - over.left - over.right - 2 * margin),
@@ -995,13 +1092,43 @@ export class Viewport {
     g.clearRect(0, 0, r.width, r.height);
     if (!this.view.model || !this.shownDoc) return;
     this.drawSnapshot(g);
+    g.shadowColor = this.look.halo ?? 'transparent';
+    g.shadowBlur = this.look.halo ? 2 * dpr : 0;
     const shown = this.shownView();
     const outline = (uid: Uid, style: string, width: number) => {
       const mesh = shown.get(uid);
       const pts = this.meshScreen(uid);
       if (!pts || mesh?.kind !== 'artMesh') return;
+      const { halo } = this.look;
+      if (halo) {
+        g.shadowColor = 'transparent';
+        // The outline, set off from the art, and hair lines inside it.
+        const edge = () => {
+          g.beginPath();
+          for (const [a, b] of border(mesh)) {
+            const [pa, pb] = [pts[a], pts[b]];
+            if (!pa || !pb) continue;
+            g.moveTo(...pa);
+            g.lineTo(...pb);
+          }
+          g.stroke();
+        };
+        g.lineCap = 'round';
+        g.strokeStyle = halo;
+        g.lineWidth = width + 1.5;
+        edge();
+        g.strokeStyle = style;
+        g.lineWidth = Math.min(width, 1.25);
+        edge();
+        g.lineCap = 'butt';
+        if (width < 1) {
+          g.shadowColor = halo;
+          return;
+        }
+      }
+      g.globalAlpha = halo ? 0.3 : 1;
       g.strokeStyle = style;
-      g.lineWidth = width;
+      g.lineWidth = halo ? 0.5 : width;
       g.beginPath();
       for (const [a, b, c] of triangles(mesh)) {
         const [pa, pb, pc] = [pts[a], pts[b], pts[c]];
@@ -1012,32 +1139,30 @@ export class Viewport {
         g.closePath();
       }
       g.stroke();
+      g.globalAlpha = 1;
+      g.shadowColor = halo ?? 'transparent';
     };
+    const { look } = this;
     const meshEdit = this.editor.meshEdit;
-    if (this.showAllMeshes)
-      for (const uid of this.meshIndex.keys()) outline(uid, 'rgba(120, 140, 170, 0.45)', 0.75);
-    for (const uid of this.focus) outline(uid, 'rgba(70, 200, 255, 0.95)', 2);
+    if (this.showAllMeshes) for (const uid of this.meshIndex.keys()) outline(uid, look.lines, 0.75);
+    for (const uid of this.focus) outline(uid, look.focus, 2);
     for (const uid of this.highlight) {
       const o = this.editor.view.get(uid);
-      if (o?.kind === 'artMesh') outline(uid, 'rgba(150, 230, 120, 0.9)', 1.5);
+      if (o?.kind === 'artMesh') outline(uid, look.highlight, 1.5);
       else if (o?.kind === 'warp' || o?.kind === 'rotation') this.drawDeformer(g, o, true);
     }
     if (this.hover && !this.editor.isSelected(this.hover))
-      outline(this.hover, 'rgba(255, 190, 80, 0.8)', 1);
+      outline(this.hover, look.hover, look.halo ? 0.9 : 1);
     const drag = this.drag?.points;
     for (const uid of this.editor.selection.uids) {
       const o = this.editor.view.get(uid);
       if (o?.kind === 'artMesh') {
         const editing = meshEdit?.uids.includes(uid) ?? false;
-        outline(
-          uid,
-          editing ? 'rgba(255, 122, 162, 0.95)' : 'rgba(70, 200, 255, 0.9)',
-          editing ? 1.25 : 1,
-        );
+        outline(uid, editing ? look.edited : look.selected, editing ? 1.25 : 1);
       }
     }
     for (const uid of meshEdit?.uids ?? [])
-      if (!this.editor.isSelected(uid)) outline(uid, 'rgba(255, 122, 162, 0.6)', 1);
+      if (!this.editor.isSelected(uid)) outline(uid, look.editedToo, 1);
     const mesh = this.editor.selectedMesh();
     if (mesh && this.pointsShown) {
       let pts = this.meshScreen(mesh.uid) ?? [];
@@ -1047,12 +1172,19 @@ export class Viewport {
         drag.points.forEach((v, i) => (pts[v] = drag.screenNow[i] ?? pts[v]!));
       }
       const sel = new Set(this.editor.selection.vertices);
+      const quiet = look.halo !== null;
+      // Room for them all, or only those near the pointer and the picked ones.
+      const all = !quiet || pointRoom(pts, triangles(mesh)) >= POINT_ROOM;
+      const near = this.pointerAt;
       pts.forEach(([x, y], i) => {
+        const picked = sel.has(i);
+        if (!all && !picked && !(near && Math.hypot(x - near[0], y - near[1]) < POINT_REACH))
+          return;
         g.beginPath();
-        g.arc(x, y, sel.has(i) ? 4 : 3, 0, Math.PI * 2);
-        g.fillStyle = sel.has(i) ? '#ff5a8a' : meshEdit ? '#ffe3ec' : '#ffffff';
-        g.strokeStyle = '#0b3954';
-        g.lineWidth = 1.25;
+        g.arc(x, y, quiet ? (picked ? 3.5 : 2.25) : picked ? 4 : 3, 0, Math.PI * 2);
+        g.fillStyle = picked ? look.pickedPoint : meshEdit ? look.editedPoint : look.point;
+        g.strokeStyle = quiet && picked ? look.halo! : look.pointEdge;
+        g.lineWidth = quiet ? 1 : 1.25;
         g.fill();
         g.stroke();
       });
@@ -1063,13 +1195,13 @@ export class Viewport {
     if (sel?.kind === 'warp' || sel?.kind === 'rotation') this.drawDeformer(g, sel);
     const box = this.boxFor();
     if (box) {
-      g.strokeStyle = 'rgba(70, 200, 255, 0.95)';
+      g.strokeStyle = look.box;
       g.lineWidth = 1;
       g.setLineDash([5, 3]);
       g.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
       g.setLineDash([]);
       for (const [x, y] of boxCorners(box)) {
-        g.fillStyle = '#16181d';
+        g.fillStyle = look.boxFill;
         g.fillRect(x - 4, y - 4, 8, 8);
         g.strokeRect(x - 4, y - 4, 8, 8);
       }
@@ -1077,12 +1209,12 @@ export class Viewport {
     const d = this.drag;
     if (d?.kind === 'marquee') {
       const r0 = this.overlay.getBoundingClientRect();
-      g.strokeStyle = '#46c8ff';
+      g.strokeStyle = look.box;
       g.setLineDash([4, 3]);
       g.strokeRect(d.x0 - r0.left, d.y0 - r0.top, d.x - d.x0, d.y - d.y0);
       g.setLineDash([]);
     } else if (d?.kind === 'lasso' && d.path && d.path.length > 1) {
-      g.strokeStyle = '#46c8ff';
+      g.strokeStyle = look.box;
       g.setLineDash([4, 3]);
       g.beginPath();
       d.path.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -1091,7 +1223,7 @@ export class Viewport {
       g.setLineDash([]);
     } else if (d?.kind === 'createRotation') {
       const r0 = this.overlay.getBoundingClientRect();
-      g.strokeStyle = 'rgba(255, 170, 60, 0.95)';
+      g.strokeStyle = look.deformer;
       g.beginPath();
       g.arc(d.x0 - r0.left, d.y0 - r0.top, 9, 0, Math.PI * 2);
       g.moveTo(d.x0 - r0.left, d.y0 - r0.top);
@@ -1112,7 +1244,7 @@ export class Viewport {
       const on = p.id === this.selectedPath;
       g.save();
       g.lineWidth = 2;
-      g.strokeStyle = on || drawing ? '#c792ea' : 'rgba(199, 146, 234, 0.6)';
+      g.strokeStyle = on || drawing ? this.look.path : this.look.pathDim;
       if (drawing) g.setLineDash([6, 4]);
       g.beginPath();
       pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -1125,7 +1257,7 @@ export class Viewport {
         g.lineTo(x, y + 6);
         g.lineTo(x - 6, y);
         g.closePath();
-        g.fillStyle = on || drawing ? '#c792ea' : '#2a1838';
+        g.fillStyle = on || drawing ? this.look.path : this.look.pathFill;
         g.fill();
         g.strokeStyle = '#ffffff';
         g.lineWidth = 1;
@@ -1140,7 +1272,8 @@ export class Viewport {
    * (drag to turn) and its scale handle (the square beyond it).
    */
   private drawDeformer(g: CanvasRenderingContext2D, o: Warp | Rotation, dim = false): void {
-    g.strokeStyle = dim ? 'rgba(150, 230, 120, 0.8)' : 'rgba(255, 170, 60, 0.9)';
+    const { look } = this;
+    g.strokeStyle = dim ? look.highlight : look.deformer;
     g.lineWidth = 1.25;
     if (o.kind === 'warp') {
       const S = 8;
@@ -1173,7 +1306,7 @@ export class Viewport {
         g.arc(origin[0], origin[1], 9, 0, Math.PI * 2);
         g.stroke();
         if (!dim) {
-          g.fillStyle = '#ffb347';
+          g.fillStyle = look.deformerFill;
           g.beginPath();
           g.arc(tip[0], tip[1], 5, 0, Math.PI * 2);
           g.fill();
@@ -1190,8 +1323,8 @@ export class Viewport {
     }
     const net = o.kind === 'warp' && this.bezierShown(o);
     for (const [x, y] of pts) {
-      g.fillStyle = '#ffb347';
-      g.strokeStyle = '#3a2200';
+      g.fillStyle = look.deformerFill;
+      g.strokeStyle = look.deformerEdge;
       const r = net ? 2.5 : 3.5;
       g.fillRect(x - r, y - r, 2 * r, 2 * r);
       g.strokeRect(x - r, y - r, 2 * r, 2 * r);
@@ -1206,7 +1339,7 @@ export class Viewport {
     const shape = this.netShape(o);
     g.save();
     g.lineWidth = 1;
-    g.strokeStyle = 'rgba(255, 122, 162, 0.85)';
+    g.strokeStyle = this.look.net;
     ctrl.forEach(([x, y], i) => {
       const role = controlRole(shape, i);
       if (role.kind !== 'handle') return;
@@ -1221,13 +1354,13 @@ export class Viewport {
       g.beginPath();
       g.arc(x, y, anchor ? 5.5 : 4, 0, Math.PI * 2);
       if (anchor) {
-        g.fillStyle = '#ff7aa2';
+        g.fillStyle = this.look.anchor;
         g.fill();
-        g.strokeStyle = '#4a0f22';
+        g.strokeStyle = this.look.anchorEdge;
       } else {
         g.fillStyle = '#ffffff';
         g.fill();
-        g.strokeStyle = '#ff7aa2';
+        g.strokeStyle = this.look.anchor;
       }
       g.stroke();
     });
@@ -1471,6 +1604,10 @@ export class Viewport {
       if (this.pressHandles(e, base, ctrl)) return;
       this.drag = { kind: 'click', ...base, additive: e.shiftKey };
     });
+    el.addEventListener('pointerleave', () => {
+      this.pointerAt = null;
+      this.drawOverlay();
+    });
     el.addEventListener('pointermove', (e) => {
       const [cx, cy] = this.unflip(e.clientX, e.clientY);
       const d = this.drag;
@@ -1481,9 +1618,11 @@ export class Viewport {
         return;
       }
       if (this.brushTool) this.brushAt = [cx - rr.left, cy - rr.top];
+      this.pointerAt = [cx - rr.left, cy - rr.top];
       if (!d) {
         const h = this.meshAt(cx, cy);
-        if (h !== this.hover || this.brushTool) {
+        const points = this.look.halo !== null && this.editor.selectedMesh() !== undefined;
+        if (h !== this.hover || this.brushTool || points) {
           this.hover = h;
           this.drawOverlay();
         }
@@ -2106,7 +2245,7 @@ export class Viewport {
     if (!this.brushTool || !at) return;
     const b = this.brush;
     const ang = (b.angle * Math.PI) / 180;
-    g.strokeStyle = 'rgba(70, 200, 255, 0.95)';
+    g.strokeStyle = this.look.box;
     g.beginPath();
     g.ellipse(at[0], at[1], b.radius, b.radius * b.roundness, ang, 0, Math.PI * 2);
     g.stroke();
