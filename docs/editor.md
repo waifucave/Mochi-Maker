@@ -417,8 +417,12 @@ before the editor starts (`src/host-panel.ts`). The editor then draws its panel 
 colors as `--q-ground`, `--q-card`, `--q-field`, `--q-hover`, `--q-on`, `--q-line`, `--q-text`,
 `--q-dim`, `--q-faint`, `--q-main`, `--q-main-ink`, `--q-warn`, `--q-error` and `--q-ok` on the
 root element, and
-`data-appearance="dark"` there for its dark theme. Files go through `window.mochiDesktop`, as in
-the desktop build. Without `mochiPanel`, nothing of this is made.
+`data-appearance="dark"` there for its dark theme. Without `mochiPanel`, nothing of this is made.
+
+Files go through `window.mochiDesktop`, as in the desktop build (`DesktopApi` in
+`src/desktop.ts`). An app that opens its folder dialog only right after the person's own press gives
+`pickFolder(use)` there: Save and the exports then ask for the folder before they start, since a
+render outlasts the press.
 
 ## The web build (`mochi-maker-web.zip`)
 

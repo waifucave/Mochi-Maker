@@ -33,7 +33,13 @@ export interface DesktopApi {
   pickPhysics(): Promise<{ path: string; name: string; text: string } | null>;
   /** A model folder chosen in a dialog, read for import (its files by relative path). */
   pickModel(): Promise<{ dir: string; name: string; files: Files } | null>;
-  exportToFolder(files: Files): Promise<{ dir: string } | null>;
+  exportToFolder(files: Files, dir?: string): Promise<{ dir: string } | null>;
+  /**
+   * Asks for the folder before the work whose result goes there, and gives its `dir` for `saveProject` or
+   * `exportToFolder`; null when cancelled. For a host that opens its folder dialog only right after the person's own
+   * press, which a long render outlasts. Without it, those two ask themselves.
+   */
+  pickFolder?(use: 'project' | 'export'): Promise<string | null>;
   recent(): Promise<string[]>;
   autosave(key: string, name: string, dir: string | null, files: Files): Promise<unknown>;
   recovery(): Promise<{ key: string; name: string; dir: string | null; time: number }[]>;
@@ -139,8 +145,13 @@ export class DesktopFiles {
 
   /** Saves to the project's folder (asking for one the first time, or with `as`). */
   async save(as = false): Promise<boolean> {
+    let dir = as ? null : this.dir;
+    if (dir === null && this.api.pickFolder) {
+      dir = await this.api.pickFolder('project');
+      if (dir === null) return false;
+    }
     const files = [...(await this.editor.saveFiles())];
-    const r = await this.api.saveProject(as ? null : this.dir, this.editor.name, files, this.key);
+    const r = await this.api.saveProject(dir, this.editor.name, files, this.key);
     if (!r) return false;
     this.dir = r.dir;
     if (this.editor.name !== r.name) {
@@ -198,16 +209,23 @@ export class DesktopFiles {
 
   /** Exports the .moc3 set (or the motions) into a folder chosen in a dialog. */
   async exportToFolder(only?: 'motions'): Promise<void> {
-    const r = await exportModel(this.editor.doc, this.editor.assets, {
-      features: this.editor.features,
-    });
-    const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
-    const out = await this.api.exportToFolder(files);
-    if (out)
-      this.editor.emit('message', {
-        level: 'info',
-        text: `Exported version ${r.report.mocVersion} to ${out.dir}: ${files.length} files.`,
+    await this.exportMade(async () => {
+      const r = await exportModel(this.editor.doc, this.editor.assets, {
+        features: this.editor.features,
       });
+      const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
+      return { files, what: `version ${r.report.mocVersion}, ${files.length} files,` };
+    });
+  }
+
+  /** Exports what `make` makes into a folder the person picks: before the work, where the host can ask then. */
+  async exportMade(make: () => Promise<{ files: Files; what: string } | null>): Promise<void> {
+    const dir = this.api.pickFolder ? await this.api.pickFolder('export') : undefined;
+    if (dir === null) return;
+    const made = await make();
+    const out = made && (await this.api.exportToFolder(made.files, dir));
+    if (made && out)
+      this.editor.emit('message', { level: 'info', text: `Exported ${made.what} to ${out.dir}.` });
   }
 
   /** Copies unsaved work every minute. */

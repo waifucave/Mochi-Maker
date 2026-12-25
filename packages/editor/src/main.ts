@@ -419,16 +419,19 @@ async function save(name = editor.name): Promise<void> {
 
 /** The PSD of the pose (Ctrl+P): into a folder on the desktop, a download in a browser. */
 async function savePsd(): Promise<void> {
-  try {
+  const render = async () => {
     editor.emit('message', { level: 'info', text: 'Rendering the PSD of the pose…' });
     const r = await exportPsd(editor, offscreen);
     const name = `${editor.name || 'model'}-pose.psd`;
-    const text = `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers`;
-    if (desktop) {
-      const out = await desktop.api.exportToFolder([[name, r.bytes]]);
-      if (out) editor.emit('message', { level: 'info', text: `Exported ${text} to ${out.dir}.` });
-      return;
-    }
+    return { r, name, text: `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers` };
+  };
+  try {
+    if (desktop)
+      return await desktop.exportMade(async () => {
+        const { r, name, text } = await render();
+        return { files: [[name, r.bytes]], what: text };
+      });
+    const { r, name, text } = await render();
     download(r.bytes, name, 'image/vnd.adobe.photoshop');
     editor.emit('message', { level: 'info', text: `Exported ${text}.` });
   } catch (e) {
@@ -437,17 +440,19 @@ async function savePsd(): Promise<void> {
 }
 
 /** Saves an image sequence or video: a folder on the desktop; a zip or the video in a browser. */
-async function saveMovie(r: MovieResult): Promise<void> {
-  const files = [...r.files];
-  const what =
+async function saveMovie(make: () => Promise<MovieResult>): Promise<void> {
+  const say = (r: MovieResult) =>
     r.format === 'png'
       ? `${r.frames} frames`
       : `${r.name} (${r.frames} frames${r.alpha ? ', with alpha' : ''})`;
-  if (desktop) {
-    const out = await desktop.api.exportToFolder(files);
-    if (out) editor.emit('message', { level: 'info', text: `Exported ${what} to ${out.dir}.` });
-    return;
-  }
+  if (desktop)
+    return desktop.exportMade(async () => {
+      const r = await make();
+      return { files: [...r.files], what: say(r) };
+    });
+  const r = await make();
+  const files = [...r.files];
+  const what = say(r);
   if (r.format === 'png')
     download(
       zipSync(Object.fromEntries(files.map(([p, b]) => [`${r.name}/${p}`, b])), { level: 0 }),

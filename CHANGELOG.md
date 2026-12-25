@@ -11,6 +11,8 @@ The editor inside another app's panel, and a fix that keeps a project from being
   every width, and the palettes are cards that open when asked.
 - Saving a new or dropped-in project no longer writes into the folder of the project that was open
   before it.
+- An app that hosts the editor can be asked for the folder before a save or an export is made
+  (`pickFolder`), where its folder dialog opens only right after a press.
 - A model's idle motion no longer plays over the pose while it is edited.
 - On macOS in Chromium, shortcuts use Command, as they are meant to.
 - A motion picked while the Timeline is out of sight shows there when it opens, and the Graph

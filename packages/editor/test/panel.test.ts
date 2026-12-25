@@ -266,6 +266,53 @@ describe('the panel layout', () => {
   });
 });
 
+describe('a host that asks for folders itself', () => {
+  it('is asked before the work, and a cancelled question starts none', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460);
+    const said = await p.evaluate(async () => {
+      const desktop = window.mochiEditor.desktop!;
+      const log: string[] = [];
+      const answers: (string | null)[] = ['Out', null, null, 'New'];
+      Object.assign(desktop.api, {
+        pickFolder: async (use: string) => {
+          log.push(`asked: ${use}`);
+          return answers.shift()!;
+        },
+        exportToFolder: async (_files: unknown, dir: string) => {
+          log.push(`written: ${dir}`);
+          return { dir };
+        },
+        saveProject: async (dir: string) => {
+          log.push(`saved: ${dir}`);
+          return { dir, name: dir };
+        },
+      });
+      const make = async () => {
+        log.push('made');
+        return { files: [], what: 'it' };
+      };
+      await desktop.exportMade(make);
+      await desktop.exportMade(make);
+      log.push(String(await desktop.save()), String(await desktop.save()), desktop.dir ?? 'none');
+      return log;
+    });
+    expect(said).toEqual([
+      'asked: export',
+      'made',
+      'written: Out',
+      'asked: export',
+      'asked: project',
+      'asked: project',
+      'saved: New',
+      'false',
+      'true',
+      'New',
+    ]);
+    await p.close();
+  });
+});
+
 describe('the browser build', () => {
   it('has no panel layout', async (t) => {
     if (!browser) return t.skip();
