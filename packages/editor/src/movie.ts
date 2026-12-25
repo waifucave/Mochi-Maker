@@ -353,14 +353,15 @@ export function defaultMovieSize(editor: Editor): { width: number; height: numbe
 
 /**
  * «Export Image Sequence…» (Ctrl+I) and «Export Video…» (Ctrl+Shift+M): the motion, size, frame
- * rate, background and range, then a progress bar with Cancel. `save` writes the result.
+ * rate, background and range, then a progress bar with Cancel. `save` writes what `make` renders
+ * (it may ask for the place first).
  */
 export function movieDialog(
   editor: Editor,
   offscreen: Offscreen,
   kind: 'images' | 'video',
   current: Uid | null,
-  save: (r: MovieResult) => Promise<void>,
+  save: (make: () => Promise<MovieResult>) => Promise<void>,
 ): Dialog | null {
   const motions = editor.view.ofKind('motion');
   if (motions.length === 0) {
@@ -456,18 +457,24 @@ export function movieDialog(
         click: async () => {
           controller = new AbortController();
           run.disabled = true;
-          status.textContent = 'Rendering…';
+          const { signal } = controller;
+          let made = false;
           try {
-            const r = await renderMovie(editor, offscreen, settings(), {
-              signal: controller.signal,
-              onProgress: (done, total) => {
-                bar.value = done / total;
-                status.textContent = `Frame ${done} of ${total}…`;
-              },
+            await save(async () => {
+              status.textContent = 'Rendering…';
+              const r = await renderMovie(editor, offscreen, settings(), {
+                signal,
+                onProgress: (done, total) => {
+                  bar.value = done / total;
+                  status.textContent = `Frame ${done} of ${total}…`;
+                },
+              });
+              status.textContent = `Saving ${r.frames} frames…`;
+              made = true;
+              return r;
             });
-            status.textContent = `Saving ${r.frames} frames…`;
-            await save(r);
-            d.close();
+            // No place picked: the dialog stays, with its settings.
+            if (made) d.close();
           } catch (e) {
             const cancelled = (e as Error).name === 'AbortError';
             status.textContent = cancelled ? 'Cancelled.' : (e as Error).message;

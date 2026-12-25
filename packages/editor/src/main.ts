@@ -59,6 +59,9 @@ import { BridgeHost } from './host.js';
 import { AgentAccess } from './access.js';
 import { LiveLink, canLink } from './livelink.js';
 import { Dock } from './dock.js';
+import { CardDock } from './cards.js';
+import { panelHost } from './host-panel.js';
+import { Panel, type PanelMenu } from './panel.js';
 import { Keymap, type Action } from './keymap.js';
 import { SettingsStore, store } from './settings.js';
 import { Tips } from './tips.js';
@@ -155,7 +158,10 @@ const link = new LiveLink(editor);
 const desktopApiNow = desktopApi();
 const desktop = desktopApiNow ? new DesktopFiles(editor, desktopApiNow, link) : null;
 const access = new AgentAccess(editor, host);
-const dock = new Dock(viewArea);
+/** Inside another app's panel, that app; null in a browser and in the desktop build. */
+const inPanel = panelHost();
+const cards = inPanel ? new CardDock(viewArea) : null;
+const dock = cards ?? new Dock(viewArea);
 const tabs = new ViewTabs(editor, viewport, dock, settings);
 const drawStrip = new DrawOrderSlider(editor);
 const playback = new Playback(editor);
@@ -298,7 +304,7 @@ async function importModelFiles(
 ): Promise<void> {
   try {
     const r = await editor.importModel(files);
-    if (fromDesktop) desktop?.imported();
+    desktop?.imported();
     closeHomeOnOpen();
     editor.emit('message', { level: 'info', text: `Imported ${editor.name}.` });
     // One report at a time: a new import's report replaces the last one if it is still open.
@@ -413,16 +419,19 @@ async function save(name = editor.name): Promise<void> {
 
 /** The PSD of the pose (Ctrl+P): into a folder on the desktop, a download in a browser. */
 async function savePsd(): Promise<void> {
-  try {
+  const render = async () => {
     editor.emit('message', { level: 'info', text: 'Rendering the PSD of the pose…' });
     const r = await exportPsd(editor, offscreen);
     const name = `${editor.name || 'model'}-pose.psd`;
-    const text = `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers`;
-    if (desktop) {
-      const out = await desktop.api.exportToFolder([[name, r.bytes]]);
-      if (out) editor.emit('message', { level: 'info', text: `Exported ${text} to ${out.dir}.` });
-      return;
-    }
+    return { r, name, text: `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers` };
+  };
+  try {
+    if (desktop)
+      return await desktop.exportMade(async () => {
+        const { r, name, text } = await render();
+        return { files: [[name, r.bytes]], what: text };
+      });
+    const { r, name, text } = await render();
     download(r.bytes, name, 'image/vnd.adobe.photoshop');
     editor.emit('message', { level: 'info', text: `Exported ${text}.` });
   } catch (e) {
@@ -431,17 +440,19 @@ async function savePsd(): Promise<void> {
 }
 
 /** Saves an image sequence or video: a folder on the desktop; a zip or the video in a browser. */
-async function saveMovie(r: MovieResult): Promise<void> {
-  const files = [...r.files];
-  const what =
+async function saveMovie(make: () => Promise<MovieResult>): Promise<void> {
+  const say = (r: MovieResult) =>
     r.format === 'png'
       ? `${r.frames} frames`
       : `${r.name} (${r.frames} frames${r.alpha ? ', with alpha' : ''})`;
-  if (desktop) {
-    const out = await desktop.api.exportToFolder(files);
-    if (out) editor.emit('message', { level: 'info', text: `Exported ${what} to ${out.dir}.` });
-    return;
-  }
+  if (desktop)
+    return desktop.exportMade(async () => {
+      const r = await make();
+      return { files: [...r.files], what: say(r) };
+    });
+  const r = await make();
+  const files = [...r.files];
+  const what = say(r);
   if (r.format === 'png')
     download(
       zipSync(Object.fromEntries(files.map(([p, b]) => [`${r.name}/${p}`, b])), { level: 0 }),
@@ -1111,7 +1122,7 @@ const actions: Action[] = [
   {
     id: 'file.recent',
     category: 'Menus',
-    label: 'File › Open Recent (Home)',
+    label: desktop ? 'File › Open Recent…' : 'File › Open Recent (Home)',
     keys: ['Ctrl+Shift+O'],
     run: () => (desktop ? void recentDialog() : openHome()),
   },
@@ -1398,7 +1409,7 @@ const actions: Action[] = [
     label: 'Fit the Whole Canvas',
     keys: ['Ctrl+0'],
     run: () => {
-      viewport.view.resetView();
+      viewport.fit();
       viewport.drawOverlay();
     },
   },
@@ -2374,6 +2385,8 @@ function showMenu(id: string, anchor: HTMLElement): void {
 
 // ---------------------------------------------------------------- toolbar
 
+/** The panel layout, inside another app's panel. */
+let panel: Panel | null = null;
 const toolbar = h('div.toolbar', { dataset: { testid: 'toolbar' } });
 const agentDot = h('span.agent-dot', { dataset: { testid: 'agent-indicator' } });
 const undoButton = h(
@@ -2495,6 +2508,7 @@ function renderToolbar(): void {
       '⌂',
     ),
   );
+  panel?.render();
   undoButton.disabled = !editor.session.canUndo;
   redoButton.disabled = !editor.session.canRedo;
 }
@@ -2505,17 +2519,22 @@ const regionSplitters = (['left', 'right', 'bottom'] as const).map(
   (r) => [r, dock.regionSplitter(r)] as const,
 );
 const layout = h('div.layout', menubar, toolbar, dock.left, viewArea, dock.right, dock.bottom);
-dock.onResize = () => {
-  const [l, r, b] = [dock.regionSize('left'), dock.regionSize('right'), dock.regionSize('bottom')];
-  layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
-  layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
-  for (const [name, s] of regionSplitters) {
-    const host = dock[name];
-    if (!host.contains(s)) host.append(s);
-    s.hidden = dock.regionSize(name) === 0;
-  }
-  requestAnimationFrame(() => viewport.drawOverlay());
-};
+if (!inPanel)
+  dock.onResize = () => {
+    const [l, r, b] = [
+      dock.regionSize('left'),
+      dock.regionSize('right'),
+      dock.regionSize('bottom'),
+    ];
+    layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
+    layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
+    for (const [name, s] of regionSplitters) {
+      const host = dock[name];
+      if (!host.contains(s)) host.append(s);
+      s.hidden = dock.regionSize(name) === 0;
+    }
+    requestAnimationFrame(() => viewport.drawOverlay());
+  };
 viewBody.append(status, access.band);
 
 /**
@@ -2549,44 +2568,128 @@ const syncZoom = () => {
 };
 zoomInput.addEventListener('change', () => setScale(Number(zoomInput.value) / 100));
 viewport.view.on('frame', syncZoom);
-viewBody.append(
+const viewControls = h(
+  'div.view-controls',
+  { dataset: { testid: 'view-controls' } },
+  h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
+  zoomInput,
+  h('span', '%'),
+  h('button', { title: 'Zoom in', on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
   h(
-    'div.view-controls',
-    { dataset: { testid: 'view-controls' } },
-    h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
-    zoomInput,
-    h('span', '%'),
-    h('button', { title: 'Zoom in', on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
-    h(
-      'button',
-      {
-        title: 'Full scale: the art at its own size',
-        dataset: { testid: 'full-scale' },
-        on: { click: () => setScale(1) },
-      },
-      '1:1',
-    ),
-    h(
-      'button',
-      {
-        title: `Fit (${keymap.shortcut('view.fit')})`,
-        on: { click: () => keymap.run('view.fit') },
-      },
-      'Fit',
-    ),
-    h(
-      'button',
-      {
-        title: `Flip left and right (${keymap.shortcut('view.rotate')})`,
-        on: { click: () => keymap.run('view.rotate') },
-      },
-      '⇋',
-    ),
+    'button',
+    {
+      title: 'Full scale: the art at its own size',
+      dataset: { testid: 'full-scale' },
+      on: { click: () => setScale(1) },
+    },
+    '1:1',
+  ),
+  h(
+    'button',
+    {
+      title: `Fit (${keymap.shortcut('view.fit')})`,
+      on: { click: () => keymap.run('view.fit') },
+    },
+    'Fit',
+  ),
+  h(
+    'button',
+    {
+      title: `Flip left and right (${keymap.shortcut('view.rotate')})`,
+      on: { click: () => keymap.run('view.rotate') },
+    },
+    '⇋',
   ),
 );
-viewArea.append(tabs.el, h('div.view-row', drawStrip.el, viewBody));
+/** What the menus hold, for the panel layout: an entry of `MENUS`, its longer lists as pages of their own. */
+const menuList = (entries: readonly MenuEntry[]): PanelMenu[] =>
+  entries
+    .map((e): PanelMenu => (typeof e === 'string' ? menuItem(e) : e))
+    .filter((e, i, all) => e !== null || (i > 0 && all[i - 1] !== null));
+const menuOf = (id: string) => ({
+  label: MENUS.find((m) => m.id === id)!.title(),
+  items: () => menuList(MENUS.find((m) => m.id === id)!.items()),
+});
+if (inPanel && cards) {
+  panel = new Panel({
+    host: inPanel,
+    editor,
+    viewport,
+    dock: cards,
+    keymap,
+    viewBody,
+    viewControls,
+    animating: () => dock.activeId === 'animation',
+    dirty: () => (desktop ? desktop.dirty : editor.session.revision !== savedRevision),
+    menus: {
+      file: () =>
+        menuList([
+          'file.new',
+          'file.open',
+          'file.recent',
+          'file.importModel',
+          null,
+          'file.importArt',
+          'file.reimport',
+          'file.importPhysics',
+          null,
+          'file.save',
+          'file.saveAs',
+        ]),
+      share: () =>
+        menuList([
+          'file.exportMoc',
+          'file.exportMotion',
+          null,
+          'file.exportPsd',
+          'file.exportImages',
+          'file.exportVideo',
+          // The button says Export already.
+        ]).map((e) => e && { ...e, label: e.label.replace(/^Export › /, '') }),
+      more: () => [
+        ...menuList(['tool.deformBrush', 'tool.stroke', 'tool.path', 'tool.rotation']),
+        null,
+        menuOf('modeling'),
+        menuOf('animation'),
+        menuOf('edit'),
+        menuOf('show'),
+        {
+          label: 'Lists',
+          items: () =>
+            palettes
+              .filter(([id]) => id !== 'agents')
+              .map(([id]) => menuItem(`window.palette.${id}`)),
+        },
+        null,
+        {
+          label: dock.activeId === 'animation' ? 'Back to modeling' : 'Animate',
+          testid: 'panel-animate',
+          run: () => {
+            if (dock.activeId === 'animation') return dock.switchTo('modeling');
+            // With a motion there, one starts on it.
+            if (!playback.motion) playback.select(editor.view.ofKind('motion')[0]?.uid ?? null);
+            dock.switchTo('animation');
+            if (!playback.motion) dock.show('scene');
+          },
+        },
+        menuItem('edit.commandBar'),
+        menuItem('file.settings'),
+      ],
+    },
+  });
+  // A motion picked (or made) in the list of scenes opens in the timeline, which shares its card.
+  let picked = playback.motion;
+  playback.listeners.add(() => {
+    if (picked === playback.motion) return;
+    picked = playback.motion;
+    if (picked && dock.isShown('scene')) dock.show('timeline');
+  });
+} else {
+  viewBody.append(viewControls);
+  viewArea.append(tabs.el, h('div.view-row', drawStrip.el, viewBody));
+}
 app.append(
-  layout,
+  panel?.el ?? layout,
   dock.floatLayer,
   commandBar.el,
   access.el,
@@ -2775,9 +2878,25 @@ function openHome(): void {
       editor.newProject({ width: w, height: hh });
       editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
     },
-    openFolder: () => folderInput.click(),
+    openFolder: () =>
+      desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click(),
     openZip: () => zipInput.click(),
-    importArt: (f) => (f ? artDropped(f) : artInput.click()),
+    importArt: (f) =>
+      f
+        ? artDropped(f)
+        : desktop
+          ? void desktop.importArt().catch((e) => editor.report(e))
+          : artInput.click(),
+    ...(desktop
+      ? {
+          disk: {
+            recent: () => desktop.api.recent(),
+            openRecent: (dir: string) =>
+              void desktop.openRecent(dir).catch((e) => editor.report(e)),
+          },
+        }
+      : {}),
+    plain: inPanel !== null,
   });
 }
 if (settings.value.homeAtStartup && !new URLSearchParams(location.search).has('nohome')) openHome();

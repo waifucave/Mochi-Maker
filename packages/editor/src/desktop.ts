@@ -33,7 +33,13 @@ export interface DesktopApi {
   pickPhysics(): Promise<{ path: string; name: string; text: string } | null>;
   /** A model folder chosen in a dialog, read for import (its files by relative path). */
   pickModel(): Promise<{ dir: string; name: string; files: Files } | null>;
-  exportToFolder(files: Files): Promise<{ dir: string } | null>;
+  exportToFolder(files: Files, dir?: string): Promise<{ dir: string } | null>;
+  /**
+   * Asks for the folder before the work whose result goes there, and gives its `dir` for `saveProject` or
+   * `exportToFolder`; null when cancelled. For a host that opens its folder dialog only right after the person's own
+   * press, which a long render outlasts. Without it, those two ask themselves.
+   */
+  pickFolder?(use: 'project' | 'export'): Promise<string | null>;
   recent(): Promise<string[]>;
   autosave(key: string, name: string, dir: string | null, files: Files): Promise<unknown>;
   recovery(): Promise<{ key: string; name: string; dir: string | null; time: number }[]>;
@@ -50,6 +56,35 @@ export interface DesktopApi {
 export const desktopApi = (): DesktopApi | null =>
   (window as unknown as { mochiDesktop?: DesktopApi }).mochiDesktop ?? null;
 
+/** The files of what a host gives, with every array of bytes one of this page's own. */
+function own<T>(v: T): T {
+  if (Object.prototype.toString.call(v) === '[object Uint8Array]')
+    return (v instanceof Uint8Array ? v : new Uint8Array(v as ArrayLike<number>)) as T;
+  if (Array.isArray(v)) return v.map(own) as T;
+  if (typeof v !== 'object' || v === null) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, own(x)])) as T;
+}
+
+/**
+ * The host's API as the editor uses it. A host may run in the page around the editor's frame, and an array made there is no
+ * `Uint8Array` here: what tells bytes from a Blob by their kind then takes them for one. What it gives is made our own.
+ */
+function hosted(api: DesktopApi): DesktopApi {
+  return new Proxy({} as DesktopApi, {
+    get(mine, name) {
+      if (name in mine) return Reflect.get(mine, name) as unknown;
+      const f = Reflect.get(api, name) as unknown;
+      if (typeof f !== 'function') return f;
+      return (...args: unknown[]) => {
+        const r = (f as (...a: unknown[]) => unknown).apply(api, args);
+        return r && typeof (r as Promise<unknown>).then === 'function'
+          ? (r as Promise<unknown>).then(own)
+          : r;
+      };
+    },
+  });
+}
+
 /** How often unsaved work is copied. */
 export const AUTOSAVE_MS = 60_000;
 
@@ -62,13 +97,24 @@ export class DesktopFiles {
   saved = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
   private reported = '';
+  /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
+  private of: Editor['session'];
+
+  readonly api: DesktopApi;
 
   constructor(
     private readonly editor: Editor,
-    readonly api: DesktopApi,
+    host: DesktopApi,
     private readonly link: LiveLink,
   ) {
+    const api = (this.api = hosted(host));
+    this.of = editor.session;
     editor.on('project', () => {
+      if (this.of !== editor.session) {
+        this.of = editor.session;
+        this.dir = null;
+        this.key = DesktopFiles.newKey();
+      }
       this.saved = editor.session.revision;
       this.report();
     });
@@ -114,10 +160,8 @@ export class DesktopFiles {
     return r ? new Map(r.files) : null;
   }
 
-  /** After an import: a new project with no folder yet, and unsaved work (it asks on close). */
+  /** After an import: the new project is unsaved work (it asks on close). */
   imported(): void {
-    this.dir = null;
-    this.key = DesktopFiles.newKey();
     this.saved = -1;
     this.report();
   }
@@ -133,8 +177,13 @@ export class DesktopFiles {
 
   /** Saves to the project's folder (asking for one the first time, or with `as`). */
   async save(as = false): Promise<boolean> {
+    let dir = as ? null : this.dir;
+    if (dir === null && this.api.pickFolder) {
+      dir = await this.api.pickFolder('project');
+      if (dir === null) return false;
+    }
     const files = [...(await this.editor.saveFiles())];
-    const r = await this.api.saveProject(as ? null : this.dir, this.editor.name, files, this.key);
+    const r = await this.api.saveProject(dir, this.editor.name, files, this.key);
     if (!r) return false;
     this.dir = r.dir;
     if (this.editor.name !== r.name) {
@@ -192,16 +241,23 @@ export class DesktopFiles {
 
   /** Exports the .moc3 set (or the motions) into a folder chosen in a dialog. */
   async exportToFolder(only?: 'motions'): Promise<void> {
-    const r = await exportModel(this.editor.doc, this.editor.assets, {
-      features: this.editor.features,
-    });
-    const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
-    const out = await this.api.exportToFolder(files);
-    if (out)
-      this.editor.emit('message', {
-        level: 'info',
-        text: `Exported version ${r.report.mocVersion} to ${out.dir}: ${files.length} files.`,
+    await this.exportMade(async () => {
+      const r = await exportModel(this.editor.doc, this.editor.assets, {
+        features: this.editor.features,
       });
+      const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
+      return { files, what: `version ${r.report.mocVersion}, ${files.length} files,` };
+    });
+  }
+
+  /** Exports what `make` makes into a folder the person picks: before the work, where the host can ask then. */
+  async exportMade(make: () => Promise<{ files: Files; what: string } | null>): Promise<void> {
+    const dir = this.api.pickFolder ? await this.api.pickFolder('export') : undefined;
+    if (dir === null) return;
+    const made = await make();
+    const out = made && (await this.api.exportToFolder(made.files, dir));
+    if (made && out)
+      this.editor.emit('message', { level: 'info', text: `Exported ${made.what} to ${out.dir}.` });
   }
 
   /** Copies unsaved work every minute. */

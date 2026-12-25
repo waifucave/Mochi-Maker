@@ -101,7 +101,7 @@ export class SettingsStore extends Emitter<{ change: Settings }> {
 }
 
 export const isMac = (): boolean =>
-  /Mac|iPhone|iPad/.test(
+  /mac|iphone|ipad/i.test(
     (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
       navigator.platform ??
       '',

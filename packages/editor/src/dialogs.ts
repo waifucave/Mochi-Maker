@@ -140,6 +140,10 @@ export interface HomeActions {
   openFolder(): void;
   openZip(): void;
   importArt(file?: File): void;
+  /** With files on the disk (the desktop build, an app's panel): the projects opened last, and opening one. */
+  disk?: { recent(): Promise<string[]>; openRecent(dir: string): void };
+  /** Inside another app's panel, where the editor carries no name mark of its own. */
+  plain?: boolean;
 }
 
 export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialog {
@@ -151,7 +155,28 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
     dataset: { testid: 'home-width' },
   });
   const hh = h('input', { type: 'number', value: '2048', min: '64', step: '1' });
-  const recent = store.get<string[]>('mochi-maker.recent') ?? [];
+  const { disk } = actions;
+  const recent = disk ? [] : (store.get<string[]>('mochi-maker.recent') ?? []);
+  const projects = h('div.rows');
+  void disk
+    ?.recent()
+    .then((list) =>
+      fill(
+        projects,
+        list.slice(0, 8).map((dir) =>
+          h(
+            'button.row',
+            {
+              title: dir,
+              dataset: { testid: 'home-recent' },
+              on: { click: () => (d.close(), disk.openRecent(dir)) },
+            },
+            dir.slice(Math.max(dir.lastIndexOf('/'), dir.lastIndexOf('\\')) + 1) || dir,
+          ),
+        ),
+      ),
+    )
+    .catch(() => {});
   const drop = h(
     'div.drop-zone',
     {
@@ -173,7 +198,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
   const d = dialog(
     'Home',
     [
-      h('div.home-brand', h('span.brand', 'mochi', h('b', 'maker'))),
+      actions.plain ? null : h('div.home-brand', h('span.brand', 'mochi', h('b', 'maker'))),
       h('h3', 'New'),
       h(
         'div.buttons',
@@ -216,9 +241,12 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
             ' (browsers keep no paths: open them again from their folder).',
           )
         : null,
+      disk ? projects : null,
       h(
         'div.facts',
-        'Automatic backups: the browser keeps no copy of an unsaved project; File › Save downloads one.',
+        disk
+          ? 'Work that is not saved yet is backed up as you go.'
+          : 'Automatic backups: the browser keeps no copy of an unsaved project; File › Save downloads one.',
       ),
       h(
         'div.buttons',
