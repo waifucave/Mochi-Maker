@@ -146,9 +146,15 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
   /** Called when the layout's region sizes change, to update the window grid. */
   onResize: () => void = () => {};
 
-  constructor(private readonly view: HTMLElement) {
+  constructor(
+    private readonly view: HTMLElement,
+    /** Whether the arrangement is kept for the next start. */
+    private readonly kept = true,
+  ) {
     super();
-    const saved = store.get<{ workspaces: Workspace[]; active: string }>(KEY);
+    const saved = kept
+      ? store.get<{ workspaces: Workspace[]; active: string }>(KEY)
+      : undefined;
     this.workspaces = saved?.workspaces?.length ? saved.workspaces : PRESETS();
     // Presets that a stored list lacks (a newer version's) are added back.
     for (const p of PRESETS())
@@ -176,10 +182,10 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
   }
 
   private save(): void {
-    store.set(KEY, { workspaces: this.workspaces, active: this.activeId });
+    if (this.kept) store.set(KEY, { workspaces: this.workspaces, active: this.activeId });
   }
 
-  private changed(): void {
+  protected changed(): void {
     this.save();
     this.render();
     this.emit('layout', undefined);

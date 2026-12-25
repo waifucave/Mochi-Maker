@@ -2204,6 +2204,16 @@ export class ParameterPalette {
         },
       },
     });
+    // Where the keys are along the rail, for a style that draws the rail itself (panel.css).
+    range.style.setProperty(
+      '--keys',
+      p.keys
+        .map((k) => {
+          const at = p.max > p.min ? ((k - p.min) / (p.max - p.min)) * 100 : 0;
+          return `radial-gradient(circle, var(--key-mark, currentColor) 2px, transparent 2.5px) ${at}% 50% / 14px 100% no-repeat`;
+        })
+        .join(', ') || 'none',
+    );
     return h(
       'div.param',
       {
@@ -2247,7 +2257,7 @@ export class ParameterPalette {
       }),
       h(
         'span.onkey',
-        { title: 'on a key' },
+        { title: 'on a key', dataset: { at: String(p.keys.some((k) => Math.abs(k - value) < 1e-6)) } },
         p.keys.some((k) => Math.abs(k - value) < 1e-6) ? '◆' : '◇',
       ),
     );
@@ -2305,9 +2315,10 @@ export class ParameterPalette {
       if (document.activeElement !== range) range.value = String(v);
       const num = row.querySelector<HTMLInputElement>('input.value')!;
       if (document.activeElement !== num) num.value = round(v, p.decimals);
-      row.querySelector('.onkey')!.textContent = p.keys.some((k) => Math.abs(k - v) < 1e-6)
-        ? '◆'
-        : '◇';
+      const at = p.keys.some((k) => Math.abs(k - v) < 1e-6);
+      const mark = row.querySelector<HTMLElement>('.onkey')!;
+      mark.textContent = at ? '◆' : '◇';
+      mark.dataset.at = String(at);
     }
   }
 }

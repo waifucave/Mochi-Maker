@@ -207,6 +207,14 @@ type BoxGrab =
 
 type Editable = ArtMesh | Warp | Rotation;
 
+/** How much of the canvas lies under something at each edge, in CSS pixels. */
+export interface Covered {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export class Viewport {
   readonly root: HTMLElement;
   readonly canvas: HTMLCanvasElement;
@@ -608,6 +616,9 @@ export class Viewport {
         sounds: { compressed: true },
       },
     );
+    // The view starts a model's idle motion as it loads one. Here the person poses the model: it stands still.
+    loaded.stopMotions();
+    if (this.covered && this.fitNext) this.fit();
     this.fitNext = false;
     this.effectsOff(loaded);
     this.shownData = { data: build.lowered.data, version: build.version, files: build.files };
@@ -846,7 +857,7 @@ export class Viewport {
         if (pts) for (let k = 0; k < pts.length; k += 2) add(pts[k]!, pts[k + 1]!);
       }
     }
-    if (!model || !Number.isFinite(x0)) return this.view.resetView();
+    if (!model || !Number.isFinite(x0)) return this.fit();
     const c = model.canvas;
     const t = this.view.viewTransform;
     const r = this.canvas.getBoundingClientRect();
@@ -859,6 +870,63 @@ export class Viewport {
       zoom: Math.min(64, Math.max(0.05, zoom)),
     });
     this.drawOverlay();
+  }
+
+  /** What lies over the canvas at its edges, in CSS pixels, when something does (a host's panel). */
+  covered: Covered | null = null;
+  /** The view as the last fit over the covered edges left it, to tell whether the person has moved it since. */
+  private fitted: { zoom: number; x: number; y: number; rotation: number } | null = null;
+
+  /** Whether the view is still the fitted one. */
+  get isFitted(): boolean {
+    const [f, t] = [this.fitted, this.view.viewTransform];
+    return (
+      f !== null &&
+      f.rotation === t.rotation &&
+      Math.abs(f.zoom - t.zoom) < 1e-4 &&
+      Math.hypot(f.x - t.x, f.y - t.y) < 1e-4
+    );
+  }
+
+  /**
+   * Shows the whole model: the view's own fit, or, with something over the canvas's edges, the art as large as the
+   * free part of the canvas holds it, with a margin.
+   */
+  fit(margin = 16): void {
+    this.view.resetView();
+    const model = this.view.model;
+    const over = this.covered;
+    if (!model || !over) return;
+    const r = this.canvas.getBoundingClientRect();
+    const c = model.canvas;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const v of model.runtime.instance.drawableVertices)
+      for (let k = 0; k < v.length; k += 2) {
+        [x0, x1] = [Math.min(x0, v[k]!), Math.max(x1, v[k]!)];
+        [y0, y1] = [Math.min(y0, v[k + 1]!), Math.max(y1, v[k + 1]!)];
+      }
+    // Without art, the model's canvas; art that reaches past the canvas is fitted as far as the canvas goes.
+    [x0, x1] = [Math.max(x0, c.left), Math.min(x1, c.right)];
+    [y0, y1] = [
+      Math.max(y0, Math.min(c.bottom, c.top)),
+      Math.min(y1, Math.max(c.bottom, c.top)),
+    ];
+    if (!(x1 > x0 && y1 > y0)) [x0, x1, y0, y1] = [c.left, c.right, c.bottom, c.top];
+    const free = {
+      w: Math.max(40, r.width - over.left - over.right - 2 * margin),
+      h: Math.max(40, r.height - over.top - over.bottom - 2 * margin),
+    };
+    const whole = this.view.viewTransform.pixelsPerUnit;
+    if (!(whole > 0)) return;
+    const scale = Math.min(free.w / (x1 - x0), free.h / Math.abs(y1 - y0));
+    // The free part's middle, from the canvas's middle.
+    const [dx, dy] = [(over.left - over.right) / 2, (over.top - over.bottom) / 2];
+    this.view.setView({
+      zoom: Math.min(64, Math.max(0.05, scale / whole)),
+      x: (x0 + x1) / 2 - (c.left + c.right) / 2 - dx / scale,
+      y: (y0 + y1) / 2 - (c.bottom + c.top) / 2 + dy / scale,
+    });
+    this.fitted = { ...this.view.viewTransform };
   }
 
   zoomAt(clientX: number, clientY: number, factor: number): void {

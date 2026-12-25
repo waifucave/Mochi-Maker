@@ -59,6 +59,9 @@ import { BridgeHost } from './host.js';
 import { AgentAccess } from './access.js';
 import { LiveLink, canLink } from './livelink.js';
 import { Dock } from './dock.js';
+import { CardDock } from './cards.js';
+import { panelHost } from './host-panel.js';
+import { Panel, type PanelMenu } from './panel.js';
 import { Keymap, type Action } from './keymap.js';
 import { SettingsStore, store } from './settings.js';
 import { Tips } from './tips.js';
@@ -155,7 +158,10 @@ const link = new LiveLink(editor);
 const desktopApiNow = desktopApi();
 const desktop = desktopApiNow ? new DesktopFiles(editor, desktopApiNow, link) : null;
 const access = new AgentAccess(editor, host);
-const dock = new Dock(viewArea);
+/** Inside another app's panel, that app; null in a browser and in the desktop build. */
+const inPanel = panelHost();
+const cards = inPanel ? new CardDock(viewArea) : null;
+const dock = cards ?? new Dock(viewArea);
 const tabs = new ViewTabs(editor, viewport, dock, settings);
 const drawStrip = new DrawOrderSlider(editor);
 const playback = new Playback(editor);
@@ -1398,7 +1404,7 @@ const actions: Action[] = [
     label: 'Fit the Whole Canvas',
     keys: ['Ctrl+0'],
     run: () => {
-      viewport.view.resetView();
+      viewport.fit();
       viewport.drawOverlay();
     },
   },
@@ -2374,6 +2380,8 @@ function showMenu(id: string, anchor: HTMLElement): void {
 
 // ---------------------------------------------------------------- toolbar
 
+/** The panel layout, inside another app's panel. */
+let panel: Panel | null = null;
 const toolbar = h('div.toolbar', { dataset: { testid: 'toolbar' } });
 const agentDot = h('span.agent-dot', { dataset: { testid: 'agent-indicator' } });
 const undoButton = h(
@@ -2495,6 +2503,7 @@ function renderToolbar(): void {
       '⌂',
     ),
   );
+  panel?.render();
   undoButton.disabled = !editor.session.canUndo;
   redoButton.disabled = !editor.session.canRedo;
 }
@@ -2505,7 +2514,7 @@ const regionSplitters = (['left', 'right', 'bottom'] as const).map(
   (r) => [r, dock.regionSplitter(r)] as const,
 );
 const layout = h('div.layout', menubar, toolbar, dock.left, viewArea, dock.right, dock.bottom);
-dock.onResize = () => {
+if (!inPanel) dock.onResize = () => {
   const [l, r, b] = [dock.regionSize('left'), dock.regionSize('right'), dock.regionSize('bottom')];
   layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
   layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
@@ -2549,8 +2558,7 @@ const syncZoom = () => {
 };
 zoomInput.addEventListener('change', () => setScale(Number(zoomInput.value) / 100));
 viewport.view.on('frame', syncZoom);
-viewBody.append(
-  h(
+const viewControls = h(
     'div.view-controls',
     { dataset: { testid: 'view-controls' } },
     h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
@@ -2582,11 +2590,79 @@ viewBody.append(
       },
       '⇋',
     ),
-  ),
 );
-viewArea.append(tabs.el, h('div.view-row', drawStrip.el, viewBody));
+/** What the menus hold, for the panel layout: an entry of `MENUS`, its longer lists as pages of their own. */
+const menuList = (entries: readonly MenuEntry[]): PanelMenu[] =>
+  entries
+    .map((e): PanelMenu => (typeof e === 'string' ? menuItem(e) : e))
+    .filter((e, i, all) => e !== null || (i > 0 && all[i - 1] !== null));
+const menuOf = (id: string) => ({
+  label: MENUS.find((m) => m.id === id)!.title(),
+  items: () => menuList(MENUS.find((m) => m.id === id)!.items()),
+});
+if (inPanel && cards) {
+  panel = new Panel({
+    host: inPanel,
+    editor,
+    viewport,
+    dock: cards,
+    keymap,
+    viewBody,
+    viewControls,
+    animating: () => dock.activeId === 'animation',
+    dirty: () => (desktop ? desktop.dirty : editor.session.revision !== savedRevision),
+    menus: {
+      file: () =>
+        menuList([
+          'file.new',
+          'file.open',
+          'file.recent',
+          'file.importModel',
+          null,
+          'file.importArt',
+          'file.reimport',
+          'file.importPhysics',
+          null,
+          'file.save',
+          'file.saveAs',
+        ]),
+      share: () =>
+        menuList([
+          'file.exportMoc',
+          'file.exportMotion',
+          null,
+          'file.exportPsd',
+          'file.exportImages',
+          'file.exportVideo',
+        ]),
+      more: () => [
+        ...menuList(['tool.deformBrush', 'tool.stroke', 'tool.path', 'tool.rotation']),
+        null,
+        menuOf('modeling'),
+        menuOf('animation'),
+        menuOf('edit'),
+        menuOf('show'),
+        {
+          label: 'Lists',
+          items: () => palettes.filter(([id]) => id !== 'agents').map(([id]) => menuItem(`window.palette.${id}`)),
+        },
+        null,
+        {
+          label: dock.activeId === 'animation' ? 'Back to modeling' : 'Animate',
+          testid: 'panel-animate',
+          run: () => dock.switchTo(dock.activeId === 'animation' ? 'modeling' : 'animation'),
+        },
+        menuItem('edit.commandBar'),
+        menuItem('file.settings'),
+      ],
+    },
+  });
+} else {
+  viewBody.append(viewControls);
+  viewArea.append(tabs.el, h('div.view-row', drawStrip.el, viewBody));
+}
 app.append(
-  layout,
+  panel?.el ?? layout,
   dock.floatLayer,
   commandBar.el,
   access.el,
@@ -2775,9 +2851,25 @@ function openHome(): void {
       editor.newProject({ width: w, height: hh });
       editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
     },
-    openFolder: () => folderInput.click(),
+    openFolder: () =>
+      desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click(),
     openZip: () => zipInput.click(),
-    importArt: (f) => (f ? artDropped(f) : artInput.click()),
+    importArt: (f) =>
+      f
+        ? artDropped(f)
+        : desktop
+          ? void desktop.importArt().catch((e) => editor.report(e))
+          : artInput.click(),
+    ...(desktop
+      ? {
+          disk: {
+            recent: () => desktop.api.recent(),
+            openRecent: (dir: string) =>
+              void desktop.openRecent(dir).catch((e) => editor.report(e)),
+          },
+        }
+      : {}),
+    plain: inPanel !== null,
   });
 }
 if (settings.value.homeAtStartup && !new URLSearchParams(location.search).has('nohome')) openHome();
