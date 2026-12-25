@@ -1077,12 +1077,20 @@ export class Viewport {
     return this.editor.meshEdit !== null || this.editor.level !== 3;
   }
 
+  /** Whether the overlay was last drawn with nothing picked. */
+  private bare = true;
+
   drawOverlay(): void {
     const r = this.overlay.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(r.width * dpr);
     const h = Math.round(r.height * dpr);
-    if (this.overlay.width !== w || this.overlay.height !== h) {
+    // Once nothing is picked or under the pointer the canvas is made anew, not only wiped: a window drawn without a
+    // graphics card went on showing the outline of what had been picked before.
+    const bare = this.editor.selection.uids.length === 0 && this.hover === null && !this.drag;
+    const anew = bare && !this.bare;
+    this.bare = bare;
+    if (anew || this.overlay.width !== w || this.overlay.height !== h) {
       this.overlay.width = w;
       this.overlay.height = h;
     }

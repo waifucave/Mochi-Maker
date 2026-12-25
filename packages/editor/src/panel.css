@@ -68,6 +68,11 @@ html.in-panel[data-appearance='dark'] {
   --graph-6: #d3a990;
   color-scheme: dark;
 }
+/* Where the system draws scrollbars of its own, thin ones in the page's colours. */
+.in-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--q-on) transparent;
+}
 .in-panel #app {
   overflow: hidden;
 }
