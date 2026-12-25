@@ -71,6 +71,7 @@ import { outsideParents } from './checks.js';
 import { PhysicsDialog } from './physics.js';
 import { ExpressionPalette } from './expressions.js';
 import {
+  askKeep,
   askText,
   atlasDialog,
   autoMeshDialog,
@@ -230,6 +231,27 @@ const remember = (name: string) =>
 editor.on('project', () => {
   savedRevision = editor.session.revision;
 });
+/** Whether the open project has changes that are not saved. */
+const unsaved = () => (desktop ? desktop.dirty : editor.session.revision !== savedRevision);
+/** Puts another project in place of the open one: at once, or once the person said what becomes of its changes. */
+function replacing(go: () => void): void {
+  if (!unsaved()) return go();
+  void askKeep(editor.name || 'This model').then(
+    async (answer) => {
+      if (answer === 'stay') return;
+      if (answer === 'save') {
+        if (desktop) {
+          if (!(await desktop.save())) return;
+        } else {
+          await save();
+          if (unsaved()) return;
+        }
+      }
+      go();
+    },
+    (e) => editor.report(e),
+  );
+}
 
 async function openFileList(files: File[]): Promise<void> {
   try {
@@ -391,8 +413,10 @@ function artDropped(file: File): void {
             on: {
               click: () => {
                 d.close();
-                editor.newProject();
-                void importArt(file);
+                replacing(() => {
+                  editor.newProject();
+                  void importArt(file);
+                });
               },
             },
           },
@@ -503,12 +527,12 @@ window.addEventListener('drop', (e) => {
   e.preventDefault();
   const files = [...(e.dataTransfer?.files ?? [])];
   if (files.length === 1 && /\.(psd|ora|png)$/i.test(files[0]!.name)) artDropped(files[0]!);
-  else if (files.length) void openFileList(files);
+  else if (files.length) replacing(() => void openFileList(files));
 });
 window.addEventListener('beforeunload', (e) => {
   // Forgetting to save loses the work (physics included): the browser asks first. The desktop
   // build keeps auto-saved copies instead, and a prompt there would only block closing.
-  if (!desktop && editor.session.revision !== savedRevision) e.preventDefault();
+  if (!desktop && unsaved()) e.preventDefault();
 });
 
 // ---------------------------------------------------------------- selection helpers
@@ -779,7 +803,7 @@ async function recentDialog(): Promise<void> {
                   on: {
                     click: () => {
                       d.close();
-                      void desktop.openRecent(dir).catch((e) => editor.report(e));
+                      replacing(() => void desktop.openRecent(dir).catch((e) => editor.report(e)));
                     },
                   },
                 },
@@ -1105,19 +1129,25 @@ const actions: Action[] = [
     category: 'Menus',
     label: desktop ? 'File › Open Project…' : 'File › Open .mochi.zip…',
     keys: ['Ctrl+O'],
-    run: () => (desktop ? void desktop.open().catch((e) => editor.report(e)) : zipInput.click()),
+    run: () =>
+      replacing(() =>
+        desktop ? void desktop.open().catch((e) => editor.report(e)) : zipInput.click(),
+      ),
   },
   {
     id: 'file.openFolder',
     category: 'Menus',
     label: 'File › Open Project Folder…',
-    run: () => (desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click()),
+    run: () =>
+      replacing(() =>
+        desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click(),
+      ),
   },
   {
     id: 'file.importModel',
     category: 'Menus',
     label: 'File › Import Model…',
-    run: () => importModelCommand(),
+    run: () => replacing(importModelCommand),
   },
   {
     id: 'file.recent',
@@ -2620,7 +2650,7 @@ if (inPanel && cards) {
     viewBody,
     viewControls,
     animating: () => dock.activeId === 'animation',
-    dirty: () => (desktop ? desktop.dirty : editor.session.revision !== savedRevision),
+    dirty: unsaved,
     menus: {
       file: () =>
         menuList([
@@ -2875,12 +2905,16 @@ function openHome(): void {
   home?.close();
   home = homeDialog(settings, {
     newModel: (w, hh) => {
-      editor.newProject({ width: w, height: hh });
-      editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
+      replacing(() => {
+        editor.newProject({ width: w, height: hh });
+        editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
+      });
     },
     openFolder: () =>
-      desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click(),
-    openZip: () => zipInput.click(),
+      replacing(() =>
+        desktop ? void desktop.open().catch((e) => editor.report(e)) : folderInput.click(),
+      ),
+    openZip: () => replacing(() => zipInput.click()),
     importArt: (f) =>
       f
         ? artDropped(f)
@@ -2892,7 +2926,7 @@ function openHome(): void {
           disk: {
             recent: () => desktop.api.recent(),
             openRecent: (dir: string) =>
-              void desktop.openRecent(dir).catch((e) => editor.report(e)),
+              replacing(() => void desktop.openRecent(dir).catch((e) => editor.report(e))),
           },
         }
       : {}),

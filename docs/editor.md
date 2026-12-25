@@ -28,6 +28,9 @@ Open a project by dropping a project folder or a zip onto the window; the folder
 open, a dialog asks whether to add new ArtMeshes, replace the art that is loaded (re-import), or
 start a new model.
 
+When the open project has changes that are not saved, whatever would take its place asks first: save
+them, let them go, or stay with the project.
+
 ### Palettes
 
 | Palette | What it is for |

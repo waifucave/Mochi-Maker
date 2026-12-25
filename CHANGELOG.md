@@ -2,6 +2,11 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
+## Unreleased
+
+- A new, opened, imported or dropped project asks first when the open one has unsaved changes: save
+  them, let them go, or stay.
+
 ## 0.2.0
 
 The editor inside another app's panel, and a fix that keeps a project from being written over.

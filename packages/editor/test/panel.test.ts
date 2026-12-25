@@ -263,6 +263,46 @@ describe('the panel layout', () => {
     await p.close();
   });
 
+  it('asks before unsaved changes make way for another project', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { home: true });
+    const change = (id: string) =>
+      p.evaluate(
+        (id) =>
+          void window.mochiEditor.editor.transact('Mark', [
+            { name: 'param.create', args: { exportId: id, min: 0, max: 1 } },
+          ]),
+        id,
+      );
+    const parameters = () =>
+      p.evaluate(() => window.mochiEditor.editor.view.ofKind('parameter').map((x) => x.exportId));
+    const newModel = async () => {
+      await p.evaluate(() => window.mochiEditor.keymap.run('file.new'));
+      await p.getByTestId('home-new').click();
+    };
+    const saves = () =>
+      p.evaluate(() => (window as unknown as { saves: { dir: string | null }[] }).saves.length);
+    // Nothing to lose: nothing is asked.
+    await p.getByTestId('home-new').click();
+    expect(await p.getByTestId('keep-changes').count()).toBe(0);
+    await change('ParamOne');
+    await newModel();
+    await p.getByTestId('keep-stay').click();
+    expect(await parameters()).toEqual(['ParamOne']);
+    // Saved first, then the new one.
+    await newModel();
+    await p.getByTestId('keep-save').click();
+    await poll(parameters).toEqual([]);
+    expect(await saves()).toBe(1);
+    // Let go.
+    await change('ParamTwo');
+    await newModel();
+    await p.getByTestId('keep-drop').click();
+    await poll(parameters).toEqual([]);
+    expect(await saves()).toBe(1);
+    await p.close();
+  }, 60_000);
+
   it('saves a new or imported model to a folder of its own', async (t) => {
     if (!browser) return t.skip();
     const p = await open(460, { home: true });

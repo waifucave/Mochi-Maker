@@ -130,6 +130,40 @@ export function askText(title: string, label: string, value = ''): Promise<strin
   });
 }
 
+/** Before the open project makes way for another: save its changes, let them go, or stay with it (closing the dialog). */
+export function askKeep(name: string): Promise<'save' | 'drop' | 'stay'> {
+  return new Promise((resolve) => {
+    let answer: 'save' | 'drop' | 'stay' = 'stay';
+    const say = (a: typeof answer) => () => {
+      answer = a;
+      d.close();
+    };
+    const save = h(
+      'button.primary',
+      { dataset: { testid: 'keep-save' }, on: { click: say('save') } },
+      'Save',
+    );
+    const d = dialog(
+      'Unsaved changes',
+      [
+        h('p.notice', `${name} has changes that aren’t saved. Save them first?`),
+        h(
+          'div.buttons',
+          save,
+          h(
+            'button',
+            { dataset: { testid: 'keep-drop' }, on: { click: say('drop') } },
+            'Don’t save',
+          ),
+          h('button', { dataset: { testid: 'keep-stay' }, on: { click: say('stay') } }, 'Cancel'),
+        ),
+      ],
+      { testid: 'keep-changes', onClose: () => resolve(answer) },
+    );
+    save.focus();
+  });
+}
+
 const field = (name: string, input: Node, hint?: string) =>
   h('label.field', { title: hint ?? '' }, h('span', name), input);
 
