@@ -263,6 +263,24 @@ describe('the panel layout', () => {
     await p.close();
   });
 
+  it('keeps Home where it is when the projects on the disk arrive', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { home: true });
+    await p.evaluate(() => {
+      const w = window as unknown as {
+        mochiDesktop: { recent(): Promise<string[]> };
+        arrive(): void;
+      };
+      w.mochiDesktop.recent = () => new Promise((done) => (w.arrive = () => done(['One', 'Two'])));
+      window.mochiEditor.keymap.run('file.new');
+    });
+    const before = await p.getByTestId('home-new').boundingBox();
+    await p.evaluate(() => (window as unknown as { arrive(): void }).arrive());
+    await poll(() => p.getByTestId('home-recent').count()).toBe(2);
+    expect(await p.getByTestId('home-new').boundingBox()).toEqual(before);
+    await p.close();
+  });
+
   it('asks before unsaved changes make way for another project', async (t) => {
     if (!browser) return t.skip();
     const p = await open(460, { home: true });

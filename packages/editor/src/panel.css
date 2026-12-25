@@ -709,6 +709,11 @@ html.in-panel[data-appearance='dark'] {
   padding: 10px;
   background: color-mix(in srgb, var(--q-ground) 60%, transparent);
 }
+/* Home hangs from the top: its recent projects come a moment later, and its buttons stay where they are. */
+.in-panel .backdrop:has(> [data-testid='home']) {
+  align-items: flex-start;
+  padding-top: 8vh;
+}
 .in-panel :is(.dialog, .cmd-box) {
   max-width: 100%;
   max-height: 100%;
