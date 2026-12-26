@@ -17,7 +17,7 @@ import { Project } from '../../packages/api/dist/index.js';
 import { BODY_PARAMS, bodyRig } from './body.mjs';
 import { headRig, NEARLY_SHUT, PARAMS } from './head.mjs';
 import { life } from './life.mjs';
-import { Rig } from './rig.mjs';
+import { Rig, ROOM } from './rig.mjs';
 
 const samples = fileURLToPath(new URL('..', import.meta.url));
 const committed = join(samples, 'tsukimi.mochi');
@@ -36,10 +36,17 @@ async function layersOfProject(dir) {
   for (const [i, l] of layers.entries()) {
     const file = `${String(i + 1).padStart(2, '0')}.png`;
     await cp(join(committed, 'assets', `sha256-${l.asset}.png`), join(dir, file));
-    out.push({ file, name: l.name, group: l.source.split('#')[1].split('/')[0], x: l.x, y: l.y });
+    out.push({
+      file,
+      name: l.name,
+      group: l.source.split('#')[1].split('/')[0],
+      x: l.x - ROOM.side,
+      y: l.y - ROOM.top,
+    });
   }
   const { project } = await read('mochi-project.json');
-  const { width, height } = project.canvas;
+  const width = project.canvas.width - 2 * ROOM.side;
+  const height = project.canvas.height - ROOM.top;
   await writeFile(join(dir, 'layers.json'), JSON.stringify({ width, height, layers: out }));
 }
 
@@ -50,7 +57,11 @@ try {
   else await layersOfProject('tsukimi-layers');
   const spec = JSON.parse(await readFile('tsukimi-layers/layers.json', 'utf8'));
 
-  const p = await Project.create('tsukimi.mochi', { width: spec.width, height: spec.height });
+  const canvas = { width: spec.width + 2 * ROOM.side, height: spec.height + ROOM.top };
+  const moved = spec.layers.map((l) => ({ ...l, x: l.x + ROOM.side, y: l.y + ROOM.top }));
+  await writeFile('tsukimi-layers/layers.json', JSON.stringify({ ...canvas, layers: moved }));
+
+  const p = await Project.create('tsukimi.mochi', canvas);
   await p.importArt('tsukimi-layers', { spacing: 60, includeHidden: true });
 
   // Small parts get a finer mesh than large ones.
@@ -74,7 +85,7 @@ try {
     const eye = /^Eye [RL]/.exec(parts[m.part] ?? '');
     meshes[eye ? `${m.name} ${eye[0]}` : m.name] = {
       ref: m.uid,
-      points: m.rig.keyforms[0].positions,
+      points: m.rig.keyforms[0].positions.map(([x, y]) => [x - ROOM.side, y - ROOM.top]),
     };
   }
 

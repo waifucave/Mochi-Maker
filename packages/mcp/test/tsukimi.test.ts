@@ -51,10 +51,11 @@ describe('the sample model «Tsukimi»', () => {
     ]);
     expect(settings.FileReferences.Expressions).toHaveLength(6);
     expect(settings.FileReferences.Textures).toHaveLength(2);
+    expect(settings.FileReferences.Motions.Idle).toHaveLength(1);
 
     const rt = await load(files);
     expect(await rt.startMotion('Tap', 1)).not.toBe(false); // Tilt
-    const swing = ['HairFront', 'HairSide', 'HairBack', 'Ornament', 'Tie', 'Skirt'];
+    const swing = ['HairFront', 'HairSide', 'HairBack', 'Ornament', 'Loose', 'Tie', 'Skirt'];
     const peak: Record<string, number> = {};
     for (let i = 0; i < 150; i++) {
       rt.update(1 / 60);
@@ -68,7 +69,7 @@ describe('the sample model «Tsukimi»', () => {
     const files = await filesOf(join(SAMPLES, 'tsukimi'));
     const motion = JSON.parse(new TextDecoder().decode(files.get(IDLE)!));
     expect(motion.Meta.Loop).toBe(true);
-    expect(motion.Meta.Duration).toBe(10);
+    expect(motion.Meta.Duration).toBe(7.2);
     for (const c of motion.Curves as { Id: string; Segments: number[] }[])
       expect(c.Segments.at(-1), c.Id).toBeCloseTo(c.Segments[1]!, 3);
   });

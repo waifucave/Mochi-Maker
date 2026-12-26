@@ -5,6 +5,12 @@ export const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
+/**
+ * Free canvas around the drawing, in pixels, for hair, skirt and bounces. The rig's own numbers
+ * count from the drawing's corner.
+ */
+export const ROOM = { top: 190, side: 170 };
+
 export class Rig {
   constructor(tx, meshes) {
     this.tx = tx;
@@ -13,7 +19,7 @@ export class Rig {
   }
   /** Canvas point to the space of a deformer's children (warps only; at rest a warp is its rectangle). */
   into(parent, [x, y]) {
-    if (!parent) return [x, y];
+    if (!parent) return [x + ROOM.side, y + ROOM.top];
     const r = this.rest[parent];
     return r.pivot ? [x - r.pivot[0], y - r.pivot[1]] : [(x - r.x) / r.w, (y - r.y) / r.h];
   }
@@ -41,7 +47,7 @@ export class Rig {
     }));
     return id;
   }
-  /** A rotation about a canvas point. angle(values) in degrees. */
+  /** A rotation about a canvas point. angle(values) in degrees, or the keyform's values. */
   turn(id, parent, pivot, keys = {}, angle, part) {
     this.rest[id] = { pivot, kind: 'rot' };
     const o = this.into(parent, pivot);
@@ -52,7 +58,10 @@ export class Rig {
       parent: parent ? this.ref(parent) : null,
       origin: { x: o[0], y: o[1] },
     });
-    this.bind(this.ref(id), keys, (v) => ({ angle: angle(v) }));
+    this.bind(this.ref(id), keys, (v) => {
+      const a = angle(v);
+      return typeof a === 'number' ? { angle: a } : a;
+    });
     return id;
   }
   ref(id) {

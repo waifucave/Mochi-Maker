@@ -31,6 +31,13 @@ export const PARAMS = [
   ['ParamHairSideTip', 'Front lock tips', -1, 1, 0],
   ['ParamHairBack', 'Back hair', -1, 1, 0],
   ['ParamHairBackTip', 'Back hair tips', -1, 1, 0],
+  ['ParamHairSideL', 'Front lock L', -1, 1, 0],
+  ['ParamHairSideTipL', 'Front lock tip L', -1, 1, 0],
+  ['ParamHairBackL', 'Back hair L', -1, 1, 0],
+  ['ParamHairBackTipL', 'Back hair tips L', -1, 1, 0],
+  ['ParamLoose', 'Loose strands', -1, 1, 0],
+  ['ParamLooseTip', 'Loose strand tips', -1, 1, 0],
+  ['ParamSparkle', 'Light in the eyes', -1, 1, 0],
   ['ParamOrnament', 'Pearls and earrings', -1, 1, 0],
 ];
 const S3 = [-30, 0, 30];
@@ -42,7 +49,7 @@ export function headRig(rig, parent = null) {
   const K = { ParamAngleX: S3, ParamAngleY: S3 };
   const shift = (x, y, v, lift, flat) => {
     const Y = Math.min(y, P.chinY + 60),
-      q = turn(x, Y, v.ParamAngleX * 0.62, v.ParamAngleY * 0.5, lift, flat),
+      q = turn(x, Y, v.ParamAngleX * 0.92, v.ParamAngleY * 0.64, lift, flat),
       q0 = turn(x, Y, 0, 0, lift, flat);
     return [q[0] - q0[0], q[1] - q0[1]];
   };
@@ -54,7 +61,7 @@ export function headRig(rig, parent = null) {
         f = lift < -100 ? smooth(260, 760, y) : 1;
       const h = hold(y),
         d = [c0[0] + (c1[0] - c0[0]) * f, c0[1] + (c1[1] - c0[1]) * f],
-        a = (v.ParamAngleZ / 3) * (Math.PI / 180) * h,
+        a = (v.ParamAngleZ / 1.9) * (Math.PI / 180) * h,
         X = x + d[0] * h - P.neck[0],
         Y = y + d[1] * h - P.neck[1];
       return [
@@ -81,7 +88,12 @@ export function headRig(rig, parent = null) {
     (y) => 1 - 0.8 * smooth(760, 1800, y),
   );
   long('Warp_Neck', [1000, 700, 520, 600], 10, 6, 0, 0, (y) => 1 - smooth(975, 1120, y));
-  rig.turn('Rotation_Head', parent, P.neck, { ParamAngleZ: S3 }, (v) => v.ParamAngleZ / 3);
+  // A rotation does not grow with the warp it sits in: leaning in, the head gets its size here.
+  const lean = parent ? { ParamBodyAngleY: [-10, 0, 10] } : {};
+  rig.turn('Rotation_Head', parent, P.neck, { ParamAngleZ: S3, ...lean }, (v) => ({
+    angle: v.ParamAngleZ / 1.9,
+    scale: 1 - (0.115 * (v.ParamBodyAngleY ?? 0)) / 10,
+  }));
   /** A sheet of the head at one depth. */
   const sheet = (id, rect, rows, cols, lift, flat) =>
     rig.warp(id, 'Rotation_Head', rect, rows, cols, K, (x, y, v) => {
@@ -177,7 +189,21 @@ export function headRig(rig, parent = null) {
       },
     );
     for (const n of ['Iris', 'Pupil', 'Eye light']) {
-      rig.put(eye(n), G, { [O]: [0, NEARLY_SHUT, 1] }, null, ball);
+      if (n === 'Eye light')
+        rig.put(
+          eye(n),
+          G,
+          { [O]: [0, NEARLY_SHUT, 1], ParamSparkle: [-1, 0, 1] },
+          (x, y, v) => {
+            const g = 1 + 0.14 * v.ParamSparkle;
+            return [
+              c[0] + (x - c[0]) * g + 3 * v.ParamSparkle,
+              c[1] + (y - c[1]) * g - 4 * v.ParamSparkle,
+            ];
+          },
+          ball,
+        );
+      else rig.put(eye(n), G, { [O]: [0, NEARLY_SHUT, 1] }, null, ball);
       if (has(eye(n)) && has(eye('White')))
         rig.tx.mesh.setClip({
           target: rig.meshes[eye(n)].ref,
@@ -285,45 +311,70 @@ export function headRig(rig, parent = null) {
         return [x + d, y - ((d * d) / (y1 - y0)) * 0.35];
       },
     );
-  mass('Hair back', 'ParamHairBack', 'Warp_HairBack', 700, 2800, 90, null, 0, 90);
+  rig.warp(
+    'Warp_LockFlutter',
+    'Warp_Locks',
+    [420, 180, 1620, 1800],
+    10,
+    8,
+    { ParamFlutter: [-1, 0, 1], ParamFlutterTip: [-1, 0, 1] },
+    (x, y, v) => {
+      const f = v.ParamFlutter * smooth(700, 1750, y) + v.ParamFlutterTip * smooth(1250, 1900, y);
+      return [x + ((x - P.neck[0]) / 420) * f * 34, y - f * 52];
+    },
+  );
+  // Bouncing, the long hair spreads and lifts from the shoulders down.
+  rig.warp(
+    'Warp_HairFlutter',
+    'Warp_HairBack',
+    [60, -80, 2340, 3000],
+    12,
+    8,
+    { ParamFlutter: [-1, 0, 1], ParamFlutterTip: [-1, 0, 1] },
+    (x, y, v) => {
+      const f = v.ParamFlutter * smooth(900, 2800, y) + v.ParamFlutterTip * smooth(1900, 2900, y);
+      return [x + ((x - 1230) / 900) * f * 90, y - f * 78];
+    },
+  );
+  mass('Hair back', 'ParamHairBack', 'Warp_HairFlutter', 700, 2800, 130, null, 0, 90);
   for (const s of ['R', 'L'])
     mass(
       `Hair long ${s}`,
-      'ParamHairBack',
-      'Warp_HairBack',
+      s === 'R' ? 'ParamHairBack' : 'ParamHairBackL',
+      'Warp_HairFlutter',
       700,
       2800,
-      90,
-      'ParamHairBackTip',
-      80,
+      130,
+      s === 'R' ? 'ParamHairBackTip' : 'ParamHairBackTipL',
+      130,
       110,
     );
   rig.put('Hair base', 'Warp_HairBase');
-  mass('Fringe', 'ParamHairFront', 'Warp_Fringe', 230, 640, 24, null, 0, 45);
-  swing('Loose 1', 'ParamHairFront', 'Warp_Fringe', 400, 1000, 36);
-  swing('Loose 2', 'ParamHairFront', 'Warp_Fringe', 400, 1000, 36);
+  mass('Fringe', 'ParamHairFront', 'Warp_Fringe', 230, 640, 36, null, 0, 45);
+  swing('Loose 1', 'ParamHairFront', 'Warp_Fringe', 400, 1000, 60);
+  swing('Loose 2', 'ParamHairFront', 'Warp_Fringe', 400, 1000, 60);
   for (const s of ['R', 'L']) {
     mass(
       `Front lock ${s}`,
-      'ParamHairSide',
-      'Warp_Locks',
+      s === 'R' ? 'ParamHairSide' : 'ParamHairSideL',
+      'Warp_LockFlutter',
       520,
       1750,
-      74,
-      'ParamHairSideTip',
-      64,
+      95,
+      s === 'R' ? 'ParamHairSideTip' : 'ParamHairSideTipL',
+      105,
       60,
     );
     for (const n of [`Bow ${s}`, s === 'R' ? 'Star R' : 'Moon L']) rig.put(n, 'Warp_Ornaments');
-    swing(`Ribbon tails ${s}`, 'ParamOrnament', 'Warp_Ornaments', 420, 720, 16);
-    swing(`Pearls ${s}`, 'ParamOrnament', 'Warp_Ornaments', 380, 800, 30);
+    swing(`Ribbon tails ${s}`, 'ParamOrnament', 'Warp_Ornaments', 420, 720, 42);
+    swing(`Pearls ${s}`, 'ParamOrnament', 'Warp_Ornaments', 380, 800, 70);
     swing(
       `Earring ${s}`,
       'ParamOrnament',
       'Warp_Ears',
       s === 'R' ? 810 : 710,
       s === 'R' ? 980 : 880,
-      26,
+      58,
       null,
       0,
       (v) => ((s === 'R' ? v.ParamAngleX < 0 : v.ParamAngleX > 0) ? 380 : 500),
@@ -334,7 +385,7 @@ export function headRig(rig, parent = null) {
     ]);
   }
   for (const n of ['Loose 3', 'Loose 4'])
-    swing(n, 'ParamHairSide', 'Warp_Locks', 520, 1650, 100, 'ParamHairSideTip', 90);
+    swing(n, 'ParamLoose', 'Warp_LockFlutter', 520, 1650, 130, 'ParamLooseTip', 150);
   for (const n of ['Loose 5', 'Loose 6'])
-    swing(n, 'ParamHairBack', 'Warp_HairBack', 700, 2800, 125, 'ParamHairBackTip', 110);
+    swing(n, 'ParamLoose', 'Warp_HairFlutter', 700, 2800, 180, 'ParamLooseTip', 190);
 }

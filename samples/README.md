@@ -21,12 +21,15 @@ To build it yourself, follow [the guide](../docs/guide/README.md).
 A full character: 69 layers, two 4,096-pixel textures, `.moc3` version 5, no glue and no
 blend shapes.
 
-- **She moves** with the usual parameter IDs: head and body in three axes, breath, eyes that open,
+- **She moves** with the usual parameter IDs: head and body in three axes, breath, shoulders, a bounce, eyes that open,
   shut and smile, eyeballs, brows, mouth form and opening. Her settings name the EyeBlink and LipSync
   groups.
-- **Physics** in six groups: fringe, front locks, back hair, pearls and earrings, tie, skirt.
-- **Six expressions** (Smile, Shy, Sad, Surprised, Angry, Sleepy), a ten-second idle motion that
-  loops, and three short motions (Nod, Tilt, LookAway).
+- **Physics** in thirteen groups: fringe, front locks and back hair with a rhythm of their own on each
+  side, loose strands, pearls and earrings, tie, blouse, skirt, a wave through the skirt's hems, a
+  flutter after a bounce, and the light in her eyes. Her breath and the bounce feed most of them.
+- **Six expressions** (Smile, Shy, Sad, Surprised, Angry, Sleepy), an idle motion that loops
+  (a soft bounce with every breath), two longer motions (Scenes, Humming) and three short ones (Nod,
+  Tilt, LookAway).
 
 | Folder | What it is |
 |---|---|
@@ -39,5 +42,8 @@ project's own layers. Everything in the rig hangs on layer names and a few measu
 (`head.mjs`, `body.mjs`), so other art with the same layer names can be put in:
 `node samples/tsukimi-rig/build.mjs <layer folder>`. `life.mjs` (physics, expressions, motions) only
 names parameters and fits any model that has them.
+
+Mochi2D's player adds a sway of its own to every model (head and body turn and tilt a little). Her idle
+is meant without it: `runtime.setEffect('breath', false)`.
 
 See [`ASSETS.md`](../ASSETS.md) for where her parts come from.

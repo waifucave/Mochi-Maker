@@ -107,6 +107,41 @@
       "Name": "Back hair tips"
     },
     {
+      "Id": "ParamHairSideL",
+      "GroupId": "",
+      "Name": "Front lock L"
+    },
+    {
+      "Id": "ParamHairSideTipL",
+      "GroupId": "",
+      "Name": "Front lock tip L"
+    },
+    {
+      "Id": "ParamHairBackL",
+      "GroupId": "",
+      "Name": "Back hair L"
+    },
+    {
+      "Id": "ParamHairBackTipL",
+      "GroupId": "",
+      "Name": "Back hair tips L"
+    },
+    {
+      "Id": "ParamLoose",
+      "GroupId": "",
+      "Name": "Loose strands"
+    },
+    {
+      "Id": "ParamLooseTip",
+      "GroupId": "",
+      "Name": "Loose strand tips"
+    },
+    {
+      "Id": "ParamSparkle",
+      "GroupId": "",
+      "Name": "Light in the eyes"
+    },
+    {
       "Id": "ParamOrnament",
       "GroupId": "",
       "Name": "Pearls and earrings"
@@ -130,6 +165,51 @@
       "Id": "ParamBreath",
       "GroupId": "",
       "Name": "Breath"
+    },
+    {
+      "Id": "ParamShoulder",
+      "GroupId": "",
+      "Name": "Shoulders"
+    },
+    {
+      "Id": "ParamBob",
+      "GroupId": "",
+      "Name": "Up and down"
+    },
+    {
+      "Id": "ParamChest",
+      "GroupId": "",
+      "Name": "Blouse settling"
+    },
+    {
+      "Id": "ParamFlutter",
+      "GroupId": "",
+      "Name": "Flutter"
+    },
+    {
+      "Id": "ParamFlutterTip",
+      "GroupId": "",
+      "Name": "Flutter, later"
+    },
+    {
+      "Id": "ParamHemWave",
+      "GroupId": "",
+      "Name": "Hem wave"
+    },
+    {
+      "Id": "ParamHemWaveLate",
+      "GroupId": "",
+      "Name": "Hem wave, later"
+    },
+    {
+      "Id": "ParamArmR",
+      "GroupId": "",
+      "Name": "Arm R"
+    },
+    {
+      "Id": "ParamArmL",
+      "GroupId": "",
+      "Name": "Arm L"
     },
     {
       "Id": "ParamTie",
