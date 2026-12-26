@@ -64,6 +64,15 @@ describe.skipIf(!required && !available)('expressions and pose', () => {
     ]);
     // Preview «smile» on the shown model: Add 4, Multiply 1.5 (default 1), Set 7.
     await p.locator('[data-expression="smile"]').click();
+    // In the default left dock the parameter gets the spare space, not the Remove button.
+    expect(
+      await p.locator('.expressions table').evaluate((table) => {
+        const name = table.querySelector('td select')!;
+        const remove = table.querySelector('[title="Remove"]')!;
+        const dock = table.closest('.group-body')!;
+        return dock.scrollWidth <= dock.clientWidth && name.clientWidth > 2 * remove.clientWidth;
+      }),
+    ).toBe(true);
     await p.getByTestId('expression-preview').check();
     await poll(() => param(p, 'ParamA')).toBeCloseTo(4, 2);
     expect(await param(p, 'ParamB')).toBeCloseTo(1.5, 2);

@@ -1543,13 +1543,13 @@ canvas.graph {
   font-weight: 400;
 }
 .expressions th:nth-child(2) {
-  width: clamp(48px, 20%, 54px);
+  width: 48px;
 }
 .expressions th:nth-child(3) {
-  width: clamp(72px, 28%, 78px);
+  width: 72px;
 }
 .expressions th:last-child {
-  width: clamp(24px, 10%, 28px);
+  width: 28px;
 }
 .expressions td :is(select, input, button) {
   width: 100%;
