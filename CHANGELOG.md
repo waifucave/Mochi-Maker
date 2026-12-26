@@ -2,8 +2,10 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
-## Unreleased
+## 0.3.0
 
+- A full sample model, «Tsukimi»: 69 layers, physics, expressions and motions, with her project and the
+  script that rigs her (`samples/`).
 - A new, opened, imported or dropped project asks first when the open one has unsaved changes: save
   them, let them go, or stay.
 - Home inside another app's panel keeps its buttons where they are when the recent projects appear.

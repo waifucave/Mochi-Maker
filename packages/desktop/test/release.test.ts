@@ -36,7 +36,7 @@ describe('the release gate', () => {
         expect.stringMatching(/the tag must be v0\.1\.0/),
       ]);
     expect(releaseProblems({ version: '0.2.0', changelog: CHANGELOG, tag: 'v0.2.0' })).toEqual([
-      expect.stringMatching(/CHANGELOG\.md has no section for 0\.2\.0/),
+      expect.stringMatching(/CHANGELOG\.md has no section for 0\.3\.0/),
     ]);
     // A heading that only starts with the version is not its section.
     expect(
@@ -173,7 +173,7 @@ describe(
       state: { tag: boolean; releases: { tag_name: string; draft: boolean }[] },
     ) {
       const fake = await fakeGitHub({
-        tags: state.tag ? { 'v0.2.0': 'c'.repeat(40) } : {},
+        tags: state.tag ? { 'v0.3.0': 'c'.repeat(40) } : {},
         releases: state.releases.map((r, k) => ({
           ...release(r.tag_name),
           id: k + 1,
@@ -207,28 +207,28 @@ describe(
         releases: [{ tag_name: 'v0.0.9', draft: false }],
       });
       expect(r.code).toBe(0);
-      expect(r.stdout).toBe('0.2.0 (release: by dispatch)\n');
-      expect(r.output).toBe('version=0.2.0\ntag=v0.2.0\nstart=dispatch\n');
+      expect(r.stdout).toBe('0.3.0 (release: by dispatch)\n');
+      expect(r.output).toBe('version=0.3.0\ntag=v0.3.0\nstart=dispatch\n');
       expect(r.seen).toEqual([
-        'GET /repos/o/r/git/ref/tags/v0.2.0 Bearer token-123',
+        'GET /repos/o/r/git/ref/tags/v0.3.0 Bearer token-123',
         'GET /repos/o/r/releases?per_page=100&page=1 Bearer token-123',
       ]);
     });
 
     it('stops a second release by hand: the tag and the release exist', async () => {
-      const r = await gate(byHand, { tag: true, releases: [{ tag_name: 'v0.2.0', draft: false }] });
+      const r = await gate(byHand, { tag: true, releases: [{ tag_name: 'v0.3.0', draft: false }] });
       expect(r.code).toBe(1);
-      expect(r.stderr).toMatch(/The tag v0\.2\.0 exists already/);
-      expect(r.stderr).toMatch(/The release v0\.2\.0 exists already\. Nothing is built\./);
+      expect(r.stderr).toMatch(/The tag v0\.3\.0 exists already/);
+      expect(r.stderr).toMatch(/The release v0\.3\.0 exists already\. Nothing is built\./);
       expect(r.output).toBe('');
     });
 
     it('stops on a leftover draft, and on another branch', async () => {
       const draft = await gate(byHand, {
         tag: false,
-        releases: [{ tag_name: 'v0.2.0', draft: true }],
+        releases: [{ tag_name: 'v0.3.0', draft: true }],
       });
-      expect(draft.stderr).toMatch(/A draft release for v0\.2\.0 exists already/);
+      expect(draft.stderr).toMatch(/A draft release for v0\.3\.0 exists already/);
       const other = await gate(
         { ...byHand, GITHUB_REF: 'refs/heads/next', GITHUB_REF_NAME: 'next' },
         { tag: false, releases: [] },
@@ -240,18 +240,18 @@ describe(
 
     it('lets a pushed tag go ahead, and a run by hand without «release» only checks', async () => {
       const tag = await gate(
-        { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v0.2.0', GITHUB_REF_NAME: 'v0.2.0' },
+        { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v0.3.0', GITHUB_REF_NAME: 'v0.3.0' },
         { tag: true, releases: [] },
       );
-      expect([tag.code, tag.output]).toEqual([0, 'version=0.2.0\ntag=v0.2.0\nstart=tag\n']);
+      expect([tag.code, tag.output]).toEqual([0, 'version=0.3.0\ntag=v0.3.0\nstart=tag\n']);
       const plain = await gate({ ...byHand, RELEASE: 'false' }, { tag: true, releases: [] });
-      expect([plain.code, plain.stdout, plain.seen]).toEqual([0, '0.2.0 (release: no)\n', []]);
+      expect([plain.code, plain.stdout, plain.seen]).toEqual([0, '0.3.0 (release: no)\n', []]);
     });
   },
 );
 
 describe('a release by a tag means a tag was pushed', { timeout: PROCESS }, () => {
-  const tagRef = { GITHUB_REF: 'refs/tags/v0.2.0', GITHUB_REF_NAME: 'v0.2.0' };
+  const tagRef = { GITHUB_REF: 'refs/tags/v0.3.0', GITHUB_REF_NAME: 'v0.3.0' };
 
   it('starts by tag only on a push; a run by hand from a tag ref is by hand', () => {
     expect(startOf({ ...tagRef, GITHUB_EVENT_NAME: 'push' })).toBe('tag');
@@ -266,7 +266,7 @@ describe('a release by a tag means a tag was pushed', { timeout: PROCESS }, () =
 
   it('a run by hand from a tag ref makes nothing without «release», and is refused with it', async () => {
     const run = async (release: string) => {
-      const fake = await fakeGitHub({ tags: { 'v0.2.0': 'c'.repeat(40) } });
+      const fake = await fakeGitHub({ tags: { 'v0.3.0': 'c'.repeat(40) } });
       const out = join(mkdtempSync(join(tmpdir(), 'gate-')), 'output');
       writeFileSync(out, '');
       const r = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) =>
@@ -290,13 +290,13 @@ describe('a release by a tag means a tag was pushed', { timeout: PROCESS }, () =
       return { ...r, output: readFileSync(out, 'utf8'), requests: fake.seen.length };
     };
     const off = await run('false');
-    expect([off.code, off.stdout, off.requests]).toEqual([0, '0.2.0 (release: no)\n', 0]);
+    expect([off.code, off.stdout, off.requests]).toEqual([0, '0.3.0 (release: no)\n', 0]);
     // start=none: the workflow then skips the release job and builds no macOS x64 app.
-    expect(off.output).toBe('version=0.2.0\ntag=v0.2.0\nstart=none\n');
+    expect(off.output).toBe('version=0.3.0\ntag=v0.3.0\nstart=none\n');
     const on = await run('true');
     expect(on.code).toBe(1);
     expect(on.stderr).toMatch(
-      /A release by hand is made from main, not from refs\/tags\/v0\.2\.0\./,
+      /A release by hand is made from main, not from refs\/tags\/v0\.3\.0\./,
     );
     expect(on.output).toBe('');
   });
@@ -732,8 +732,8 @@ describe(
 
     it('the gate lets it go ahead in a private repository, past the real release, and looks only at its tag', async () => {
       const r = await gate(byHand, withReal());
-      expect([r.code, r.stdout]).toEqual([0, '0.2.0 (release: a rehearsal, rehearsal-12)\n']);
-      expect(r.output).toBe('version=0.2.0\ntag=rehearsal-12\nstart=rehearsal\n');
+      expect([r.code, r.stdout]).toEqual([0, '0.3.0 (release: a rehearsal, rehearsal-12)\n']);
+      expect(r.output).toBe('version=0.3.0\ntag=rehearsal-12\nstart=rehearsal\n');
       expect(r.seen).toEqual([
         'GET /repos/o/r',
         'GET /repos/o/r/git/ref/tags/rehearsal-12',

@@ -8,7 +8,7 @@ export const PROTOCOL = 1;
 export const DEFAULT_PORT = 47831;
 export const APP = 'mochi-maker';
 /** Mochi Maker's version (core's VERSION; the bridge does not depend on the core). */
-export const BRIDGE_VERSION = '0.2.0';
+export const BRIDGE_VERSION = '0.3.0';
 /** Largest message, in bytes. */
 export const MAX_MESSAGE = 16 * 1024 * 1024;
 /** A client must say hello within this time. */
