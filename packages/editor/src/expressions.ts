@@ -7,7 +7,7 @@
  */
 import type { Expression, Parameter, Uid } from '@mochi-maker/core';
 import { round, type Editor } from './editor.js';
-import { fill, h } from './dom.js';
+import { fill, h, listNames } from './dom.js';
 import type { Viewport } from './viewport.js';
 import { lazyRender } from './panels.js';
 
@@ -244,6 +244,7 @@ export class ExpressionPalette {
     params: Parameter[],
     blendSelect: (value: Blend, change: (b: Blend) => void, testid?: string) => HTMLElement,
   ): HTMLElement {
+    const names = listNames(params);
     const name = h('input', { value: e.name, dataset: { testid: 'expression-name' } });
     name.addEventListener('change', () =>
       this.editor.transact('Rename expression', [
@@ -278,7 +279,7 @@ export class ExpressionPalette {
         h('span.field-input', fade('fadeIn'), fade('fadeOut')),
       ),
       h(
-        'table.physics-table',
+        'table',
         h(
           'tr',
           ['Parameter', 'Value', 'Blend', ''].map((t) => h('th', t)),
@@ -292,6 +293,7 @@ export class ExpressionPalette {
               h(
                 'select',
                 {
+                  title: names.get(x.parameter)?.full,
                   on: {
                     change: (ev) =>
                       this.set(
@@ -301,7 +303,15 @@ export class ExpressionPalette {
                   },
                 },
                 params.map((p) =>
-                  h('option', { value: p.uid, selected: p.uid === x.parameter }, p.exportId),
+                  h(
+                    'option',
+                    {
+                      value: p.uid,
+                      selected: p.uid === x.parameter,
+                      title: names.get(p.uid)!.full,
+                    },
+                    names.get(p.uid)!.short,
+                  ),
                 ),
               ),
             ),

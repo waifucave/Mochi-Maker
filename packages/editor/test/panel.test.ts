@@ -6,7 +6,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { buildEditor, folderFiles, launch, serve, type Browser, type Page } from './harness.js';
+import {
+  buildEditor,
+  folderFiles,
+  launch,
+  openGolden,
+  serve,
+  type Browser,
+  type Page,
+} from './harness.js';
 
 const SAMPLE = fileURLToPath(new URL('../../../samples/mochi', import.meta.url));
 const required = process.env.MOCHI_MAKER_REQUIRE_RENDER === '1';
@@ -138,6 +146,34 @@ describe('the panel layout', () => {
       await poll(() => clear(p)).toBe(true);
       await p.close();
     }, 90_000);
+
+  it('keeps Remove within the expression card and all physics fields within the side card', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(1280);
+    await openGolden(p, 'golden-11-animation');
+    await p.getByTestId('card-values').click();
+    await p.locator('[data-tab="expression"]').click();
+    await p.locator('[data-expression="smile"]').click();
+    const remove = p.locator('.expressions [title="Remove"]');
+    expect(await remove.count()).toBe(3);
+    expect(
+      await remove.evaluateAll((buttons) =>
+        buttons.every(
+          (b) =>
+            b.getBoundingClientRect().right <=
+            b.closest('.card-body')!.getBoundingClientRect().right,
+        ),
+      ),
+    ).toBe(true);
+    await remove.first().click();
+    await poll(() => remove.count()).toBe(2);
+    await p.evaluate(() => window.mochiEditor.physics.open());
+    await poll(() => p.locator('.physics-edit').count()).toBe(1);
+    expect(await p.locator('.dialog-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
+    await p.close();
+  }, 90_000);
 
   it('has one card open in a narrow panel, one at each side in a wide one', async (t) => {
     if (!browser) return t.skip();

@@ -1,26 +1,78 @@
-/* Mochi Maker's editor. Our own look: soft dark slate, with a mochi-pink accent. */
+/* Quiet. The desktop and browser follow the system, a panel follows its host. */
 :root {
-  --bg: #16181d;
-  --panel: #1e2128;
-  --panel-2: #252932;
-  --line: #323743;
-  --text: #e4e6eb;
-  --dim: #9aa1ad;
-  --accent: #ff7aa2;
-  --accent-2: #46c8ff;
-  --warn: #f4c95d;
-  --error: #ff6b6b;
-  --ok: #7bd88f;
+  --q-ground: #f5f5f5;
+  --q-card: #ffffff;
+  --q-field: #f0f0f0;
+  --q-hover: #efefef;
+  --q-on: #dfdfdf;
+  --q-line: #e8e8e8;
+  --q-text: #1f1f1f;
+  --q-dim: #6b6b6b;
+  --q-faint: #8a8a8a;
+  --q-main: #0a0a0a;
+  --q-main-ink: #ffffff;
+  --q-shadow: 0 1px 2px #1c1b2214, 0 8px 24px #1c1b2214;
+  /* The names the editor's own styles use. */
+  --bg: var(--q-ground);
+  --panel: var(--q-card);
+  --panel-2: var(--q-hover);
+  --line: var(--q-line);
+  --text: var(--q-text);
+  --dim: var(--q-dim);
+  --accent: var(--q-main);
+  --accent-2: var(--q-text);
+  --warn: var(--q-warn);
+  --error: var(--q-error);
+  --ok: var(--q-ok);
+  --q-warn: #a66300;
+  --q-error: #c93c3c;
+  --q-ok: #1e7f47;
+  --graph-0: #2f7d77;
+  --graph-1: #1e7f47;
+  --graph-2: #a66300;
+  --graph-3: #7450ad;
+  --graph-4: #b04a2c;
+  --graph-5: #5f7420;
+  --graph-6: #7d5a48;
   font:
     13px/1.4 system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
-  color: var(--text);
-  background: var(--bg);
+  color-scheme: light;
+  color: var(--q-text);
+  background: var(--q-ground);
+  accent-color: var(--q-main);
+}
+:root[data-appearance='dark'] {
+  --q-ground: #191919;
+  --q-card: #242424;
+  --q-field: #2a2a2a;
+  --q-hover: #2f2f2f;
+  --q-on: #3d3d3d;
+  --q-line: #373737;
+  --q-text: #ededed;
+  --q-dim: #a0a0a0;
+  --q-faint: #7a7a7a;
+  --q-main: #f2f2f2;
+  --q-main-ink: #111111;
+  --q-shadow: 0 1px 2px #00000040, 0 8px 24px #00000040;
+  --q-warn: #f4c95d;
+  --q-error: #e56b6b;
+  --q-ok: #7bd88f;
+  --graph-0: #7cc8bf;
+  --graph-1: #7bd88f;
+  --graph-2: #f4c95d;
+  --graph-3: #c792ea;
+  --graph-4: #ff9e64;
+  --graph-5: #c3d46a;
+  --graph-6: #d3a990;
   color-scheme: dark;
 }
+/* Where the system draws scrollbars of its own, thin ones in the page's colours. */
 * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--q-on) transparent;
   box-sizing: border-box;
 }
 html,
@@ -32,7 +84,7 @@ body,
 button {
   font: inherit;
   color: var(--text);
-  background: var(--panel-2);
+  background: var(--q-field);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 3px 9px;
@@ -45,10 +97,13 @@ button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-button.on,
+button.on {
+  background: var(--q-on);
+  color: var(--text);
+}
 button.primary {
   background: var(--accent);
-  color: #2a0d18;
+  color: var(--q-main-ink);
   border-color: var(--accent);
 }
 input,
@@ -56,14 +111,32 @@ textarea,
 select {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--q-field);
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 2px 6px;
 }
+/* A plain rail with its handle. The marks under it are the keys. */
 input[type='range'] {
   padding: 0;
-  accent-color: var(--accent);
+  appearance: none;
+  height: 18px;
+  margin: 0;
+  border: 0;
+  --key-mark: var(--q-faint);
+  background:
+    var(--keys, none),
+    linear-gradient(var(--q-on), var(--q-on)) center / 100% 3px no-repeat;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--q-main);
+  box-shadow: 0 0 0 2px var(--q-card);
 }
 input[type='color'] {
   padding: 0;
@@ -94,7 +167,7 @@ h3 {
   display: grid;
   height: 100%;
   grid-template-columns: 260px minmax(0, 1fr) 310px;
-  grid-template-rows: 30px 40px minmax(0, 1fr) 180px;
+  grid-template-rows: 30px auto minmax(0, 1fr) 180px;
   grid-template-areas: 'menu menu menu' 'tool tool tool' 'left view right' 'left bottom right';
 }
 .menubar {
@@ -126,14 +199,23 @@ h3 {
   grid-area: tool;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 5px 8px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   min-width: 0;
-  overflow-x: auto;
+  min-height: 40px;
+}
+.toolbar .workspace-switch,
+.toolbar .access-open {
+  max-width: 15vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tb-group {
+  flex-wrap: wrap;
   display: inline-flex;
   gap: 3px;
   padding-left: 8px;
@@ -142,10 +224,6 @@ h3 {
 .tb {
   padding: 2px 8px;
   white-space: nowrap;
-}
-.tb.on {
-  background: var(--accent);
-  color: #2a0d18;
 }
 .workspace-switch {
   font-weight: 600;
@@ -176,9 +254,29 @@ h3 {
   align-items: stretch;
 }
 .cmd-open {
-  min-width: 200px;
+  white-space: nowrap;
   text-align: left;
   color: var(--dim);
+}
+@media (max-width: 1700px) {
+  .toolbar {
+    column-gap: 5px;
+  }
+  .tb-group {
+    padding-left: 5px;
+  }
+  .tb {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 1540px) {
+  .toolbar .tool-icon,
+  .cmd-open kbd {
+    display: none;
+  }
+  .toolbar button {
+    padding-inline: 4px;
+  }
 }
 .agent-dot {
   white-space: nowrap;
@@ -316,7 +414,7 @@ body.docking .dock.empty {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--q-shadow);
   resize: both;
   min-width: 180px;
   min-height: 120px;
@@ -331,7 +429,7 @@ body.docking .dock.empty {
   position: fixed;
   z-index: 20;
   pointer-events: none;
-  background: rgba(70, 200, 255, 0.18);
+  background: color-mix(in srgb, var(--q-main) 18%, transparent);
   border: 2px solid var(--accent-2);
   border-radius: 4px;
 }
@@ -348,7 +446,7 @@ body.docking .dock.empty {
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--accent);
-  color: #2a0d18;
+  color: var(--q-main-ink);
   font-size: 12px;
 }
 .palette-bar {
@@ -362,6 +460,10 @@ body.docking .dock.empty {
 .palette-bar .search {
   flex: 1;
   min-width: 80px;
+}
+.layout .palette-bar .filter {
+  padding-inline: 4px;
+  font-size: 12px;
 }
 .kind-filter {
   padding: 0 6px;
@@ -379,6 +481,7 @@ body.docking .dock.empty {
   font-size: 11px;
 }
 .row-toggle.on {
+  background: none;
   color: var(--accent);
 }
 .row-toggle.inherited {
@@ -402,7 +505,7 @@ button.danger:hover:not(:disabled) {
 }
 .uid {
   margin-left: 8px;
-  color: var(--line);
+  color: var(--q-faint);
 }
 .warn {
   color: var(--warn);
@@ -555,7 +658,7 @@ button.danger:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(22, 24, 29, 0.9);
+  background: var(--panel);
   overflow: auto;
 }
 .atlas-view[hidden] {
@@ -564,7 +667,8 @@ button.danger:hover:not(:disabled) {
 .atlas-view img {
   max-width: 100%;
   max-height: 100%;
-  background: repeating-conic-gradient(#30333b 0% 25%, #2a2d34 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(var(--q-hover) 0% 25%, var(--q-ground) 0% 50%) 0 0 / 16px
+    16px;
   border: 1px solid var(--line);
 }
 .mesh-bar {
@@ -576,7 +680,7 @@ button.danger:hover:not(:disabled) {
   align-items: center;
   padding: 4px 8px;
   border-radius: 8px;
-  background: rgba(58, 37, 48, 0.95);
+  background: var(--panel);
   border: 1px solid var(--accent);
   z-index: 2;
 }
@@ -593,7 +697,7 @@ button.danger:hover:not(:disabled) {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--q-shadow);
   display: flex;
   flex-direction: column;
 }
@@ -625,7 +729,7 @@ button.danger:hover:not(:disabled) {
   position: fixed;
   inset: 0;
   z-index: 25;
-  background: rgba(8, 9, 12, 0.55);
+  background: color-mix(in srgb, var(--q-ground) 60%, transparent);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -639,7 +743,7 @@ button.danger:hover:not(:disabled) {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--q-shadow);
 }
 .dialog.wide {
   width: min(820px, 94vw);
@@ -794,7 +898,7 @@ button.danger:hover:not(:disabled) {
   margin-left: -5px;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 9px solid #f4c95d;
+  border-top: 9px solid var(--q-dim);
   cursor: grab;
 }
 .keyframe {
@@ -859,6 +963,12 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
 }
 canvas.graph {
+  --graph-at: var(--q-main);
+  --graph-key: var(--q-main);
+  --graph-handle: var(--q-dim);
+  --graph-mark: var(--q-faint);
+  --graph-band: color-mix(in srgb, var(--q-main) 7%, transparent);
+
   display: block;
   width: 100%;
   height: 220px;
@@ -907,7 +1017,7 @@ canvas.graph {
   background: var(--panel-2);
 }
 .row.selected {
-  background: #3a2530;
+  background: var(--q-on);
   outline: 1px solid var(--accent);
 }
 .row .icon {
@@ -919,6 +1029,12 @@ canvas.graph {
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
+}
+.parts .row .name,
+.physics-groups .row .name,
+.pose-entry .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .row .extra,
 .row .rev,
@@ -970,18 +1086,7 @@ canvas.graph {
   position: relative;
   flex: 1;
   min-height: 0;
-  background-color: #2a2d34;
-  background-image:
-    linear-gradient(45deg, #30333b 25%, transparent 25%),
-    linear-gradient(-45deg, #30333b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #30333b 75%),
-    linear-gradient(-45deg, transparent 75%, #30333b 75%);
-  background-size: 24px 24px;
-  background-position:
-    0 0,
-    0 12px,
-    12px -12px,
-    -12px 0;
+  background: var(--q-ground);
 }
 .viewport canvas {
   position: absolute;
@@ -1000,7 +1105,7 @@ canvas.graph {
   max-width: 70%;
   padding: 5px 10px;
   border-radius: 6px;
-  background: rgba(22, 24, 29, 0.92);
+  background: var(--panel);
   border: 1px solid var(--line);
   pointer-events: none;
   transition: opacity 0.6s;
@@ -1063,26 +1168,37 @@ canvas.graph {
 }
 .param {
   display: grid;
-  grid-template-columns: minmax(70px, 110px) 1fr 52px 12px;
+  grid-template-columns: minmax(68px, 34%) minmax(0, 1fr) 52px 12px;
   gap: 6px;
   align-items: center;
   padding: 2px 4px;
   border-radius: 4px;
 }
 .param.selected {
-  background: #3a2530;
+  background: var(--q-on);
 }
 .param .pname {
   background: none;
   border: none;
   padding: 0;
   text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.param .range {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
 }
 .param .value {
   width: 52px;
+  padding-inline: 3px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.expressions td input::-webkit-inner-spin-button,
+.param .value::-webkit-inner-spin-button {
+  display: none;
 }
 .param .onkey {
   color: var(--accent);
@@ -1092,7 +1208,7 @@ canvas.graph {
 .commandbar {
   position: fixed;
   inset: 0;
-  background: rgba(8, 9, 12, 0.55);
+  background: color-mix(in srgb, var(--q-ground) 60%, transparent);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -1230,7 +1346,7 @@ canvas.graph {
   align-items: center;
   padding: 6px 10px;
   border-radius: 8px;
-  background: rgba(20, 60, 80, 0.92);
+  background: var(--panel);
   border: 1px solid var(--accent-2);
   font-size: 12px;
   z-index: 2;
@@ -1271,7 +1387,7 @@ canvas.graph {
   align-items: center;
   padding: 3px 6px;
   border-radius: 8px;
-  background: rgba(30, 33, 40, 0.92);
+  background: var(--panel);
   border: 1px solid var(--line);
   z-index: 2;
   color: var(--dim);
@@ -1288,20 +1404,91 @@ canvas.graph {
   font-size: 11px;
 }
 
-/* The physics dialog. */
-.dialog.physics-dialog {
-  right: 330px;
-  top: 80px;
-  width: min(980px, calc(100vw - 346px));
+/* Physics takes the right dock's place until closed. The canvas gets the rest, even with palettes hidden. */
+.layout:has(> .physics-dialog) {
+  --physics-width: min(390px, 40vw);
+}
+.layout:has(> .physics-dialog) .dock-right {
+  display: none;
+}
+.layout > .dialog.physics-dialog {
+  grid-area: right;
+  position: static;
+  z-index: auto;
+  width: auto;
+  max-width: none;
+  max-height: 100%;
+  min-height: 0;
+  border: none;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
 }
 .physics {
-  display: grid;
-  /* minmax: the settings column may not grow past the dialog. */
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 14px;
+  overflow-wrap: anywhere;
 }
-.physics > :last-child {
-  overflow-x: auto;
+.physics .field {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.physics .field-input {
+  gap: 4px;
+  max-width: 100%;
+}
+.physics .field-input .num {
+  min-width: 0;
+  max-width: 64px;
+}
+.physics :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.physics-edit {
+  margin-top: 16px;
+}
+.physics-input,
+.physics-stage,
+.physics-output {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: end;
+  font-size: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.physics-edit :where(.physics-input, .physics-stage, .physics-output) > label {
+  flex: 1 1 60px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+}
+.physics-edit label > span:first-child {
+  color: var(--dim);
+}
+.physics-edit label:has(select) {
+  flex-basis: 130px;
+}
+.physics-edit :is(.physics-input, .physics-output) > label:first-child {
+  flex-basis: 100%;
+}
+.physics-edit label :is(select, .num) {
+  width: 100%;
+}
+.physics-stage > div:first-child {
+  flex-basis: 100%;
+}
+.physics-edit .physics-stage > label {
+  flex-basis: 26%;
+}
+.physics-output > div {
+  display: flex;
+  gap: 4px;
+}
+.physics-output label:has(.peak) {
+  flex-basis: 130px;
 }
 .physics-groups .row {
   cursor: pointer;
@@ -1336,28 +1523,40 @@ canvas.graph {
   background: var(--accent);
   pointer-events: none;
 }
-.physics-table {
+/* Expressions share a narrow dock with the parameters. Leave the parameter the remaining space. */
+.expressions .field-input {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.expressions .field-input input.num {
+  width: 70px;
+}
+.expressions table {
+  table-layout: fixed;
   border-collapse: collapse;
   width: 100%;
   font-size: 12px;
 }
-.physics-table th {
+.expressions th {
   text-align: left;
   color: var(--dim);
   font-weight: 400;
 }
-.physics-table td {
-  padding: 1px 3px;
+.expressions th:nth-child(2) {
+  width: clamp(48px, 20%, 54px);
 }
-.physics-table select {
-  max-width: 150px;
+.expressions th:nth-child(3) {
+  width: clamp(72px, 28%, 78px);
 }
-.physics-table .num {
-  width: 56px;
+.expressions th:last-child {
+  width: clamp(24px, 10%, 28px);
+}
+.expressions td :is(select, input, button) {
+  width: 100%;
+  padding-inline: 3px;
 }
 .peak {
   color: var(--dim);
-  white-space: nowrap;
 }
 .peak.warn {
   color: var(--warn);
@@ -1390,12 +1589,13 @@ canvas.graph {
 }
 .pose-entry {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   padding: 1px 0;
 }
 .pose-entry .name {
-  flex: 1;
+  flex: 1 1 70px;
   cursor: pointer;
 }
 .pose-entry select {

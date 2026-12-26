@@ -7,7 +7,7 @@
 import type { LintResult as Lint, Parameter, PhysicsSetting, Uid } from '@mochi-maker/core';
 import { lint } from '@mochi-maker/core';
 import { round, type Editor } from './editor.js';
-import { fill, h } from './dom.js';
+import { fill, h, listNames } from './dom.js';
 import { dialog, type Dialog } from './dialogs.js';
 import type { Tips } from './tips.js';
 import type { Viewport } from './viewport.js';
@@ -105,7 +105,6 @@ export class PhysicsDialog {
     if (this.d) return;
     this.d = dialog('Physics', [this.body], {
       modal: false,
-      wide: true,
       testid: 'physics',
       onClose: () => {
         this.d = null;
@@ -113,6 +112,8 @@ export class PhysicsDialog {
       },
     });
     this.d.el.classList.add('physics-dialog');
+    // Take the Inspector's place in the standalone layout. A host panel makes room for its own side card.
+    this.viewport.root.closest('.layout')?.append(this.d.el);
     this.render();
     this.tips.tip(
       'physics-save',
@@ -184,6 +185,9 @@ export class PhysicsDialog {
   /** The live test: Mochi2D's physics in the View area, and the outputs' peaks. */
   setTest(on: boolean): void {
     this.viewport.setSimulate(on);
+    // Keep the pad that took pointer capture, including when a drag switches the test on.
+    const test = this.body.querySelector<HTMLInputElement>('[data-testid="physics-test"]');
+    if (test) test.checked = on;
     cancelAnimationFrame(this.raf);
     if (!on) return;
     const tick = () => {
@@ -192,7 +196,6 @@ export class PhysicsDialog {
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
-    this.render();
   }
 
   /** Reads the outputs' values from the model shown, and widens their observed ranges. */
@@ -277,10 +280,7 @@ export class PhysicsDialog {
     };
     pad.addEventListener('pointerdown', (e) => {
       pad.setPointerCapture(e.pointerId);
-      if (!this.viewport.simulate) {
-        this.setTest(true);
-        this.render();
-      }
+      if (!this.viewport.simulate) this.setTest(true);
       const move = (m: PointerEvent) => {
         const r = pad.getBoundingClientRect();
         const fx = Math.max(-1, Math.min(1, ((m.clientX - r.left) / r.width) * 2 - 1));
@@ -290,11 +290,11 @@ export class PhysicsDialog {
       move(e);
       const up = () => {
         pad.removeEventListener('pointermove', move);
-        pad.removeEventListener('pointerup', up);
+        pad.removeEventListener('lostpointercapture', up);
         set(0, 0);
       };
       pad.addEventListener('pointermove', move);
-      pad.addEventListener('pointerup', up);
+      pad.addEventListener('lostpointercapture', up);
     });
     return pad;
   }
@@ -304,6 +304,7 @@ export class PhysicsDialog {
   render(): void {
     if (!this.d) return;
     const settings = this.settings;
+    const groups = listNames(settings);
     if (this.current && !settings.some((s) => s.uid === this.current)) this.current = null;
     this.current ??= settings[0]?.uid ?? null;
     const s = settings.find((x) => x.uid === this.current);
@@ -356,7 +357,7 @@ export class PhysicsDialog {
                 },
               },
             }),
-            h('span.name', x.name),
+            h('span.name', groups.get(x.uid)!.short),
             h('span.extra', `${x.inputs.length} in · ${x.outputs.length} out`),
           ),
         ),
@@ -505,20 +506,18 @@ export class PhysicsDialog {
 
   private editorFor(s: PhysicsSetting, problems: Lint[]): HTMLElement {
     const params = this.params();
+    const names = listNames(params);
     this.peakEls.clear();
     const paramSelect = (value: Uid, change: (u: Uid) => void, testid: string) =>
       h(
         'select',
         {
           dataset: { testid },
+          title: names.get(value)?.full,
           on: { change: (e) => change((e.target as HTMLSelectElement).value) },
         },
         params.map((p) =>
-          h(
-            'option',
-            { value: p.uid, selected: p.uid === value },
-            p.name ? `${p.name} (${p.exportId})` : p.exportId,
-          ),
+          h('option', { value: p.uid, selected: p.uid === value }, names.get(p.uid)!.full),
         ),
       );
     const typeSelect = (value: string, change: (t: 'X' | 'Y' | 'Angle') => void) =>
@@ -577,6 +576,8 @@ export class PhysicsDialog {
       this.update(s, (f) => (f.name = name.value || f.name), 'Rename physics'),
     );
     const firstParam = params[0]?.uid;
+    // Keep each input, stage and output together, with its labels even when it wraps.
+    const field = (label: string, control: HTMLElement) => h('label', h('span', label), control);
     const outputRows = s.outputs.map((o, i) => {
       const p = this.editor.view.get(o.parameter) as Parameter | undefined;
       const peak = p ? this.peakOf(p) : { above: 0, below: 0 };
@@ -590,17 +591,17 @@ export class PhysicsDialog {
       );
       if (p) this.peakEls.set(p.uid, peakEl);
       return h(
-        'tr',
-        h(
-          'td',
+        'div.physics-output',
+        field(
+          'Parameter',
           paramSelect(
             o.parameter,
             (u) => this.update(s, (f) => (f.outputs[i]!.parameter = u)),
             `output-param-${i}`,
           ),
         ),
-        h(
-          'td',
+        field(
+          'Stage',
           h(
             'select',
             {
@@ -622,29 +623,29 @@ export class PhysicsDialog {
             ),
           ),
         ),
-        h(
-          'td',
+        field(
+          'As',
           typeSelect(o.type, (t) => this.update(s, (f) => (f.outputs[i]!.type = t))),
         ),
-        h(
-          'td',
+        field(
+          'Scale',
           num(
             o.scale,
             (n) => this.update(s, (f) => (f.outputs[i]!.scale = n)),
             `output-scale-${i}`,
           ),
         ),
-        h(
-          'td',
+        field(
+          'Share (%)',
           num(o.weight, (n) => this.update(s, (f) => (f.outputs[i]!.weight = n))),
         ),
-        h(
-          'td',
+        field(
+          'Invert',
           check(o.reflect, (b) => this.update(s, (f) => (f.outputs[i]!.reflect = b))),
         ),
-        h('td', peakEl),
+        field('Peak', peakEl),
         h(
-          'td',
+          'div',
           h(
             'button.step',
             {
@@ -691,41 +692,34 @@ export class PhysicsDialog {
           )
         : null,
       h('h3', 'Inputs'),
-      h(
-        'table.physics-table',
+      s.inputs.map((x, i) =>
         h(
-          'tr',
-          ['Parameter', 'As', 'Share (%)', 'Invert', ''].map((t) => h('th', t)),
-        ),
-        s.inputs.map((x, i) =>
-          h(
-            'tr',
-            h(
-              'td',
-              paramSelect(
-                x.parameter,
-                (u) => this.update(s, (f) => (f.inputs[i]!.parameter = u)),
-                `input-param-${i}`,
-              ),
+          'div.physics-input',
+          field(
+            'Parameter',
+            paramSelect(
+              x.parameter,
+              (u) => this.update(s, (f) => (f.inputs[i]!.parameter = u)),
+              `input-param-${i}`,
             ),
-            h(
-              'td',
-              typeSelect(x.type, (t) => this.update(s, (f) => (f.inputs[i]!.type = t))),
-            ),
-            h(
-              'td',
-              num(
-                x.weight,
-                (n) => this.update(s, (f) => (f.inputs[i]!.weight = n)),
-                `input-weight-${i}`,
-              ),
-            ),
-            h(
-              'td',
-              check(x.reflect, (b) => this.update(s, (f) => (f.inputs[i]!.reflect = b))),
-            ),
-            h('td', remove('inputs', i)),
           ),
+          field(
+            'As',
+            typeSelect(x.type, (t) => this.update(s, (f) => (f.inputs[i]!.type = t))),
+          ),
+          field(
+            'Share (%)',
+            num(
+              x.weight,
+              (n) => this.update(s, (f) => (f.inputs[i]!.weight = n)),
+              `input-weight-${i}`,
+            ),
+          ),
+          field(
+            'Invert',
+            check(x.reflect, (b) => this.update(s, (f) => (f.inputs[i]!.reflect = b))),
+          ),
+          h('div', remove('inputs', i)),
         ),
       ),
       h(
@@ -748,57 +742,50 @@ export class PhysicsDialog {
       range('position'),
       range('angle'),
       h('h3', 'Pendulum'),
-      h(
-        'table.physics-table',
+      s.particles.map((p, i) =>
         h(
-          'tr',
-          ['', 'X', 'Y', 'Length', 'Swing', 'Reaction', 'Settling', ''].map((t) => h('th', t)),
-        ),
-        s.particles.map((p, i) =>
-          h(
-            'tr',
-            h('td', i === 0 ? 'root' : `stage ${i}`),
-            h(
-              'td',
-              num(p.x, (n) => this.update(s, (f) => (f.particles[i]!.x = n))),
-            ),
-            h(
-              'td',
-              num(p.y, (n) => this.update(s, (f) => (f.particles[i]!.y = n))),
-            ),
-            h(
-              'td',
-              num(p.radius, (n) => this.update(s, (f) => (f.particles[i]!.radius = n))),
-            ),
-            h(
-              'td',
-              num(
-                p.mobility,
-                (n) => this.update(s, (f) => (f.particles[i]!.mobility = n)),
-                `particle-mobility-${i}`,
-                '0.01',
-              ),
-            ),
-            h(
-              'td',
-              num(
-                p.delay,
-                (n) => this.update(s, (f) => (f.particles[i]!.delay = n)),
-                undefined,
-                '0.01',
-              ),
-            ),
-            h(
-              'td',
-              num(
-                p.acceleration,
-                (n) => this.update(s, (f) => (f.particles[i]!.acceleration = n)),
-                undefined,
-                '0.01',
-              ),
-            ),
-            h('td', remove('particles', i)),
+          'div.physics-stage',
+          h('div', i === 0 ? 'root' : `stage ${i}`),
+          field(
+            'X',
+            num(p.x, (n) => this.update(s, (f) => (f.particles[i]!.x = n))),
           ),
+          field(
+            'Y',
+            num(p.y, (n) => this.update(s, (f) => (f.particles[i]!.y = n))),
+          ),
+          field(
+            'Length',
+            num(p.radius, (n) => this.update(s, (f) => (f.particles[i]!.radius = n))),
+          ),
+          field(
+            'Swing',
+            num(
+              p.mobility,
+              (n) => this.update(s, (f) => (f.particles[i]!.mobility = n)),
+              `particle-mobility-${i}`,
+              '0.01',
+            ),
+          ),
+          field(
+            'Reaction',
+            num(
+              p.delay,
+              (n) => this.update(s, (f) => (f.particles[i]!.delay = n)),
+              undefined,
+              '0.01',
+            ),
+          ),
+          field(
+            'Settling',
+            num(
+              p.acceleration,
+              (n) => this.update(s, (f) => (f.particles[i]!.acceleration = n)),
+              undefined,
+              '0.01',
+            ),
+          ),
+          h('div', remove('particles', i)),
         ),
       ),
       h(
@@ -854,16 +841,7 @@ export class PhysicsDialog {
         'Swing: how readily it swings (0.7 to 0.99 suits most); Reaction: how fast it follows; Settling: how fast it comes to rest; Length: the distance from the stage before.',
       ),
       h('h3', 'Outputs'),
-      h(
-        'table.physics-table',
-        h(
-          'tr',
-          ['Parameter', 'Stage', 'As', 'Scale', 'Share (%)', 'Invert', 'Peak', ''].map((t) =>
-            h('th', t),
-          ),
-        ),
-        outputRows,
-      ),
+      outputRows,
       h(
         'button',
         {

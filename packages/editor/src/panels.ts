@@ -29,7 +29,7 @@ import {
 } from '@mochi-maker/core';
 import { DeformerMapper } from '@mochi-maker/export';
 import { round, type DocumentEvent, type Editor, type Message } from './editor.js';
-import { fill, h } from './dom.js';
+import { fill, h, listNames } from './dom.js';
 import type { Viewport } from './viewport.js';
 import type { AgentSurface } from './agent.js';
 import type { BridgeHost } from './host.js';
@@ -113,6 +113,7 @@ window.addEventListener('pointerup', () => (toggleDrag = null));
 
 interface TreeRow {
   o: DocObject;
+  display?: string;
   depth: number;
   /** The row's parent in the tree (for "the same level"). */
   parent: Uid | null;
@@ -367,6 +368,7 @@ abstract class TreePalette {
       row.parent,
       row.o.kind,
       label(row.o),
+      row.display,
       row.extra ?? '',
       e.hidden.has(u),
       e.isHidden(u),
@@ -406,7 +408,7 @@ abstract class TreePalette {
       this.toggle('hide', row),
       this.toggle('lock', row),
       h('span.icon', KIND_ICON[o.kind] ?? '·'),
-      h('span.name', label(o)),
+      h('span.name', { title: label(o) }, row.display ?? label(o)),
       row.extra ? h('span.extra', row.extra) : null,
     );
     return el;
@@ -498,6 +500,8 @@ export class PartsPalette extends TreePalette {
     walk(v.project().root, 0, null);
     for (const d of v.ofKind(['warp', 'rotation']))
       if (d.part === null) rows.push({ o: d, depth: 0, parent: null });
+    const names = listNames(rows.map((r) => r.o));
+    for (const row of rows) row.display = names.get(row.o.uid)!.short;
     return rows;
   }
 

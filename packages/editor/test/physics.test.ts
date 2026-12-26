@@ -38,6 +38,48 @@ const available = await launch().then(async (b) => {
 });
 
 describe.skipIf(!required && !available)('the physics dialog', () => {
+  it('keeps the canvas clear and the first drag live even before ticking Test', async () => {
+    const p = await browser!.newPage({ viewport: { width: 1280, height: 800 } });
+    await p.goto(`${url}?nohome`);
+    await p.waitForFunction(() => window.mochi !== undefined);
+    await openGolden(p, 'golden-11-animation');
+    await p.evaluate(() =>
+      window.mochiEditor.editor.transact('namesakes', [
+        { name: 'object.rename', args: { target: '@param:ParamIn', name: 'Hair' } },
+        { name: 'object.rename', args: { target: '@param:ParamOut', name: 'Hair' } },
+      ]),
+    );
+    await settled(p);
+    const canvas = p.getByTestId('overlay');
+    const before = await canvas.boundingBox();
+    await p.evaluate(() => window.mochiEditor.physics.open());
+    const physics = p.getByTestId('physics');
+    const body = physics.locator('.dialog-body');
+    expect(await body.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect(await p.getByTestId('input-param-0').locator('option:checked').innerText()).toBe(
+      'Hair (ParamIn)',
+    );
+    expect(await p.getByTestId('output-param-0').locator('option:checked').innerText()).toBe(
+      'Hair (ParamOut)',
+    );
+    const pad = (await p.getByTestId('physics-pad').boundingBox())!;
+    const input = () =>
+      p.evaluate(() => window.mochiEditor.viewport.model!.getParameter('ParamIn'));
+    await p.mouse.move(pad.x + 5, pad.y + 30);
+    await p.mouse.down();
+    expect(await p.getByTestId('physics-test').isChecked()).toBe(true);
+    await poll(input).toBeLessThan(0);
+    await p.mouse.move(pad.x + pad.width - 5, pad.y + 30);
+    await poll(input).toBeGreaterThan(9);
+    const box = (await canvas.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual((await physics.boundingBox())!.x);
+    await p.mouse.up();
+    await poll(input).toBe(5);
+    await physics.locator('.float-close').click();
+    expect(await canvas.boundingBox()).toEqual(before);
+    await p.close();
+  }, 120_000);
+
   it('edits physics as commands, tests it live, and rescales an output to 100 %', async () => {
     const p = await browser!.newPage({ viewport: { width: 1400, height: 900 } });
     const errors: string[] = [];

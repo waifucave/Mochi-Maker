@@ -47,3 +47,20 @@ export function fill(el: Element, ...children: Child[]): void {
   el.replaceChildren();
   append(el, children);
 }
+
+/** Prefer short names. Keep the ID visible for namesakes, even if a filter hides one of them. */
+export function listNames(items: { uid: string; name?: string; exportId?: string }[]) {
+  const counts = new Map<string, number>();
+  const entries = items.map(({ uid, name, exportId }) => {
+    const id = exportId || uid;
+    const text = name?.trim() || id;
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+    return { uid, id, text };
+  });
+  return new Map(
+    entries.map(({ uid, id, text }) => {
+      const full = text === id ? id : `${text} (${id})`;
+      return [uid, { short: counts.get(text)! > 1 ? full : text, full }];
+    }),
+  );
+}

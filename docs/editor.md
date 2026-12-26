@@ -15,6 +15,10 @@ npm run build:editor   # static build in packages/editor/dist
 
 ## The window
 
+The desktop and browser follow the system's light or dark appearance as it changes. Both use the
+same colors as the [panel](#inside-another-apps-panel). In a narrower window the toolbar keeps
+the tool names, drops the pictures beside them, then wraps if it needs another line.
+
 | Area | What it holds |
 |---|---|
 | **Menu bar** | «File», «Edit», «Show» (or «Display», a setting), «Modeling», «Animation», «Window», «Help». While mesh editing is on, a «Mesh Edit mode» menu appears. Each item shows its current key. |
@@ -35,9 +39,9 @@ them, let them go, or stay with the project.
 
 | Palette | What it is for |
 |---|---|
-| **Parts** | The objects grouped by part, in layer order, with each one's draw order at the pose. Show/hide and lock toggles on every row; filters by type and by name or ID; drag an ArtMesh or part onto a part to move it there. |
+| **Parts** | Objects grouped by part, in layer order, with each one's draw order at the pose. Rows show names, with IDs for matching names. Hover over a name for its ID. Show/hide and lock toggles on every row; filters by type and by name or ID; drag an ArtMesh or part onto a part to move it there. |
 | **Deformer** | The same objects by parent-child hierarchy. Drag an object onto a deformer to reparent it in place (`mesh.reparent`, `deformer.reparent`). |
-| **Parameter** | A slider per parameter, in groups. «+2 keys» and «+3 keys» add keys at the ends (and the middle) of the range to the selected objects for the parameter picked by clicking its name; «New…» creates a parameter; the palette menu has Reset Parameters and «Lock Default Forms». A filter shows only the parameters keyed on the selection. Double-click a name to type exact keys; right-click near a key to snap to it. |
+| **Parameter** | A slider per parameter, in groups. The value beside the slider is editable. A filled diamond means the value is on a key. «+2 keys» and «+3 keys» add keys at the ends (and the middle) of the range to the selected objects for the parameter picked by clicking its name; «New…» creates a parameter; the palette menu has Reset Parameters and «Lock Default Forms». A filter shows only the parameters keyed on the selection. Double-click a name to type exact keys; right-click near a key to snap to it. |
 | **Inspector** | The selection's properties: name, ID, part, parent, mask and its inversion, culling, «Standard Angle» of rotation deformers, a parameter's standard groups (Eye blink, Lip sync), and the keyform at the pose (opacity, draw order with ±10 and ±100 steps and drag-to-change, angle, origin in canvas pixels, scale, multiply and screen colors). A locked object's fields are locked too (a setting). |
 | **Tool Details** | The active tool and edit level; in mesh editing, its sub-tools (select and move, add vertices, lasso), Delete, Flip Edge, Connect Vertices, Automatic Mesh, Confirm and Cancel. |
 | **Project** | The model's files and its layers. |
@@ -420,7 +424,8 @@ before the editor starts (`src/host-panel.ts`). The editor then draws its panel 
 colors as `--q-ground`, `--q-card`, `--q-field`, `--q-hover`, `--q-on`, `--q-line`, `--q-text`,
 `--q-dim`, `--q-faint`, `--q-main`, `--q-main-ink`, `--q-warn`, `--q-error` and `--q-ok` on the
 root element, and
-`data-appearance="dark"` there for its dark theme. Without `mochiPanel`, nothing of this is made.
+`data-appearance="dark"` there for its dark theme. The host controls the appearance even when it
+differs from the system.
 
 Files go through `window.mochiDesktop`, as in the desktop build (`DesktopApi` in
 `src/desktop.ts`). An app that opens its folder dialog only right after the person's own press gives
@@ -566,7 +571,10 @@ second waits until the motion has a sound.
 
 ## Physics (M9)
 
-Modeling › Physics… opens the physics dialog, which leaves the canvas usable. Every change is a command; testing is a view setting.
+Modeling › Physics… opens Physics beside the canvas. In the desktop and browser it takes the
+right palettes' place until you close it. Scroll down for the selected group's inputs, pendulum
+and outputs. Each parameter shows its name followed by its ID. Editing changes the project.
+Testing only changes the view.
 
 - **Import .physics3.json…** reads a physics file made elsewhere through
   `physics.import` (export.md): groups are added, or replaced when the name is the same; inputs
@@ -586,7 +594,7 @@ Modeling › Physics… opens the physics dialog, which leaves the canvas usable
   «100 % ↑» and «100 % ↓» rescale the output so its observed peak reaches 100 %.
 - **Frame rate** of the simulation (0: one step per frame), exported as the file's `Fps`.
 - **Test:** runs Mochi2D's physics in the View area (the physics effect of the shown model, the only
-  effect that runs while editing). The pad drives the group's inputs (X and angle inputs
+  effect that runs while editing). Dragging the pad starts the test and drives the group's inputs (X and angle inputs
   horizontally, Y inputs vertically) and lets go to their defaults on release, so the pendulum
   settles; moving the input parameters or playing a motion drives it too. Closing the dialog stops
   the test.

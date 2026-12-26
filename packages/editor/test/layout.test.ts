@@ -125,6 +125,60 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.close();
   }, 120_000);
 
+  it('fits the tools and parameters, follows system colours and clears hover on leaving the view', async () => {
+    const p = await page();
+    await openGolden(p, 'golden-1-keyforms');
+    await settled(p);
+    for (const [width, colorScheme] of [
+      [1600, 'dark'],
+      [1280, 'light'],
+    ] as const) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.emulateMedia({ colorScheme });
+      await poll(() =>
+        p.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+      ).toBe(colorScheme);
+      expect(
+        await p.evaluate(() => {
+          const toolbar = document.querySelector<HTMLElement>('.toolbar')!;
+          const group = document.querySelector('.parameter')!.closest('.group-body')!;
+          const row = group.querySelector('.param')!;
+          const edge = group.getBoundingClientRect().right;
+          return (
+            toolbar.scrollWidth <= toolbar.clientWidth &&
+            group.scrollWidth <= group.clientWidth &&
+            ['.range', '.value', '.onkey'].every((s) => {
+              const box = row.querySelector(s)!.getBoundingClientRect();
+              return box.width > 0 && box.right <= edge;
+            })
+          );
+        }),
+      ).toBe(true);
+    }
+    const uid = await uidOf(p, '@mesh:ArtMesh_Square');
+    const a = await vertexClient(p, uid, 0);
+    const c = await vertexClient(p, uid, 2);
+    const opacity = () => p.getByTestId('overlay').evaluate((e) => getComputedStyle(e).opacity);
+    await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
+    await poll(opacity).toBe('1');
+    await p.getByTestId('home-button').hover();
+    await poll(opacity).toBe('0');
+    // A rename alone invalidates a reused row; namesakes keep their IDs through filtering.
+    const name = p.locator(`.parts .row[data-uid="${uid}"] .name`);
+    expect(await name.innerText()).toBe('Square');
+    await p.evaluate(() =>
+      window.mochiEditor.editor.transact('namesakes', [
+        { name: 'object.rename', args: { target: '@mesh:ArtMesh_Square', name: 'Body' } },
+        { name: 'object.rename', args: { target: '@part:PartBody', name: 'Body' } },
+      ]),
+    );
+    await poll(() => name.innerText()).toBe('Body (ArtMesh_Square)');
+    await p.locator('.parts .filter').fill('ArtMesh_Square');
+    expect(await name.innerText()).toBe('Body (ArtMesh_Square)');
+    expect(errorsOf(p)).toEqual([]);
+    await p.close();
+  }, 120_000);
+
   it('docks palettes: as a tab, between groups, floating; layouts per workspace, with a reset', async () => {
     const p = await page();
     await openGolden(p, 'golden-1-keyforms');

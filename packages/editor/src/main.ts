@@ -129,6 +129,16 @@ declare global {
   }
 }
 
+/** Inside another app's panel, that app; null in a browser and in the desktop build. */
+const inPanel = panelHost();
+if (!inPanel) {
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const follow = () =>
+    (document.documentElement.dataset.appearance = dark.matches ? 'dark' : 'light');
+  follow();
+  dark.addEventListener('change', follow);
+}
+
 const settings = new SettingsStore();
 /** Glue and blend-shape authoring, from the settings' Features (off by default in this build). */
 const featuresOf = (v: typeof settings.value) => ({
@@ -159,8 +169,6 @@ const link = new LiveLink(editor);
 const desktopApiNow = desktopApi();
 const desktop = desktopApiNow ? new DesktopFiles(editor, desktopApiNow, link) : null;
 const access = new AgentAccess(editor, host);
-/** Inside another app's panel, that app; null in a browser and in the desktop build. */
-const inPanel = panelHost();
 const cards = inPanel ? new CardDock(viewArea) : null;
 const dock = cards ?? new Dock(viewArea);
 const tabs = new ViewTabs(editor, viewport, dock, settings);
@@ -757,6 +765,11 @@ const timeline: TimelinePalette = new TimelinePalette(
   () => dock.activeId === 'animation',
 );
 viewport.recorder = timeline;
+// Redraw the canvases when either the system or the host changes the page's colours.
+new MutationObserver(() => {
+  viewport.refreshLook();
+  timeline.drawGraph();
+}).observe(document.documentElement, { attributeFilter: ['style', 'data-appearance'] });
 const templatePalette = new TemplatePalette(editor, playback, timeline);
 const palettes: [string, string, { el: HTMLElement }][] = [
   ['parts', 'Parts', partsPalette],
@@ -2432,6 +2445,7 @@ const redoButton = h(
 const tbButton = (id: string, text: string, testid?: string) => {
   const a = keymap.get(id)!;
   const key = keymap.shortcut(id);
+  const space = text.indexOf(' ');
   const b = h(
     'button.tb',
     {
@@ -2441,7 +2455,7 @@ const tbButton = (id: string, text: string, testid?: string) => {
       dataset: { testid: testid ?? `tb-${id}` },
       on: { click: () => keymap.run(id) },
     },
-    text,
+    space < 0 ? text : [h('span.tool-icon', text.slice(0, space + 1)), text.slice(space + 1)],
   );
   return b;
 };
@@ -2556,8 +2570,8 @@ if (!inPanel)
       dock.regionSize('right'),
       dock.regionSize('bottom'),
     ];
-    layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) ${r}px`;
-    layout.style.gridTemplateRows = `30px 40px minmax(0, 1fr) ${b}px`;
+    layout.style.gridTemplateColumns = `${l}px minmax(0, 1fr) var(--physics-width, ${r}px)`;
+    layout.style.gridTemplateRows = `30px auto minmax(0, 1fr) ${b}px`;
     for (const [name, s] of regionSplitters) {
       const host = dock[name];
       if (!host.contains(s)) host.append(s);

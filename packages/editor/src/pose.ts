@@ -5,7 +5,7 @@
  */
 import type { Uid } from '@mochi-maker/core';
 import type { Editor } from './editor.js';
-import { fill, h } from './dom.js';
+import { fill, h, listNames } from './dom.js';
 import type { Viewport } from './viewport.js';
 
 type Group = { part: Uid; links: Uid[] }[];
@@ -116,6 +116,7 @@ export class PoseSection {
       return o && 'exportId' in o ? o.exportId : u;
     };
     const parts = v.ofKind('part');
+    const names = listNames(parts);
     const sel = this.selectedParts();
     fill(
       this.el,
@@ -229,8 +230,8 @@ export class PoseSection {
                     }),
                     h(
                       'span.name',
-                      { on: { click: () => this.editor.select(e.part) } },
-                      label(e.part),
+                      { title: label(e.part), on: { click: () => this.editor.select(e.part) } },
+                      names.get(e.part)?.short ?? label(e.part),
                     ),
                     h(
                       'select',
@@ -256,7 +257,7 @@ export class PoseSection {
                           h(
                             'option',
                             { value: p.uid, selected: e.links.includes(p.uid) },
-                            p.exportId,
+                            names.get(p.uid)!.short,
                           ),
                         ),
                     ),

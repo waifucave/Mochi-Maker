@@ -50,13 +50,8 @@ export class Panel {
     p.dock.sign = (name, size) => this.sign(name, size);
     this.el = h('div.page', p.viewBody, p.viewControls, this.top, this.bar, p.dock.layer);
     p.dock.onResize = () => this.settle();
-    this.ink();
     // A dialog that leaves the canvas free (Physics, Auto Mesh, a template) lies where a card would.
     new MutationObserver(() => this.besides()).observe(document.body, { childList: true });
-    // The host sets its colours on the page, and again when its theme changes.
-    new MutationObserver(() => this.ink()).observe(document.documentElement, {
-      attributeFilter: ['style', 'data-appearance'],
-    });
     new ResizeObserver(() => {
       p.dock.resized(this.el.clientWidth);
       this.settle();
@@ -65,40 +60,6 @@ export class Panel {
 
   private sign(name: string, size = 18): Node {
     return this.p.host.icon?.(name, size) ?? h('span.sign', SIGNS[name] ?? '•');
-  }
-
-  /** Draws the selection, meshes and tools over the canvas in the page's own colours. */
-  private ink(): void {
-    const css = getComputedStyle(document.documentElement);
-    const [main, card, dim, faint] = ['main', 'card', 'dim', 'faint'].map((n) =>
-      css.getPropertyValue(`--q-${n}`).trim(),
-    ) as [string, string, string, string];
-    this.p.viewport.look = {
-      lines: dim,
-      focus: main,
-      highlight: dim,
-      hover: dim,
-      selected: main,
-      edited: main,
-      editedToo: dim,
-      point: card,
-      editedPoint: card,
-      pickedPoint: main,
-      pointEdge: main,
-      box: main,
-      boxFill: card,
-      deformer: main,
-      deformerFill: card,
-      deformerEdge: main,
-      path: main,
-      pathDim: faint,
-      pathFill: card,
-      anchor: main,
-      anchorEdge: card,
-      net: dim,
-      halo: card,
-    };
-    this.p.viewport.drawOverlay();
   }
 
   /** The open dialogs beside the canvas. */
