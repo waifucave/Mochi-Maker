@@ -178,7 +178,11 @@ export class BridgeServer {
       // A peer that breaks the protocol (a message past MAX_MESSAGE, a bad frame) gets its
       // connection closed by ws, with a close code; without a listener, the error would be
       // thrown and stop the bridge.
-      ws.on('error', () => ws.terminate());
+      ws.on('error', () => {
+        // Let ws finish a close it already started. Terminating here can discard the 1009
+        // close frame while the sender is still writing the rest of the message.
+        if (ws.readyState === WebSocket.OPEN) ws.terminate();
+      });
       if (path === '/host') this.onHost({ ws, role: 'host', welcomed: false });
       else this.onClient({ ws, role: 'api', subscriptions: [], calls: [] });
     });
