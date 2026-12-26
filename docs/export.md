@@ -49,7 +49,9 @@ Golden tests pin the hashes.
    - Regions are packed (skyline, tallest first) into pages of the atlas
      size. Each page is then trimmed to the smallest power of two that holds
      it.
-   - Edge colors are bled into transparent pixels.
+   - Edge colors spread up to eight pixels into transparent areas within the
+     region. Each step reads the previous step, preferring left, then right,
+     then above, then below for ties. Alpha stays unchanged.
    - A region larger than a page is refused, with a fix that suggests a
      larger atlas size.
 4. **Lowering** to Mochi2D's `MocData`:

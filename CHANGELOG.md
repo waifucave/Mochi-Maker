@@ -7,6 +7,12 @@ Mochi Maker's releases. The version is the one in `package.json`; a release's ta
 - A new, opened, imported or dropped project asks first when the open one has unsaved changes: save
   them, let them go, or stay.
 - Home inside another app's panel keeps its buttons where they are when the recent projects appear.
+- Physics opens beside the model. Dragging its pad starts the test, even with Test off.
+- The toolbar wraps when needed. Parameter values, key diamonds and expression controls fit their
+  palettes. Parts shows names first and distinguishes matching names by ID.
+- The desktop and browser follow the system's light or dark appearance. Moving off the canvas
+  clears the hover outline.
+- Building texture pages for preview and export takes less time on large projects.
 
 ## 0.2.0
 

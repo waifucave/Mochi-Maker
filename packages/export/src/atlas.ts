@@ -248,15 +248,16 @@ function blit(
   px: number,
   py: number,
 ): void {
-  for (let j = 0; j < n.h; j++) {
-    const sy = n.y0 + j;
-    if (sy < 0 || sy >= img.height) continue;
-    for (let i = 0; i < n.w; i++) {
-      const sx = n.x0 + i;
-      if (sx < 0 || sx >= img.width) continue;
-      const s = 4 * (sy * img.width + sx);
-      page.set(img.data.subarray(s, s + 4), 4 * ((py + j) * pageWidth + px + i));
-    }
+  // Clip the padded region to the image and copy one run per row.
+  const left = Math.max(0, -n.x0);
+  const right = Math.min(n.w, img.width - n.x0);
+  if (right <= left) return;
+  for (let j = Math.max(0, -n.y0); j < Math.min(n.h, img.height - n.y0); j++) {
+    const start = 4 * ((n.y0 + j) * img.width + n.x0 + left);
+    page.set(
+      img.data.subarray(start, start + 4 * (right - left)),
+      4 * ((py + j) * pageWidth + px + left),
+    );
   }
 }
 
@@ -269,36 +270,32 @@ function bleed(
   w: number,
   h: number,
 ): void {
-  const known = new Uint8Array(w * h);
+  // Record when each pixel first got its color. Only neighbors reached in the preceding
+  // step can color a new pixel. This avoids copying the region or allocating neighbor lists.
+  const reached = new Uint8Array(w * h);
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++)
-      known[j * w + i] = page[4 * ((y + j) * pageWidth + x + i) + 3]! > 0 ? 1 : 0;
-  for (let step = 0; step < ATLAS_PADDING + 4; step++) {
-    const next = known.slice();
+      if (page[4 * ((y + j) * pageWidth + x + i) + 3]) reached[j * w + i] = 1;
+  for (let step = 1; step <= ATLAS_PADDING + 4; step++) {
     let changed = false;
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
-        if (known[j * w + i]) continue;
-        for (const [di, dj] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ] as const) {
-          const ni = i + di;
-          const nj = j + dj;
-          if (ni < 0 || nj < 0 || ni >= w || nj >= h || !known[nj * w + ni]) continue;
-          const src = 4 * ((y + nj) * pageWidth + x + ni);
-          const dst = 4 * ((y + j) * pageWidth + x + i);
-          page[dst] = page[src]!;
-          page[dst + 1] = page[src + 1]!;
-          page[dst + 2] = page[src + 2]!;
-          next[j * w + i] = 1;
-          changed = true;
-          break;
-        }
+        const k = j * w + i;
+        if (reached[k]) continue;
+        const dst = 4 * ((y + j) * pageWidth + x + i);
+        // Keep the export's tie order: left, right, up, down. Never cross a region edge.
+        let src: number;
+        if (i > 0 && reached[k - 1] === step) src = dst - 4;
+        else if (i + 1 < w && reached[k + 1] === step) src = dst + 4;
+        else if (j > 0 && reached[k - w] === step) src = dst - 4 * pageWidth;
+        else if (j + 1 < h && reached[k + w] === step) src = dst + 4 * pageWidth;
+        else continue;
+        page[dst] = page[src]!;
+        page[dst + 1] = page[src + 1]!;
+        page[dst + 2] = page[src + 2]!;
+        reached[k] = step + 1;
+        changed = true;
       }
-    known.set(next);
     if (!changed) break;
   }
 }

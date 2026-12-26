@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAssetStore, MochiError, type Session } from '@mochi-maker/core';
 import { decodePng } from '@mochi-maker/art';
-import { exportModel, curveCounts, safeFileName } from '@mochi-maker/export';
+import { buildAtlas, exportModel, curveCounts, safeFileName } from '@mochi-maker/export';
 import { parseMotion, readMoc } from 'mochi2d/headless';
 import { golden1, golden3 } from './golden.js';
 
@@ -237,6 +237,36 @@ describe('export', () => {
       }
     const small = await exportModel(g.session.doc, g.assets, { atlasSize: 1024 });
     expect(small.report.atlas.pages.length).toBe(1);
+  });
+
+  it('copies just the clipped rows and spreads RGB eight steps, breaking ties left, right, up, down', async () => {
+    const { session } = await golden1();
+    const layer = session.view.ofKind('layer')[0]!;
+    const data = new Uint8Array(100 * 100 * 4);
+    for (const [x, y, red] of [
+      [0, 0, 10],
+      [4, 0, 20],
+      [2, 2, 30],
+      [2, 6, 40],
+      [99, 99, 50],
+    ] as const)
+      data.set([red, 2, 3, 255], 4 * (y * 100 + x));
+    const atlas = buildAtlas(
+      session.view,
+      new Map([[layer.uid, { width: 100, height: 100, data }]]),
+      1024,
+    );
+    const page = atlas.pages[0]!;
+    const pixel = (x: number, y: number) => {
+      const start = 4 * ((y + 4) * page.width + x + 4);
+      return Array.from(page.data.slice(start, start + 4));
+    };
+    expect(pixel(99, 99)).toEqual([50, 2, 3, 255]);
+    expect(pixel(-4, -4)).toEqual([10, 2, 3, 0]);
+    expect(pixel(2, 0)).toEqual([10, 2, 3, 0]);
+    expect(pixel(3, 1)).toEqual([30, 2, 3, 0]);
+    expect(pixel(2, 4)).toEqual([30, 2, 3, 0]);
+    expect(pixel(13, 0)).toEqual([0, 0, 0, 0]);
   });
 
   it('reports ids, counts, files with hashes, and the load check', async () => {
