@@ -1,0 +1,470 @@
+{
+  "settings": [
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0205",
+      "name": "Fringe",
+      "inputs": [
+        {
+          "parameter": "param_0158",
+          "weight": 60,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0160",
+          "weight": 60,
+          "type": "Angle",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0180",
+          "weight": 40,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 40,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0174",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 6.75
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "mobility": 0.95,
+          "delay": 0.9,
+          "acceleration": 1.5,
+          "radius": 4
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    },
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0206",
+      "name": "Front locks",
+      "inputs": [
+        {
+          "parameter": "param_0158",
+          "weight": 50,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0160",
+          "weight": 50,
+          "type": "Angle",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0180",
+          "weight": 50,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 50,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0175",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 7.2
+        },
+        {
+          "parameter": "param_0176",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 2,
+          "scale": 6.3
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "mobility": 0.95,
+          "delay": 0.85,
+          "acceleration": 1.2,
+          "radius": 8
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "mobility": 0.9,
+          "delay": 0.8,
+          "acceleration": 1.2,
+          "radius": 8
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    },
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0207",
+      "name": "Back hair",
+      "inputs": [
+        {
+          "parameter": "param_0158",
+          "weight": 40,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0160",
+          "weight": 40,
+          "type": "Angle",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0180",
+          "weight": 60,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 60,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0177",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 7.2
+        },
+        {
+          "parameter": "param_0178",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 2,
+          "scale": 6.3
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 13,
+          "mobility": 0.92,
+          "delay": 0.8,
+          "acceleration": 1,
+          "radius": 13
+        },
+        {
+          "x": 0,
+          "y": 26,
+          "mobility": 0.88,
+          "delay": 0.75,
+          "acceleration": 1,
+          "radius": 13
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    },
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0208",
+      "name": "Pearls and earrings",
+      "inputs": [
+        {
+          "parameter": "param_0158",
+          "weight": 60,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0160",
+          "weight": 60,
+          "type": "Angle",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0180",
+          "weight": 40,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 40,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0179",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 7.2
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "mobility": 0.97,
+          "delay": 1,
+          "acceleration": 1.6,
+          "radius": 5
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    },
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0209",
+      "name": "Tie",
+      "inputs": [
+        {
+          "parameter": "param_0180",
+          "weight": 100,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0184",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 5.3999999999999995
+        },
+        {
+          "parameter": "param_0185",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 2,
+          "scale": 5.3999999999999995
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "mobility": 0.92,
+          "delay": 0.85,
+          "acceleration": 1.2,
+          "radius": 7
+        },
+        {
+          "x": 0,
+          "y": 13,
+          "mobility": 0.88,
+          "delay": 0.8,
+          "acceleration": 1.2,
+          "radius": 6
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    },
+    {
+      "kind": "physicsSetting",
+      "uid": "phys_0210",
+      "name": "Skirt",
+      "inputs": [
+        {
+          "parameter": "param_0180",
+          "weight": 100,
+          "type": "X",
+          "reflect": false
+        },
+        {
+          "parameter": "param_0182",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false
+        }
+      ],
+      "outputs": [
+        {
+          "parameter": "param_0186",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 1,
+          "scale": 6.3
+        },
+        {
+          "parameter": "param_0187",
+          "weight": 100,
+          "type": "Angle",
+          "reflect": false,
+          "particle": 2,
+          "scale": 5.8500000000000005
+        }
+      ],
+      "particles": [
+        {
+          "x": 0,
+          "y": 0,
+          "mobility": 1,
+          "delay": 1,
+          "acceleration": 1,
+          "radius": 0
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "mobility": 0.9,
+          "delay": 0.75,
+          "acceleration": 1,
+          "radius": 10
+        },
+        {
+          "x": 0,
+          "y": 19,
+          "mobility": 0.85,
+          "delay": 0.7,
+          "acceleration": 1,
+          "radius": 9
+        }
+      ],
+      "normalization": {
+        "position": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        },
+        "angle": {
+          "min": -10,
+          "default": 0,
+          "max": 10
+        }
+      }
+    }
+  ]
+}

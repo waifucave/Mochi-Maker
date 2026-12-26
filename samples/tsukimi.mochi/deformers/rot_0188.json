@@ -1,0 +1,57 @@
+{
+  "kind": "rotation",
+  "uid": "rot_0188",
+  "exportId": "Rotation_Body",
+  "name": "Rotation_Body",
+  "part": null,
+  "parent": null,
+  "enabled": true,
+  "baseAngle": 0,
+  "rig": {
+    "bindings": [
+      {
+        "parameter": "param_0182",
+        "keys": [-10, 0, 10]
+      }
+    ],
+    "keyforms": [
+      {
+        "authored": true,
+        "angle": -4,
+        "originX": 1235,
+        "originY": 3300,
+        "scale": 1,
+        "mirrorX": false,
+        "mirrorY": false,
+        "opacity": 1,
+        "multiply": [1, 1, 1],
+        "screen": [0, 0, 0]
+      },
+      {
+        "authored": true,
+        "angle": 0,
+        "originX": 1235,
+        "originY": 3300,
+        "scale": 1,
+        "mirrorX": false,
+        "mirrorY": false,
+        "opacity": 1,
+        "multiply": [1, 1, 1],
+        "screen": [0, 0, 0]
+      },
+      {
+        "authored": true,
+        "angle": 4,
+        "originX": 1235,
+        "originY": 3300,
+        "scale": 1,
+        "mirrorX": false,
+        "mirrorY": false,
+        "opacity": 1,
+        "multiply": [1, 1, 1],
+        "screen": [0, 0, 0]
+      }
+    ]
+  },
+  "blendShapes": []
+}

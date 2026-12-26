@@ -15,3 +15,29 @@ fails when the folder differs from the export). The art is drawn in code
 see [`ASSETS.md`](../ASSETS.md).
 
 To build it yourself, follow [the guide](../docs/guide/README.md).
+
+## `tsukimi/` — «Tsukimi»
+
+A full character: 69 layers, two 4,096-pixel textures, `.moc3` version 5, no glue and no
+blend shapes.
+
+- **She moves** with the usual parameter IDs: head and body in three axes, breath, eyes that open,
+  shut and smile, eyeballs, brows, mouth form and opening. Her settings name the EyeBlink and LipSync
+  groups.
+- **Physics** in six groups: fringe, front locks, back hair, pearls and earrings, tie, skirt.
+- **Six expressions** (Smile, Shy, Sad, Surprised, Angry, Sleepy), a ten-second idle motion that
+  loops, and three short motions (Nod, Tilt, LookAway).
+
+| Folder | What it is |
+|---|---|
+| `tsukimi/` | the exported model, for any app that reads these files |
+| `tsukimi.mochi/` | her project: open it in Mochi Maker to see and change the layers, deformers, keys, physics and motions |
+| `tsukimi-rig/` | the script that rigs her through the [agent API](../docs/agent-api.md) |
+
+`npm run build && node samples/tsukimi-rig/build.mjs` rebuilds the project and the model from the
+project's own layers. Everything in the rig hangs on layer names and a few measured points
+(`head.mjs`, `body.mjs`), so other art with the same layer names can be put in:
+`node samples/tsukimi-rig/build.mjs <layer folder>`. `life.mjs` (physics, expressions, motions) only
+names parameters and fits any model that has them.
+
+See [`ASSETS.md`](../ASSETS.md) for where her parts come from.

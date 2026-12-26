@@ -1,0 +1,498 @@
+{
+  "parts": [
+    {
+      "kind": "part",
+      "uid": "part_0001",
+      "exportId": "Part_Hair_Long",
+      "name": "Hair Long",
+      "parent": null,
+      "children": ["mesh_0003", "mesh_0005"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0006",
+      "exportId": "Part_Hair_Back",
+      "name": "Hair Back",
+      "parent": null,
+      "children": ["mesh_0008"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0009",
+      "exportId": "Part_Lower_body",
+      "name": "Lower body",
+      "parent": null,
+      "children": ["mesh_0011", "mesh_0013", "mesh_0015", "mesh_0017", "mesh_0019"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0020",
+      "exportId": "Part_Upper_body",
+      "name": "Upper body",
+      "parent": null,
+      "children": ["mesh_0022"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0023",
+      "exportId": "Part_Neck",
+      "name": "Neck",
+      "parent": null,
+      "children": ["mesh_0025"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0026",
+      "exportId": "Part_Arms",
+      "name": "Arms",
+      "parent": null,
+      "children": ["mesh_0028", "mesh_0030", "mesh_0032", "mesh_0034", "mesh_0036", "mesh_0038"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0039",
+      "exportId": "Part_Upper_body_front",
+      "name": "Upper body front",
+      "parent": null,
+      "children": ["mesh_0041", "mesh_0043"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0044",
+      "exportId": "Part_Head",
+      "name": "Head",
+      "parent": null,
+      "children": ["mesh_0046", "mesh_0048", "mesh_0050", "mesh_0052", "mesh_0054", "mesh_0056"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0057",
+      "exportId": "Part_Lids",
+      "name": "Lids",
+      "parent": null,
+      "children": ["mesh_0059", "mesh_0061"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0062",
+      "exportId": "Part_Mouth",
+      "name": "Mouth",
+      "parent": null,
+      "children": ["mesh_0064", "mesh_0066", "mesh_0068", "mesh_0070", "mesh_0072"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0073",
+      "exportId": "Part_Eye_R",
+      "name": "Eye R",
+      "parent": null,
+      "children": ["mesh_0075", "mesh_0077", "mesh_0079", "mesh_0081", "mesh_0083", "mesh_0085"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0086",
+      "exportId": "Part_Eye_L",
+      "name": "Eye L",
+      "parent": null,
+      "children": ["mesh_0088", "mesh_0090", "mesh_0092", "mesh_0094", "mesh_0096", "mesh_0098"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0099",
+      "exportId": "Part_Hair_Top",
+      "name": "Hair Top",
+      "parent": null,
+      "children": ["mesh_0101", "mesh_0103"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0104",
+      "exportId": "Part_Hair_Front",
+      "name": "Hair Front",
+      "parent": null,
+      "children": ["mesh_0106", "mesh_0108"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0109",
+      "exportId": "Part_Hair_Loose",
+      "name": "Hair Loose",
+      "parent": null,
+      "children": ["mesh_0111", "mesh_0113", "mesh_0115", "mesh_0117", "mesh_0119", "mesh_0121"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0122",
+      "exportId": "Part_Eye_R_2",
+      "name": "Eye R 2",
+      "parent": null,
+      "children": ["mesh_0124", "mesh_0126"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0127",
+      "exportId": "Part_Eye_L_2",
+      "name": "Eye L 2",
+      "parent": null,
+      "children": ["mesh_0129", "mesh_0131"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0132",
+      "exportId": "Part_Brows",
+      "name": "Brows",
+      "parent": null,
+      "children": ["mesh_0134", "mesh_0136"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    },
+    {
+      "kind": "part",
+      "uid": "part_0137",
+      "exportId": "Part_Ornaments",
+      "name": "Ornaments",
+      "parent": null,
+      "children": ["mesh_0139", "mesh_0141", "mesh_0143", "mesh_0145", "mesh_0147", "mesh_0149", "mesh_0151", "mesh_0153", "mesh_0155", "mesh_0157"],
+      "visibleAtStart": true,
+      "enabled": true,
+      "sortingScope": "inherit",
+      "guide": false,
+      "offscreen": null,
+      "rig": {
+        "bindings": [],
+        "keyforms": [
+          {
+            "authored": true,
+            "drawOrder": 500,
+            "opacity": 1,
+            "multiply": [1, 1, 1],
+            "screen": [0, 0, 0]
+          }
+        ]
+      },
+      "blendShapes": []
+    }
+  ]
+}

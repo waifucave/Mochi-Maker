@@ -1,0 +1,51 @@
+{
+  "format": "mochi-maker-project",
+  "version": 15,
+  "writer": "@mochi-maker/core 0.2.0",
+  "seq": 221,
+  "project": {
+    "kind": "project",
+    "uid": "project",
+    "canvas": {
+      "width": 2458,
+      "height": 4368,
+      "pixelsPerUnit": 2458,
+      "originX": 1229,
+      "originY": 2184
+    },
+    "parameterOrder": ["param_0158", "param_0159", "param_0160", "param_0161", "param_0162", "param_0163", "param_0164", "param_0165", "param_0166", "param_0167", "param_0168", "param_0169", "param_0170", "param_0171", "param_0172", "param_0173", "param_0174", "param_0175", "param_0176", "param_0177", "param_0178", "param_0179", "param_0180", "param_0181", "param_0182", "param_0183", "param_0184", "param_0185", "param_0186", "param_0187"],
+    "parameterGroupOrder": [],
+    "root": ["part_0001", "part_0006", "part_0009", "part_0020", "part_0023", "part_0026", "part_0039", "part_0044", "part_0057", "part_0062", "part_0073", "part_0086", "part_0099", "part_0104", "part_0109", "part_0122", "part_0127", "part_0132", "part_0137"],
+    "deformerOrder": ["rot_0188", "warp_0189", "warp_0190", "warp_0191", "warp_0192", "warp_0193", "warp_0194", "warp_0195", "rot_0196", "warp_0197", "warp_0198", "warp_0199", "warp_0200", "warp_0201", "warp_0202", "warp_0203", "warp_0204"],
+    "layerOrder": ["layer_0002", "layer_0004", "layer_0007", "layer_0010", "layer_0012", "layer_0014", "layer_0016", "layer_0018", "layer_0021", "layer_0024", "layer_0027", "layer_0029", "layer_0031", "layer_0033", "layer_0035", "layer_0037", "layer_0040", "layer_0042", "layer_0045", "layer_0047", "layer_0049", "layer_0051", "layer_0053", "layer_0055", "layer_0058", "layer_0060", "layer_0063", "layer_0065", "layer_0067", "layer_0069", "layer_0071", "layer_0074", "layer_0076", "layer_0078", "layer_0080", "layer_0082", "layer_0084", "layer_0087", "layer_0089", "layer_0091", "layer_0093", "layer_0095", "layer_0097", "layer_0100", "layer_0102", "layer_0105", "layer_0107", "layer_0110", "layer_0112", "layer_0114", "layer_0116", "layer_0118", "layer_0120", "layer_0123", "layer_0125", "layer_0128", "layer_0130", "layer_0133", "layer_0135", "layer_0138", "layer_0140", "layer_0142", "layer_0144", "layer_0146", "layer_0148", "layer_0150", "layer_0152", "layer_0154", "layer_0156"],
+    "glueOrder": [],
+    "expressionOrder": ["expr_0211", "expr_0212", "expr_0213", "expr_0214", "expr_0215", "expr_0216"],
+    "motionOrder": ["motion_0217", "motion_0218", "motion_0219", "motion_0220"],
+    "soundOrder": [],
+    "physicsOrder": ["phys_0205", "phys_0206", "phys_0207", "phys_0208", "phys_0209", "phys_0210"],
+    "motionSyncOrder": [],
+    "physicsFps": 60,
+    "deformPaths": [],
+    "animationTemplates": [],
+    "hitAreas": [],
+    "standardGroups": {
+      "eyeBlink": ["param_0161", "param_0162"],
+      "lipSync": ["param_0172"]
+    },
+    "combinedParameters": [],
+    "userData": [],
+    "pose": {
+      "fadeIn": null,
+      "groups": []
+    },
+    "importedFrom": null,
+    "stacks": [],
+    "exportSettings": {
+      "mocVersion": 5,
+      "minimumVersion": 5,
+      "atlasSize": 4096,
+      "fileStem": "tsukimi",
+      "includeGuideImages": false
+    }
+  }
+}

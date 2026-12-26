@@ -22,10 +22,10 @@ made or sold the model first.
 If a file was made with other software, that software's license may also
 limit how its files are used. That is for you to check.
 
-## 3. The project hosts no models but its own sample
+## 3. The project hosts no models but its own samples
 
-Apart from its own sample model (`samples/mochi/`, made by this
-project's code), Mochi Maker ships no model, and the project hosts none.
+Apart from its own sample models (`samples/`), Mochi Maker ships no model,
+and the project hosts none.
 The project is not a party to any model's terms.
 
 ## 4. Imported projects are reconstructions

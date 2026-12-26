@@ -15,6 +15,11 @@ Cubism-compatible apps, built on the Mochi2D runtime. MIT licensed.
 The model in these pictures is «Mochi», the getting-started guide's example. It is in
 [`samples/mochi/`](samples/mochi/) as a model folder to try in any app that reads these files.
 
+<img src="docs/img/tsukimi.png" width="280" alt="The sample model «Tsukimi», a woman with long lavender hair, a white blouse, a tie and a layered black skirt">
+
+*«Tsukimi», the full-size sample model: 69 layers, rigged with Mochi Maker's commands. She turns,
+blinks, speaks and smiles, and her hair, tie and skirt swing. See [`samples/`](samples/README.md).*
+
 **Status:** a working editor, agent API and exporter, not yet at a 1.0 release. These work:
 
 - the document model, commands, transactions, undo and redo, the replayable log and the project
@@ -63,8 +68,10 @@ each release's notes say what to do. To build from source instead, see below.
 
 ## Quick start
 
-A model to try: [`samples/mochi/`](samples/mochi/) is the getting-started guide's model, exported
-by Mochi Maker (MIT licensed, like the rest of the repository).
+Two models to try, both exported by Mochi Maker: [`samples/mochi/`](samples/mochi/), the
+getting-started guide's small model, and [`samples/tsukimi/`](samples/tsukimi/), a full character,
+whose project is in [`samples/tsukimi.mochi/`](samples/tsukimi.mochi/) to open in the editor (MIT
+licensed, like the rest of the repository).
 
 Requires Node 20 or later.
 
@@ -174,7 +181,7 @@ listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Models and their terms
 
-Mochi Maker ships no model but its own sample (`samples/mochi/`, made by this project's code). `assets/models/` is ignored by git and is
+Mochi Maker ships no model but its own samples (`samples/`). `assets/models/` is ignored by git and is
 meant for models you supply locally; never commit model data. Mochi Maker can open a `.moc3` model folder as an editable project. Open only models that you made or that their author allows you to edit. A model's terms of use still apply after import, and many forbid editing a model or passing it on. If a model was made with other software, that software's licence may also limit how its files are used. That is for you to check. An imported project is a reconstruction: names, source artwork and other editor data are not in a `.moc3` file.
 
 The [terms of use](TERMS.md) say what you are responsible for when you use Mochi Maker.

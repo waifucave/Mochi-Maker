@@ -1,0 +1,234 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "",
+      "Name": "Angle X"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "",
+      "Name": "Angle Y"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "Angle Z"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "Eye L open"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "Eye R open"
+    },
+    {
+      "Id": "ParamEyeLSmile",
+      "GroupId": "",
+      "Name": "Eye L smile"
+    },
+    {
+      "Id": "ParamEyeRSmile",
+      "GroupId": "",
+      "Name": "Eye R smile"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "",
+      "Name": "Eyeballs X"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "GroupId": "",
+      "Name": "Eyeballs Y"
+    },
+    {
+      "Id": "ParamBrowLY",
+      "GroupId": "",
+      "Name": "Brow L"
+    },
+    {
+      "Id": "ParamBrowRY",
+      "GroupId": "",
+      "Name": "Brow R"
+    },
+    {
+      "Id": "ParamBrowLForm",
+      "GroupId": "",
+      "Name": "Brow L form"
+    },
+    {
+      "Id": "ParamBrowRForm",
+      "GroupId": "",
+      "Name": "Brow R form"
+    },
+    {
+      "Id": "ParamMouthForm",
+      "GroupId": "",
+      "Name": "Mouth form"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "",
+      "Name": "Mouth open"
+    },
+    {
+      "Id": "ParamCheek",
+      "GroupId": "",
+      "Name": "Blush"
+    },
+    {
+      "Id": "ParamHairFront",
+      "GroupId": "",
+      "Name": "Fringe"
+    },
+    {
+      "Id": "ParamHairSide",
+      "GroupId": "",
+      "Name": "Front locks"
+    },
+    {
+      "Id": "ParamHairSideTip",
+      "GroupId": "",
+      "Name": "Front lock tips"
+    },
+    {
+      "Id": "ParamHairBack",
+      "GroupId": "",
+      "Name": "Back hair"
+    },
+    {
+      "Id": "ParamHairBackTip",
+      "GroupId": "",
+      "Name": "Back hair tips"
+    },
+    {
+      "Id": "ParamOrnament",
+      "GroupId": "",
+      "Name": "Pearls and earrings"
+    },
+    {
+      "Id": "ParamBodyAngleX",
+      "GroupId": "",
+      "Name": "Body X"
+    },
+    {
+      "Id": "ParamBodyAngleY",
+      "GroupId": "",
+      "Name": "Body Y"
+    },
+    {
+      "Id": "ParamBodyAngleZ",
+      "GroupId": "",
+      "Name": "Body Z"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "Breath"
+    },
+    {
+      "Id": "ParamTie",
+      "GroupId": "",
+      "Name": "Tie"
+    },
+    {
+      "Id": "ParamTieTip",
+      "GroupId": "",
+      "Name": "Tie tip"
+    },
+    {
+      "Id": "ParamSkirt",
+      "GroupId": "",
+      "Name": "Skirt"
+    },
+    {
+      "Id": "ParamSkirtTip",
+      "GroupId": "",
+      "Name": "Skirt hem"
+    }
+  ],
+  "ParameterGroups": [],
+  "Parts": [
+    {
+      "Id": "Part_Hair_Long",
+      "Name": "Hair Long"
+    },
+    {
+      "Id": "Part_Hair_Back",
+      "Name": "Hair Back"
+    },
+    {
+      "Id": "Part_Lower_body",
+      "Name": "Lower body"
+    },
+    {
+      "Id": "Part_Upper_body",
+      "Name": "Upper body"
+    },
+    {
+      "Id": "Part_Neck",
+      "Name": "Neck"
+    },
+    {
+      "Id": "Part_Arms",
+      "Name": "Arms"
+    },
+    {
+      "Id": "Part_Upper_body_front",
+      "Name": "Upper body front"
+    },
+    {
+      "Id": "Part_Head",
+      "Name": "Head"
+    },
+    {
+      "Id": "Part_Lids",
+      "Name": "Lids"
+    },
+    {
+      "Id": "Part_Mouth",
+      "Name": "Mouth"
+    },
+    {
+      "Id": "Part_Eye_R",
+      "Name": "Eye R"
+    },
+    {
+      "Id": "Part_Eye_L",
+      "Name": "Eye L"
+    },
+    {
+      "Id": "Part_Hair_Top",
+      "Name": "Hair Top"
+    },
+    {
+      "Id": "Part_Hair_Front",
+      "Name": "Hair Front"
+    },
+    {
+      "Id": "Part_Hair_Loose",
+      "Name": "Hair Loose"
+    },
+    {
+      "Id": "Part_Eye_R_2",
+      "Name": "Eye R 2"
+    },
+    {
+      "Id": "Part_Eye_L_2",
+      "Name": "Eye L 2"
+    },
+    {
+      "Id": "Part_Brows",
+      "Name": "Brows"
+    },
+    {
+      "Id": "Part_Ornaments",
+      "Name": "Ornaments"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "expression",
+  "uid": "expr_0213",
+  "name": "Sad",
+  "fadeIn": 0.4,
+  "fadeOut": 0.4,
+  "entries": [
+    {
+      "parameter": "param_0171",
+      "value": -1,
+      "blend": "Add"
+    },
+    {
+      "parameter": "param_0169",
+      "value": -1,
+      "blend": "Add"
+    },
+    {
+      "parameter": "param_0170",
+      "value": -1,
+      "blend": "Add"
+    },
+    {
+      "parameter": "param_0167",
+      "value": 0.2,
+      "blend": "Add"
+    },
+    {
+      "parameter": "param_0168",
+      "value": 0.2,
+      "blend": "Add"
+    },
+    {
+      "parameter": "param_0166",
+      "value": -0.5,
+      "blend": "Add"
+    }
+  ]
+}
