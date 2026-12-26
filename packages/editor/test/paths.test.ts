@@ -114,7 +114,7 @@ describe('deform path', () => {
     expect(await p.evaluate(() => window.mochi.history().at(-1)!.label)).toBe('Deform path');
     // The path moved with the drag, in the same step.
     expect((await saved())[0]!.points[1]![1]).toBeCloseTo(80, 0);
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await p.evaluate(() => window.mochi.settled());
     expect(await positions(p)).toEqual(before);
     expect((await saved())[0]!.points[1]![1]).toBeCloseTo(50, 0);

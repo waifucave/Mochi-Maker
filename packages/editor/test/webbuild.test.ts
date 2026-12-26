@@ -175,7 +175,7 @@ describe('the web build, served from a sub-folder', () => {
     await page.keyboard.press('Escape');
     const [saved] = await Promise.all([
       page.waitForEvent('download'),
-      page.keyboard.press('Control+s'),
+      page.keyboard.press('ControlOrMeta+s'),
     ]);
     expect(saved.suggestedFilename()).toBe('golden-1-keyforms.mochi.zip');
     const names = Object.keys(unzipSync(new Uint8Array(await readFile((await saved.path())!))));

@@ -82,12 +82,16 @@ async function start(
     },
   });
   const page = await app.firstWindow();
-  // Headless Ozone leaves the window at 1×1 until it is sized and shown (nothing is on a screen).
-  await app.evaluate(({ BrowserWindow }) => {
+  // Headless Ozone needs a shown window on Linux. On macOS that would put a real window on
+  // the desktop, so let the hidden page keep drawing instead.
+  const visible = await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0]!;
     w.setSize(1400, 900);
-    w.showInactive();
+    if (process.platform === 'linux') w.showInactive();
+    else w.webContents.setBackgroundThrottling(false);
+    return w.isVisible();
   });
+  if (process.platform !== 'linux') expect(visible).toBe(false);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.waitForFunction(() => window.mochi !== undefined, null, { timeout: 60_000 });

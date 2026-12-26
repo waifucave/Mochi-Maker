@@ -49,7 +49,7 @@ describe('Find and Replace', () => {
         return (window.mochi.get(s.inputs[0]!.parameter) as { exportId: string }).exportId;
       });
     expect(await physicsInput()).toBe('ParamIn');
-    await p.keyboard.press('Control+F');
+    await p.keyboard.press('ControlOrMeta+F');
     await p.getByTestId('find-replace').waitFor();
     // A pattern, IDs only: ParamX → PrmX.
     await p.getByTestId('fr-pattern').check();
@@ -78,7 +78,7 @@ describe('Find and Replace', () => {
     expect(await p.locator('body > .backdrop').count()).toBe(1);
     await p.keyboard.press('Escape');
     expect(await p.locator('body > .backdrop').count()).toBe(0);
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await poll(physicsInput).toBe('ParamIn');
     expect(errors).toEqual([]);
     await p.close();

@@ -106,7 +106,7 @@ describe('warp Bézier control layer', () => {
     const changed = g2.map((q, i) => q[0] !== g1[i]![0] || q[1] !== g1[i]![1]);
     expect(changed).toEqual([false, false, false, false, true, false, false, false, false]);
     // Undo takes back the level-1 move; the document holds only the grid.
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await p.evaluate(() => window.mochi.settled());
     expect(await grid(p)).toEqual(g1);
     expect(
@@ -140,7 +140,7 @@ describe('warp Bézier control layer', () => {
     const uid = await p.evaluate(() => (window.mochi.get('@mesh:ArtMesh_Grid') as Mesh).uid);
     await p.evaluate((u) => window.mochi.select(u), uid);
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+4');
+    await p.keyboard.press('ControlOrMeta+4');
     await poll(() => p.evaluate(() => window.mochi.history().at(-1)!.label)).toBe(
       'Four-corner forms',
     );

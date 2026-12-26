@@ -61,7 +61,7 @@ describe('cut, copy and paste of objects', () => {
     // Warp_Face holds Rotation_Eye and the face, badge and eye meshes.
     await p.evaluate((u) => window.mochi.select(u), await uid(p, '@warp:Warp_Face'));
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+C');
+    await p.keyboard.press('ControlOrMeta+C');
     await poll(() =>
       p.evaluate(() => window.mochiEditor.clipboard.fragment?.roots.length ?? 0),
     ).toBe(1);
@@ -73,7 +73,7 @@ describe('cut, copy and paste of objects', () => {
     const faceBefore = (await evalOf()).drawables.find((d) => d.id === 'ArtMesh_Face')!.vertices;
     // Paste into Rotation_Hat: the copies stay where the originals are drawn.
     await p.evaluate((u) => window.mochi.select(u), await uid(p, '@rot:Rotation_Hat'));
-    await p.keyboard.press('Control+V');
+    await p.keyboard.press('ControlOrMeta+V');
     await poll(() => label(p)).toBe('Paste 1 object(s)');
     await p.evaluate(() => window.mochi.settled());
     expect(await count(p, 'artMesh')).toBe(meshes0 + 3);
@@ -88,13 +88,13 @@ describe('cut, copy and paste of objects', () => {
     expect((await p.evaluate(() => window.mochi.selection())).uid).toBe(
       await uid(p, '@warp:Warp_Face_2'),
     );
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     expect(await count(p, 'artMesh')).toBe(meshes0);
     // Cut: copied, and the originals are gone.
     await p.evaluate((u) => window.mochi.select(u), await uid(p, '@warp:Warp_Face'));
-    await p.keyboard.press('Control+X');
+    await p.keyboard.press('ControlOrMeta+X');
     await poll(() => count(p, 'artMesh')).toBe(meshes0 - 3);
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     expect(await count(p, 'artMesh')).toBe(meshes0);
 
     // Another project, in another tab: through the system clipboard.
@@ -106,7 +106,7 @@ describe('cut, copy and paste of objects', () => {
     await q.evaluate(() => window.mochi.settled());
     const before = await count(q, 'artMesh');
     await q.getByTestId('overlay').focus();
-    await q.keyboard.press('Control+V');
+    await q.keyboard.press('ControlOrMeta+V');
     await poll(() => label(q)).toBe('Paste 1 object(s)');
     expect(await count(q, 'artMesh')).toBe(before + 3);
     // golden 1 has no ParamBend or ParamAngle, nor the parent deformer: reported.

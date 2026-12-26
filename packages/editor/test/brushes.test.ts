@@ -143,7 +143,7 @@ describe('brushes and mesh tools', () => {
     // A double-click does not enter mesh editing with the deform brush.
     await p.mouse.dblclick((v[0]![0] + v[2]![0]) / 2, (v[0]![1] + v[2]![1]) / 2);
     expect(await p.evaluate(() => window.mochiEditor.editor.meshEdit)).toBe(null);
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await poll(() => positions(p)).toEqual(before);
     expect(p.errors).toEqual([]);
     await p.close();

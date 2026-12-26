@@ -256,7 +256,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     const ws = () => p.getByTestId('workspace-switcher').inputValue();
     await p.evaluate(() => window.mochi.setPose({ P_Linear: 10 }));
     // A new Animation View switches to the Animation workspace.
-    await p.keyboard.press('Control+Shift+n');
+    await p.keyboard.press('ControlOrMeta+Shift+n');
     expect(await ws()).toBe('animation');
     expect(await p.locator('.view-tab').count()).toBe(2);
     // Each tab keeps its own parameter values.
@@ -271,9 +271,9 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.locator('.view-tab').first().click();
     expect(await ws()).toBe('animation');
     // Ctrl+W closes the current tab; the last one stays.
-    await p.keyboard.press('Control+w');
+    await p.keyboard.press('ControlOrMeta+w');
     expect(await p.locator('.view-tab').count()).toBe(1);
-    await p.keyboard.press('Control+w');
+    await p.keyboard.press('ControlOrMeta+w');
     expect(await p.locator('.view-tab').count()).toBe(1);
     // A custom workspace from the current layout, in the switcher.
     await p.locator('[data-menu="window"]').click();
@@ -320,7 +320,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await openGolden(p, 'golden-1-keyforms');
     await settled(p);
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+Alt+Shift+K');
+    await p.keyboard.press('ControlOrMeta+Alt+Shift+K');
     await p.getByTestId('shortcut-search').fill('level edit 3');
     expect(await p.locator('.shortcut-row').count()).toBe(1);
     // Search by key, several words narrowing.
@@ -375,9 +375,17 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.evaluate(() => (window.mochiEditor.keymap.mac = true));
     expect(await p.evaluate(() => window.mochiEditor.keymap.shortcut('edit.undo'))).toBe('⌘Z');
     await p.getByTestId('overlay').focus();
+    // On the default Mac setting, physical Control is distinct. The preference can move Ctrl back to it.
+    await p.keyboard.press('Control+z');
+    expect(await p.evaluate(() => window.mochi.history().length)).toBe(1);
     await p.keyboard.press('Meta+z');
     await settled(p);
     expect(await p.evaluate(() => window.mochi.history().length)).toBe(0);
+    await p.evaluate(() => window.mochiEditor.settings.set('macCtrl', 'control'));
+    expect(await p.evaluate(() => window.mochiEditor.keymap.shortcut('edit.undo'))).toBe('⌃+Z');
+    await p.keyboard.press('Control+Shift+z');
+    await settled(p);
+    expect(await p.evaluate(() => window.mochi.history().length)).toBe(1);
     await p.close();
   }, 120_000);
 
@@ -420,7 +428,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.keyboard.up('r');
     expect(Math.abs((await vp()).rotation)).toBeGreaterThan(45);
     expect((await vp()).flipped).toBe(false); // a drag is not a tap
-    await p.keyboard.press('Control+0');
+    await p.keyboard.press('ControlOrMeta+0');
     expect((await vp()).rotation).toBe(0);
     // View controls: full scale shows canvas pixels as screen pixels.
     await p.getByTestId('full-scale').click();
@@ -433,7 +441,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.getByTestId('zoom').press('Enter');
     expect((await vp()).pixelsPerUnit).toBeCloseTo(ppu / 2, 3);
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+0');
+    await p.keyboard.press('ControlOrMeta+0');
     // Space+Shift+drag pans along the first direction only.
     const t0 = await vp();
     await p.keyboard.down('Space');
@@ -481,22 +489,22 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     );
     // Ctrl+2 locks the selection: a locked mesh can't be picked on the canvas.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+2');
+    await p.keyboard.press('ControlOrMeta+2');
     await p.keyboard.press('Escape');
     await p.mouse.click(bc[0], bc[1]);
     expect(await p.evaluate(() => window.mochi.selection().uids)).not.toContain(badge);
     // Ctrl+A leaves locked objects out.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+a');
+    await p.keyboard.press('ControlOrMeta+a');
     const all = await p.evaluate(() => window.mochi.selection().uids);
     expect(all).not.toContain(badge);
     expect(all).not.toContain(face);
     expect(all.length).toBeGreaterThan(0);
-    await p.keyboard.press('Control+Alt+2');
+    await p.keyboard.press('ControlOrMeta+Alt+2');
     // Ctrl+3 hides: the view stops drawing it; the document is unchanged.
     await p.evaluate((u) => window.mochi.select(u), badge);
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+3');
+    await p.keyboard.press('ControlOrMeta+3');
     await settled(p);
     const shown = await p.evaluate(() => window.mochi.evaluate().drawables);
     expect(shown.find((d) => d.uid === badge)!.visible).toBe(false);
@@ -504,7 +512,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
       (await p.evaluate((u) => window.mochi.get(u), badge)) as { enabled: boolean },
     ).toMatchObject({ enabled: true });
     expect(await p.evaluate(() => window.mochi.history().length)).toBe(0);
-    await p.keyboard.press('Control+Alt+3');
+    await p.keyboard.press('ControlOrMeta+Alt+3');
     await settled(p);
     expect(
       (await p.evaluate(() => window.mochi.evaluate().drawables)).find((d) => d.uid === badge)!
@@ -515,7 +523,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     expect(await p.evaluate((u) => window.mochiEditor.editor.isHidden(u), face)).toBe(true);
     await p
       .locator(`[data-palette="parts"] .row[data-uid="${face}"] .name`)
-      .click({ modifiers: ['Control'] });
+      .click({ modifiers: ['ControlOrMeta'] });
     expect(await p.evaluate(() => window.mochi.selection().uids)).toEqual([badge, face]);
     // A right-click on a nested mesh lists its parent deformers.
     await p.evaluate((u) => window.mochiEditor.editor.setHidden([u], false), face);
@@ -528,7 +536,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     );
     // Ctrl+D selects the parent deformer.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+d');
+    await p.keyboard.press('ControlOrMeta+d');
     expect(await p.evaluate(() => window.mochi.selection().uid)).toBe(
       await uidOf(p, '@rotation:Rotation_Head'),
     );
@@ -659,7 +667,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     expect(await p.getByTestId('tip').count()).toBe(0);
     // With Lock Default Forms on (Ctrl+Shift+1), it is refused.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+Shift+Digit1');
+    await p.keyboard.press('ControlOrMeta+Shift+Digit1');
     expect(await p.getByTestId('default-locked').count()).toBe(1);
     const n = await p.evaluate(() => window.mochi.history().length);
     await p.getByTestId('kf-opacity').fill('0.25');
@@ -671,7 +679,7 @@ describe.skipIf(!required && !available)('the familiar layout', () => {
     await p.getByTestId('kf-opacity').fill('0.25');
     await p.getByTestId('kf-opacity').press('Enter');
     expect(await p.evaluate(() => window.mochi.history().length)).toBe(n + 1);
-    await p.keyboard.press('Control+Shift+Digit1');
+    await p.keyboard.press('ControlOrMeta+Shift+Digit1');
     // A binding with one key is flagged.
     await p.evaluate(() =>
       window.mochi.transact(

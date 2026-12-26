@@ -4,7 +4,7 @@
  * bridge endpoint.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -30,7 +30,10 @@ describe('PathGuard', () => {
     await mkdir(chosen, { recursive: true });
     await mkdir(other, { recursive: true });
     await g.allow(chosen);
-    expect(await g.check(join(chosen, 'a', 'b.json'))).toBe(join(chosen, 'a', 'b.json'));
+    // The temporary directory itself can be reached through a symlink (macOS).
+    expect(await g.check(join(chosen, 'a', 'b.json'))).toBe(
+      join(await realpath(chosen), 'a', 'b.json'),
+    );
     await expect(g.check(join(other, 'x'))).rejects.toBeInstanceOf(ForbiddenPath);
     await expect(g.check(join(chosen, '..', 'other', 'x'))).rejects.toThrow(/outside/);
     await expect(g.check('relative/path')).rejects.toThrow(/absolute/);
@@ -42,7 +45,7 @@ describe('PathGuard', () => {
     // One chosen file allows that file only.
     await writeFile(join(other, 'art.png'), 'x');
     await g.allow(join(other, 'art.png'));
-    expect(await g.check(join(other, 'art.png'))).toBe(join(other, 'art.png'));
+    expect(await g.check(join(other, 'art.png'))).toBe(await realpath(join(other, 'art.png')));
     await expect(g.check(join(other, 'secret.txt'))).rejects.toThrow(/outside/);
   });
 });

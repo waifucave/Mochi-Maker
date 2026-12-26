@@ -43,7 +43,7 @@ describe('snapshot and guide images', () => {
     await openGolden(p, 'golden-1-keyforms');
     await p.evaluate(() => window.mochi.settled());
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+5');
+    await p.keyboard.press('ControlOrMeta+5');
     await poll(() => p.evaluate(() => window.mochiEditor.viewport.snapshot !== null)).toBe(true);
     const screen = () => p.evaluate(() => window.mochiEditor.viewport.snapshotScreen());
     const at0 = (await screen())!;
@@ -63,7 +63,7 @@ describe('snapshot and guide images', () => {
     await p.keyboard.press('5');
     expect(await p.evaluate(() => window.mochiEditor.viewport.snapshotShown)).toBe(true);
     // Ctrl+Shift+5: a guide-image part with a quad mesh over the snapshot's place.
-    await p.keyboard.press('Control+Shift+5');
+    await p.keyboard.press('ControlOrMeta+Shift+5');
     await poll(() => p.evaluate(() => window.mochi.history().at(-1)?.label)).toBe(
       'Save snapshot as guide image',
     );
@@ -77,9 +77,9 @@ describe('snapshot and guide images', () => {
     expect(guide.children).toHaveLength(1);
     expect(await p.locator('.extra', { hasText: 'guide' }).count()).toBeGreaterThan(0);
     // Ctrl+Alt+Shift+3 hides the guide parts, and shows them again.
-    await p.keyboard.press('Control+Alt+Shift+3');
+    await p.keyboard.press('ControlOrMeta+Alt+Shift+3');
     expect(await p.evaluate((u) => window.mochiEditor.editor.hidden.has(u), guide.uid)).toBe(true);
-    await p.keyboard.press('Control+Alt+Shift+3');
+    await p.keyboard.press('ControlOrMeta+Alt+Shift+3');
     expect(await p.evaluate((u) => window.mochiEditor.editor.hidden.has(u), guide.uid)).toBe(false);
     // The export leaves it out unless asked.
     const meshes = () =>

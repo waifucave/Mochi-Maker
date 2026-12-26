@@ -233,7 +233,7 @@ describe('image and video export', () => {
   it('exports from the dialog (Ctrl+I) as a zip, and Cancel stops a long export', async () => {
     if (!browser) return;
     const p = await open();
-    await p.keyboard.press('Control+I');
+    await p.keyboard.press('ControlOrMeta+I');
     await p.getByTestId('movie-dialog').waitFor();
     await p.getByTestId('movie-width').fill('64');
     await p.getByTestId('movie-height').fill('64');
@@ -256,7 +256,7 @@ describe('image and video export', () => {
     expect(Object.keys(zip)[0]).toBe('swing/swing_0000.png');
     await p.getByTestId('movie-dialog').waitFor({ state: 'detached' });
     // A long export (120 fps, 512 pixels), cancelled once it has started.
-    await p.keyboard.press('Control+Shift+M');
+    await p.keyboard.press('ControlOrMeta+Shift+M');
     await p.getByTestId('movie-dialog').waitFor();
     await p.getByTestId('movie-width').fill('512');
     await p.getByTestId('movie-height').fill('512');

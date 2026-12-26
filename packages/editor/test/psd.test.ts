@@ -46,7 +46,7 @@ describe('PSD of the pose', () => {
     await p.evaluate(() => window.mochi.setPose({ ParamMask: 0.5, ParamTint: 1 }));
     const [download] = await Promise.all([
       p.waitForEvent('download'),
-      p.keyboard.press('Control+P'),
+      p.keyboard.press('ControlOrMeta+P'),
     ]);
     expect(download.suggestedFilename()).toBe('golden-4-masks-colors-pose.psd');
     // Outside a browser, ag-psd needs plain image data.

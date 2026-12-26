@@ -109,9 +109,9 @@ describe('Timeline palette', () => {
     expect(await leftOf('[data-testid="work-area"]')).toBeCloseTo(25, 3);
     // Markers: Ctrl+click on the markers lane asks for a name; another from the API.
     const [x, y] = await laneAt(p, 'Markers', 0.75);
-    await p.keyboard.down('Control');
+    await p.keyboard.down('ControlOrMeta');
     await p.mouse.click(x, y);
-    await p.keyboard.up('Control');
+    await p.keyboard.up('ControlOrMeta');
     await p.getByTestId('ask-text').fill('turn');
     await p.getByTestId('ask-ok').click();
     await p.evaluate(() => window.mochiEditor.timeline.addMarker(0.25, 'blink'));
@@ -122,11 +122,11 @@ describe('Timeline palette', () => {
     expect(await p.locator('[data-lane="Markers"] .marker').count()).toBe(2);
     // Ctrl+K and Ctrl+J: the next and previous marker (the command bar stays closed).
     await seek(p, 0);
-    await p.keyboard.press('Control+K');
+    await p.keyboard.press('ControlOrMeta+K');
     await poll(() => p.evaluate(() => window.mochiEditor.playback.time)).toBeCloseTo(0.25, 6);
-    await p.keyboard.press('Control+K');
+    await p.keyboard.press('ControlOrMeta+K');
     await poll(() => p.evaluate(() => window.mochiEditor.playback.time)).toBeCloseTo(1.5, 6);
-    await p.keyboard.press('Control+J');
+    await p.keyboard.press('ControlOrMeta+J');
     await poll(() => p.evaluate(() => window.mochiEditor.playback.time)).toBeCloseTo(0.25, 6);
     expect(await p.locator('.commandbar:not([hidden])').count()).toBe(0);
     // Playback loops the work area: every time shown is inside it, and it wraps.
@@ -142,9 +142,9 @@ describe('Timeline palette', () => {
     expect(Math.max(...times)).toBeLessThanOrEqual(1.5 + 1e-6);
     expect(times.some((t, i) => i > 0 && t < times[i - 1]!)).toBe(true);
     // One undo per change; the work area goes back step by step.
-    await p.keyboard.press('Control+Z');
-    await p.keyboard.press('Control+Z');
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await poll(async () => (await motion()).workArea).toEqual({ start: 0.5, end: 2 });
     expect(errorsOf(p)).toEqual([]);
     await p.close();
@@ -157,9 +157,9 @@ describe('Timeline palette', () => {
     expect(await keyTimes(p, 'P_Linear')).toEqual([0, 1, 2]);
     // Ctrl+click on a lane inserts a key, snapped to a frame, keeping the curve's shape.
     const [x, y] = await laneAt(p, 'P_Linear', 0.25);
-    await p.keyboard.down('Control');
+    await p.keyboard.down('ControlOrMeta');
     await p.mouse.click(x, y);
-    await p.keyboard.up('Control');
+    await p.keyboard.up('ControlOrMeta');
     await poll(() => keyTimes(p, 'P_Linear')).toEqual([0, 0.5, 1, 2]);
     expect((await segments(p, 'P_Linear'))!.segments.slice(0, 5)).toEqual([0, 0, 0, 0.5, 10]);
     // Select a key and delete it with Delete.
@@ -178,15 +178,15 @@ describe('Timeline palette', () => {
     await poll(() => keyTimes(p, 'P_Linear')).toEqual([0, 0.75, 2]);
     // Copy, move the playhead, paste: the copy lands at the playhead.
     await p.locator('[data-key="P_Linear@0.75"]').click();
-    await p.keyboard.press('Control+C');
+    await p.keyboard.press('ControlOrMeta+C');
     await seek(p, 1.5);
-    await p.keyboard.press('Control+V');
+    await p.keyboard.press('ControlOrMeta+V');
     await poll(() => keyTimes(p, 'P_Linear')).toEqual([0, 0.75, 1.5, 2]);
     // Cut removes it again; undo brings it back.
     await p.locator('[data-key="P_Linear@1.5"]').click();
-    await p.keyboard.press('Control+X');
+    await p.keyboard.press('ControlOrMeta+X');
     await poll(() => keyTimes(p, 'P_Linear')).toEqual([0, 0.75, 2]);
-    await p.keyboard.press('Control+Z');
+    await p.keyboard.press('ControlOrMeta+Z');
     await poll(() => keyTimes(p, 'P_Linear')).toEqual([0, 0.75, 1.5, 2]);
     // The arrow keys change the selected key's value by a hundredth of the range.
     await p.locator('[data-key="P_Linear@0.75"]').click();
@@ -224,7 +224,7 @@ describe('Timeline palette', () => {
     const p = await open();
     // Copy P_Linear's key at 1 (value 20), paste onto P_Fade with the ranges' ratio (same range).
     await p.locator('[data-key="P_Linear@1"]').click();
-    await p.keyboard.press('Control+C');
+    await p.keyboard.press('ControlOrMeta+C');
     await p.locator('.track-name[data-row="P_Fade"]').click();
     await seek(p, 0.5);
     await p.getByTestId('timeline-menu').click();
@@ -330,9 +330,9 @@ describe('Timeline palette', () => {
     // An event: Ctrl+click on the events lane asks for its value.
     const before = await p.locator('[data-lane="Events"] .event').count();
     const [x, y] = await laneAt(p, 'Events', 0.875);
-    await p.keyboard.down('Control');
+    await p.keyboard.down('ControlOrMeta');
     await p.mouse.click(x, y);
-    await p.keyboard.up('Control');
+    await p.keyboard.up('ControlOrMeta');
     await p.getByTestId('ask-text').fill('wave');
     await p.getByTestId('ask-ok').click();
     await poll(() => p.locator('[data-lane="Events"] .event').count()).toBe(before + 1);

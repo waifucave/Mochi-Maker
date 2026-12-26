@@ -197,10 +197,10 @@ describe.skipIf(!required && !available)('the editor', () => {
 
     // Undo with the keyboard.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+z');
+    await p.keyboard.press('ControlOrMeta+z');
     await settled(p);
     expect(await p.evaluate((u) => window.mochi.get(u), uid)).toEqual(before);
-    await p.keyboard.press('Control+Shift+z');
+    await p.keyboard.press('ControlOrMeta+Shift+z');
     await settled(p);
     const statsAfter = await p.evaluate(() => window.mochi.stats());
     expect(statsAfter.builds.filter((b) => b.mode === 'load').length).toBe(loadsBefore);
@@ -257,7 +257,7 @@ describe.skipIf(!required && !available)('the editor', () => {
     await p.evaluate((u) => window.mochi.select(u), uid);
     // Mesh editing (Ctrl+E), then its add-vertices sub-tool in Tool Details.
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+e');
+    await p.keyboard.press('ControlOrMeta+e');
     await p.getByTestId('tool-add').click();
     const a = await vertexClient(p, uid, 0);
     const b = await vertexClient(p, uid, 1);
@@ -400,7 +400,7 @@ describe.skipIf(!required && !available)('the editor', () => {
     await openGolden(p, 'golden-1-keyforms');
     await settled(p);
     await p.getByTestId('overlay').focus();
-    await p.keyboard.press('Control+k');
+    await p.keyboard.press('ControlOrMeta+k');
     await p.getByTestId('command-search').fill('param.create');
     await p.locator('[data-command="param.create"]').click();
     await p
@@ -411,7 +411,7 @@ describe.skipIf(!required && !available)('the editor', () => {
     await p.keyboard.press('Escape');
     expect(await p.locator('[data-param="ParamNew"]').count()).toBe(1);
     // Errors come back in the agent API's shape.
-    await p.keyboard.press('Control+k');
+    await p.keyboard.press('ControlOrMeta+k');
     await p.getByTestId('command-search').fill('param.create');
     await p.locator('[data-command="param.create"]').click();
     await p
