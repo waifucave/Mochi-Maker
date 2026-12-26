@@ -36,7 +36,7 @@ describe('the release gate', () => {
         expect.stringMatching(/the tag must be v0\.1\.0/),
       ]);
     expect(releaseProblems({ version: '0.2.0', changelog: CHANGELOG, tag: 'v0.2.0' })).toEqual([
-      expect.stringMatching(/CHANGELOG\.md has no section for 0\.3\.0/),
+      expect.stringMatching(/CHANGELOG\.md has no section for 0\.2\.0/),
     ]);
     // A heading that only starts with the version is not its section.
     expect(
