@@ -4,7 +4,16 @@
  * bridge endpoint.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, mkdir, readFile, readdir, realpath, symlink, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -73,6 +82,35 @@ describe('project and export folders', () => {
     expect((await readdir(dir)).some((n) => n.endsWith('.tmp'))).toBe(false);
     await expect(writeProject(dir, [['../evil.json', enc('x')]])).rejects.toThrow(/not a file/);
     await expect(writeProject(dir, [['notes.txt', enc('x')]])).rejects.toThrow(/not a file/);
+  });
+
+  it('reads and writes through linked project members without replacing the links', async () => {
+    const dir = join(root, 'linked.mochi'),
+      meshes = join(root, 'shared-meshes'),
+      art = join(root, 'shared-art');
+    await mkdir(dir);
+    await mkdir(meshes);
+    await mkdir(art);
+    await symlink(meshes, join(dir, 'meshes'), 'dir');
+    await symlink(art, join(dir, 'assets'), 'dir');
+    const mesh = join(root, 'drawing.json');
+    await writeFile(mesh, '1');
+    await symlink(mesh, join(meshes, 'mesh_0001.json'), 'file');
+    const image = 'sha256-' + 'a'.repeat(64) + '.png';
+    await writeProject(dir, [
+      ['mochi-project.json', enc('{}')],
+      ['meshes/mesh_0001.json', enc('2')],
+      ['assets/' + image, enc('image')],
+    ]);
+    expect(await readFile(mesh, 'utf8')).toBe('2');
+    expect(await readFile(join(art, image), 'utf8')).toBe('image');
+    expect((await lstat(join(meshes, 'mesh_0001.json'))).isSymbolicLink()).toBe(true);
+    const files = new Map(await readFolder(dir));
+    expect(files.get('meshes/mesh_0001.json')).toEqual(enc('2'));
+    expect(files.get('assets/' + image)).toEqual(enc('image'));
+    await writeProject(dir, [['mochi-project.json', enc('{}')]]);
+    expect(await readFile(mesh, 'utf8')).toBe('2');
+    expect(await readdir(meshes)).toEqual([]);
   });
 
   it('leaves unrelated JSON in a project folder alone on save', async () => {

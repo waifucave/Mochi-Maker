@@ -24,7 +24,7 @@ import {
   STANDARD_PARAMETERS,
   STANDARD_PARAMETER_GROUPS,
 } from '@mochi-maker/core';
-import { setAsideJournal } from '@mochi-maker/core/node';
+import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
 import { Project, errorJson, type ErrorJson, type RenderOptions } from '@mochi-maker/api';
 import { BridgeBackend, ProjectBackend, type Backend, type MovieArgs } from './backend.js';
 import { docText, docTopics } from './docs.js';
@@ -138,6 +138,9 @@ export class MochiMcpServer {
   private switching = false;
   private activeEdits = 0;
   private readonly paths: PathPolicy;
+  private readonly disk = new NodeFileSystem((path) =>
+    this.paths.check(path, 'The project member'),
+  );
   private readonly author: string;
   private scope: CommandScope;
   private readonly now: () => number;
@@ -235,7 +238,9 @@ export class MochiMcpServer {
 
   private async open(path: string): Promise<void> {
     const dir = this.paths.check(path, 'The project');
-    this.attach(new ProjectBackend(await Project.open(dir, { author: this.author })));
+    this.attach(
+      new ProjectBackend(await Project.open(dir, { author: this.author, fs: this.disk })),
+    );
   }
 
   private async status(): Promise<Json> {
@@ -299,7 +304,7 @@ export class MochiMcpServer {
             );
           if (action === 'setAsideJournal') {
             const path = this.paths.check(need<string>(a, 'path', 'string'), 'The project');
-            return { path, journalBackup: await setAsideJournal(path) };
+            return { path, journalBackup: await setAsideJournal(path, this.disk) };
           }
           if (action === 'saveAs') {
             const path = this.paths.check(need<string>(a, 'path', 'string'), 'The destination');
@@ -323,12 +328,14 @@ export class MochiMcpServer {
               height: 2048,
             };
             this.attach(
-              new ProjectBackend(await Project.create(dir, canvas, { author: this.author })),
+              new ProjectBackend(
+                await Project.create(dir, canvas, { author: this.author, fs: this.disk }),
+              ),
             );
           } else if (action === 'importModel') {
             const dir = this.paths.check(need<string>(a, 'path', 'string'), 'The project');
             const model = this.paths.check(need<string>(a, 'model', 'string'), 'The model');
-            const r = await Project.importModel(model, dir, { author: this.author });
+            const r = await Project.importModel(model, dir, { author: this.author, fs: this.disk });
             this.attach(new ProjectBackend(r.project));
             return { ...(await this.status()), report: r.report, notices: r.notices };
           } else if (action === 'save') await this.requireProject().save();

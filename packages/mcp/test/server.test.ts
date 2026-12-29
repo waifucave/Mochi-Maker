@@ -688,3 +688,15 @@ it('saves live edits to another allowed folder and explicitly archives an unusab
   expect((await tool('mochi_project', { action: 'open', path })).data.warnings).toBeUndefined();
   expect((await tool('mochi_project', { action: 'save' })).error).toBeUndefined();
 });
+
+it('keeps linked project members within the allowed roots when saving', async () => {
+  const { tool } = client();
+  const path = join(root, 'member-link.mochi');
+  await tool('mochi_project', { action: 'new', path });
+  await symlink(outside, join(path, 'meshes'), 'dir');
+  const file = join(outside, 'mesh_0010.json');
+  await writeFile(file, 'an unrelated mesh');
+  const result = await tool('mochi_project', { action: 'save' });
+  expect(result.error.code).toBe('E_FORBIDDEN');
+  expect(await readFile(file, 'utf8')).toBe('an unrelated mesh');
+});

@@ -9,11 +9,31 @@ import { join, relative, sep } from 'node:path';
 import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
 import { isProjectFile } from '@mochi-maker/core';
 
-async function walk(dir: string, base = dir, out: string[] = []): Promise<string[]> {
+async function walk(
+  dir: string,
+  base = dir,
+  out: string[] = [],
+  project = false,
+): Promise<string[]> {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) await walk(p, base, out);
-    else if (e.isFile()) out.push(relative(base, p).split(sep).join('/'));
+    const rel = relative(base, p).split(sep).join('/');
+    if (e.isDirectory()) await walk(p, base, out, project);
+    else if (e.isFile()) out.push(rel);
+    else if (project && e.isSymbolicLink()) {
+      if (isProjectFile(rel) && (await stat(p)).isFile()) out.push(rel);
+      else if (
+        dir === base &&
+        ['meshes', 'assets', 'expressions', 'motions', 'deformers'].includes(rel) &&
+        (await stat(p)).isDirectory()
+      ) {
+        // Only direct project files belong to a linked directory. Never traverse another tree.
+        for (const leaf of await readdir(p)) {
+          const key = rel + '/' + leaf;
+          if (isProjectFile(key) && (await stat(join(p, leaf))).isFile()) out.push(key);
+        }
+      }
+    }
   }
   return out;
 }
@@ -58,7 +78,7 @@ export async function readFolder(
   dir: string,
   caps: FolderCaps = CAPS.project,
 ): Promise<[string, Uint8Array][]> {
-  const paths = await walk(dir);
+  const paths = await walk(dir, dir, [], caps === CAPS.project);
   if (paths.length > caps.maxEntries)
     throw tooLarge(
       dir,

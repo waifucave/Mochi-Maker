@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { mkdtemp, rm, cp, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, cp, readFile, symlink, lstat, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
@@ -223,5 +223,33 @@ it('saves on volumes without hard links and refuses an overlapping save', async 
     fail.noLinks = false;
     fail.cut = undefined;
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('replays a committed save through a linked file without removing its link', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mochi-linked-'));
+  try {
+    const dir = join(root, 'art.mochi'),
+      fs = new NodeFileSystem(),
+      assets = new MemoryAssetStore(),
+      s = Session.create();
+    await saveProject(fs, dir, s.doc, assets);
+    const part = join(dir, 'parts.json'),
+      target = join(root, 'parts-link.json');
+    await rename(part, target);
+    await symlink(target, part, 'file');
+    s.run('part.create', { exportId: 'PartLink' });
+    fail.at = 2;
+    fail.seen = 0;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toThrow(/mochi-save.json/);
+    fail.at = 0;
+    const loaded = await loadProject(fs, dir);
+    expect(canonicalText(loaded.doc)).toEqual(canonicalText(s.doc));
+    await saveProject(fs, dir, loaded.doc, loaded.assets);
+    expect((await lstat(part)).isSymbolicLink()).toBe(true);
+    expect(await fs.readText(target)).toContain('PartLink');
+  } finally {
+    fail.at = 0;
+    await rm(root, { recursive: true, force: true });
   }
 });

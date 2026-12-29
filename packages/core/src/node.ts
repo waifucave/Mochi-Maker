@@ -281,22 +281,21 @@ async function claim(dir: string) {
   }
 }
 
-// Project recovery never follows a link to a file outside the chosen folder.
+// Use the original relative name in the journal. Atomic writes resolve the target,
+// while removing a stale file unlinks just the project entry. The marker itself is private.
 async function member(dir: string, rel: string) {
   if (!isProjectFile(rel) && rel !== JOURNAL)
     throw new MochiError('E_PROJECT_FORMAT', `${rel} is not a file of a Mochi Maker project.`);
   const path = join(dir, rel);
-  for (const part of [dirname(path), path]) {
-    try {
-      const info = await lstat(part);
-      if (info.isSymbolicLink() || (part === path && !info.isFile()))
-        throw new MochiError('E_PROJECT_FORMAT', `Cannot replace ${part} in the project.`, {
-          path: part,
-        });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    }
-  }
+  const info = await lstat(path).catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== 'ENOENT') throw e;
+  });
+  if (
+    info &&
+    !info.isFile() &&
+    !(rel !== JOURNAL && info.isSymbolicLink() && (await stat(path)).isFile())
+  )
+    throw new MochiError('E_PROJECT_FORMAT', `Cannot replace ${path} in the project.`, { path });
   return path;
 }
 
@@ -354,6 +353,7 @@ async function publish(
   const folders = ['', ...Object.keys(OBJECT_DIRS)];
   if (cleanAssets) folders.push('assets');
   for (const folder of folders) {
+    fs.checkPath?.(join(dir, folder));
     const entries = await readdir(join(dir, folder)).catch((e: NodeJS.ErrnoException) => {
       if (e.code === 'ENOENT') return [];
       throw e;
@@ -392,7 +392,7 @@ async function publish(
 }
 
 // A deliberate recovery operation. Never move a valid, committed save.
-export async function setAsideJournal(dir: string): Promise<string> {
+export async function setAsideJournal(dir: string, fs = new NodeFileSystem()): Promise<string> {
   const root = await realpath(dir);
   const marker = await member(root, JOURNAL);
   const release = await claim(root);
@@ -401,7 +401,7 @@ export async function setAsideJournal(dir: string): Promise<string> {
     if (!before)
       throw new MochiError('E_NOT_FOUND', `No ${marker} to set aside.`, { path: marker });
     try {
-      await readJournal(new NodeFileSystem(), root);
+      await readJournal(fs, root);
     } catch (e) {
       if (
         !(e instanceof MochiError) ||
@@ -424,6 +424,7 @@ export async function setAsideJournal(dir: string): Promise<string> {
 }
 
 export class NodeFileSystem implements FileSystem {
+  constructor(readonly checkPath?: (path: string) => void) {}
   async commitProject(
     dir: string,
     files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
@@ -450,6 +451,7 @@ export class NodeFileSystem implements FileSystem {
     await this.writeBytes(path, new TextEncoder().encode(text));
   }
   async readBytes(path: string): Promise<Uint8Array> {
+    this.checkPath?.(path);
     try {
       const before = await stamp(path, true);
       const bytes = await readFile(path);
@@ -467,9 +469,11 @@ export class NodeFileSystem implements FileSystem {
     }
   }
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+    this.checkPath?.(path);
     await writeAtomic(path, bytes);
   }
   async exists(path: string): Promise<boolean> {
+    this.checkPath?.(path);
     try {
       await stat(path);
       return true;
@@ -478,6 +482,7 @@ export class NodeFileSystem implements FileSystem {
     }
   }
   async list(dir: string): Promise<string[]> {
+    this.checkPath?.(dir);
     try {
       return (await readdir(dir)).sort();
     } catch {
@@ -485,6 +490,7 @@ export class NodeFileSystem implements FileSystem {
     }
   }
   async size(path: string): Promise<number | undefined> {
+    this.checkPath?.(path);
     try {
       const s = await stat(path);
       return s.isFile() ? s.size : undefined;
@@ -493,9 +499,11 @@ export class NodeFileSystem implements FileSystem {
     }
   }
   async remove(path: string): Promise<void> {
+    this.checkPath?.(path);
     await rm(path, { force: true });
   }
   async mkdir(path: string): Promise<void> {
+    this.checkPath?.(path);
     await mkdir(path, { recursive: true });
   }
 }

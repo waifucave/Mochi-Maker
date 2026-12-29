@@ -316,6 +316,7 @@ Name.mochi/
   failures are outside that guarantee. After building, run `node packages/core/test/project-exit.mjs`
   to stop the writer after each project rename and removal, reopen it and save again.
 - On Unix, `run <project> /dev/stdin` accepts a piped JSON command array. Streams have no stored revision to compare.
+- Linked files keep their links when saved. Removing a stale linked file removes its directory entry and keeps its target. MCP checks each resolved member against the allowed directories.
 - A file replaced or modified while it is being read on disk reports `E_REVISION_MISMATCH`. Open the current file again.
 - A missing source image or sound stops the save before any project file changes.
 - Unreferenced assets are kept on save, because undo can bring their layers
