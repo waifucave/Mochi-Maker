@@ -1,4 +1,7 @@
 /** Node.js implementations of the core's I/O interfaces. Only this module imports Node APIs. */
+import { execFile } from 'node:child_process';
+import { uptime } from 'node:os';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
   access,
@@ -184,16 +187,71 @@ export async function writeBatch(
 // A second writer must not replace a committed journal while its owner is installing it.
 // Publish a complete lock record and reclaim it only when its local process has gone.
 const saving = new Set<string>();
+const boot = () => Date.now() - uptime() * 1000;
+const started = Date.now() - process.uptime() * 1000;
+
+// Only a contested lock needs an OS lookup. A live PID may have been reused
+// after the previous writer exited. If the lookup is unavailable, err on the
+// side of a live writer. A torn lock gets a short grace period for creation.
+async function staleLock(lock: string, size: number, modified: number) {
+  const damaged = () => Date.now() - modified > 30_000;
+  if (size > 1024) return damaged();
+  let owner;
+  try {
+    owner = JSON.parse(await readFile(lock, 'utf8'));
+  } catch {
+    return damaged();
+  }
+  const legacy = typeof owner === 'number';
+  const pid = legacy ? owner : owner?.pid;
+  if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
+  if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
+    return damaged();
+  const booted = boot();
+  if (
+    modified + 3000 < booted ||
+    (!legacy && owner.boot + 3000 < booted && owner.started < booted - 3000)
+  )
+    return true;
+  if (pid === process.pid) return true; // active saves in this process are checked by saving
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+  try {
+    const windows = process.platform === 'win32';
+    const { stdout } = await promisify(execFile)(
+      windows ? 'powershell.exe' : '/bin/ps',
+      windows
+        ? [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `[DateTimeOffset]::new((Get-Process -Id ${pid}).StartTime).ToUnixTimeMilliseconds()`,
+          ]
+        : ['-p', String(pid), '-o', 'lstart='],
+      { env: { ...process.env, LC_ALL: 'C' }, timeout: 3000 },
+    );
+    const birth = windows ? Number(stdout.trim()) : Date.parse(stdout.trim());
+    return (
+      Number.isFinite(birth) &&
+      birth > (legacy ? modified : Math.min(modified, owner.started)) + 2000
+    );
+  } catch {
+    return false;
+  }
+}
 async function claim(dir: string) {
   const lock = join(dir, '.mochi-save.lock');
   const busy = () =>
-    new MochiError('E_BUSY', `Another save is in progress in ${dir}.`, { path: dir });
+    new MochiError('E_BUSY', `Another save is in progress. The lock is ${lock}.`, { path: lock });
   if (saving.has(dir)) throw busy();
   saving.add(dir);
   try {
     const owner = await stageFile(
       join(dir, '.mochi-owner'),
-      new TextEncoder().encode(String(process.pid)),
+      new TextEncoder().encode(JSON.stringify({ pid: process.pid, boot: boot(), started })),
     );
     try {
       try {
@@ -201,17 +259,7 @@ async function claim(dir: string) {
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const s = await lstat(lock);
-        if (!s.isFile() || s.size > 16) throw busy();
-        const pid = Number(await readFile(lock, 'utf8'));
-        if (!Number.isSafeInteger(pid) || pid <= 0) throw busy();
-        if (pid !== process.pid) {
-          try {
-            process.kill(pid, 0);
-            throw busy();
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw busy();
-          }
-        }
+        if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs))) throw busy();
         const now = await lstat(lock);
         if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();
         await rm(lock);
