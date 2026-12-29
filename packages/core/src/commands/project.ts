@@ -1,7 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import { Empty, defineCommand } from '../command.js';
 import { MochiError } from '../errors.js';
-import { f32 } from '../f32.js';
+import { canvasValues } from '../document.js';
 import { RefOf } from '../schema.js';
 import type { DeformPath } from '../model.js';
 import { checkExportId, without } from './helpers.js';
@@ -32,13 +32,13 @@ Stored positions are not moved.`,
   apply(d, a) {
     d.updateProject((p) => ({
       ...p,
-      canvas: {
-        width: f32(a.width ?? p.canvas.width),
-        height: f32(a.height ?? p.canvas.height),
-        pixelsPerUnit: f32(a.pixelsPerUnit ?? p.canvas.pixelsPerUnit),
-        originX: f32(a.originX ?? p.canvas.originX),
-        originY: f32(a.originY ?? p.canvas.originY),
-      },
+      canvas: canvasValues({
+        width: a.width ?? p.canvas.width,
+        height: a.height ?? p.canvas.height,
+        pixelsPerUnit: a.pixelsPerUnit ?? p.canvas.pixelsPerUnit,
+        originX: a.originX ?? p.canvas.originX,
+        originY: a.originY ?? p.canvas.originY,
+      }),
     }));
     return {};
   },

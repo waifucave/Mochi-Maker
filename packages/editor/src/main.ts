@@ -2929,7 +2929,12 @@ function openHome(): void {
   home = homeDialog(settings, {
     newModel: (w, hh) => {
       replacing(() => {
-        editor.newProject({ width: w, height: hh });
+        try {
+          editor.newProject({ width: w, height: hh });
+        } catch (e) {
+          editor.report(e);
+          return;
+        }
         editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
       });
     },

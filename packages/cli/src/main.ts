@@ -145,16 +145,20 @@ async function cmdNew(p: Parsed): Promise<number> {
   const [, dir] = need(p, 2, 'new <dir> [--canvas WxH] [--ppu N] [--origin X,Y]');
   if (await fs.exists(resolve(dir!, core.MANIFEST)))
     throw new MochiError('E_PROJECT_FORMAT', `${dir} already contains a project.`);
-  const [w, h] = (opt(p, 'canvas') ?? '2048x2048').split('x').map(Number);
-  const [ox, oy] = (opt(p, 'origin') ?? '')
-    .split(',')
-    .map((v) => (v === '' ? undefined : Number(v)));
-  if (!w || !h || !(w > 0) || !(h > 0))
+  const [w, h, extra] = (opt(p, 'canvas') ?? '2048x2048').split('x').map(Number);
+  const origin = opt(p, 'origin');
+  if (
+    origin !== undefined &&
+    (origin.split(',').length !== 2 || origin.split(',').some((v) => !v.trim()))
+  )
+    throw new UsageError('--origin is X,Y');
+  const [ox, oy] = (origin ?? '').split(',').map((v) => (v === '' ? undefined : Number(v)));
+  if (extra !== undefined || !w || !h || !(w > 0) || !(h > 0))
     throw new UsageError('--canvas is WIDTHxHEIGHT, for example 2048x4096');
   const canvas = {
     width: w,
     height: h,
-    pixelsPerUnit: opt(p, 'ppu') ? Number(opt(p, 'ppu')) : undefined,
+    pixelsPerUnit: opt(p, 'ppu') === undefined ? undefined : Number(opt(p, 'ppu')),
     originX: ox,
     originY: oy,
   };

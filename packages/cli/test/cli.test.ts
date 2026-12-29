@@ -107,6 +107,23 @@ describe('mochi-maker', () => {
     }
   });
 
+  it('rejects invalid canvas dimensions and coordinates without creating a project', async () => {
+    for (const [i, args] of [
+      ['--ppu', '0'],
+      ['--ppu', 'oops'],
+      ['--origin', '1,x'],
+      ['--canvas', '1x2x3'],
+      ['--canvas', '1e60x20'],
+      ['--canvas', '1e-60x20'],
+    ].entries()) {
+      const path = join(dir, 'bad-canvas-' + i);
+      const r = await cli('new', path, ...args, '--json');
+      expect([1, 2], args.join(' ')).toContain(r.code);
+      expect(JSON.parse(r.stderr).error.message).toBeTruthy();
+      await expect(readdir(path)).rejects.toMatchObject({ code: 'ENOENT' });
+    }
+  });
+
   it('creates, runs, queries, validates and replays', async () => {
     const p = join(dir, 'a.mochi');
     expect((await cli('new', p, '--canvas', '1000x2000', '--ppu', '1000')).code).toBe(0);

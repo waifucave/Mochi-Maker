@@ -12,6 +12,15 @@ function error(fn: () => unknown): MochiError {
   throw new Error('expected an error');
 }
 
+it('uses finite positive canvas units in new projects and later edits', () => {
+  for (const width of [0, -1, 1e-60, 1e60, '80' as unknown as number]) {
+    expect(() => Session.create({ width, height: 80 })).toThrow(MochiError);
+    const s = Session.create();
+    expect(() => s.run('project.setCanvas', { width })).toThrow(MochiError);
+    expect(s.revision).toBe(0);
+  }
+});
+
 describe('references', () => {
   it('accept UIDs, export IDs and display names', () => {
     const s = fixtureSession();

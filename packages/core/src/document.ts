@@ -30,17 +30,33 @@ export interface CanvasInit {
   originY?: number;
 }
 
+// Check the value actually stored. Even a finite positive number can round to zero or infinity.
+export function canvasValues(canvas: CanvasInit): Project['canvas'] {
+  const value = (key: keyof CanvasInit, n: number, positive = false) => {
+    if (!Number.isFinite(n) || !Number.isFinite(f32(n)) || (positive && f32(n) <= 0))
+      throw new MochiError(
+        'E_SCHEMA',
+        `Invalid canvas ${key}: expected a ${positive ? 'positive ' : ''}finite number.`,
+        { path: 'canvas.' + key },
+      );
+    return f32(n);
+  };
+  const width = value('width', canvas?.width, true);
+  const height = value('height', canvas.height, true);
+  return {
+    width,
+    height,
+    pixelsPerUnit: value('pixelsPerUnit', canvas.pixelsPerUnit ?? width, true),
+    originX: value('originX', canvas.originX ?? width / 2),
+    originY: value('originY', canvas.originY ?? height / 2),
+  };
+}
+
 export function emptyDocument(canvas: CanvasInit = { width: 2048, height: 2048 }): Document {
   const project: Project = {
     kind: 'project',
     uid: 'project',
-    canvas: {
-      width: f32(canvas.width),
-      height: f32(canvas.height),
-      pixelsPerUnit: f32(canvas.pixelsPerUnit ?? canvas.width),
-      originX: f32(canvas.originX ?? canvas.width / 2),
-      originY: f32(canvas.originY ?? canvas.height / 2),
-    },
+    canvas: canvasValues(canvas),
     parameterOrder: [],
     parameterGroupOrder: [],
     root: [],

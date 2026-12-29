@@ -330,6 +330,7 @@ mochi-maker describe [command] [--search words]
   `export` writes a model folder, or a deterministic zip, plus
   `mochi-export.json`. It refuses a non-empty folder that is not a previous
   export unless `--force` is given. See [`export.md`](export.md).
+- Canvas width, height and pixels per unit must stay positive and finite when stored as float32. Both origin coordinates must be finite.
 - An option that takes a value cannot consume the next flag. Use `--out=--name.zip`
   for a file name that starts with two dashes.
 - `--json` everywhere. Exit codes: 0 success, 1 command or validation errors,

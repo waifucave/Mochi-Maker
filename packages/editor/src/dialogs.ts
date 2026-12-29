@@ -243,6 +243,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
             dataset: { testid: 'home-new' },
             on: {
               click: () => {
+                if (!w.reportValidity() || !hh.reportValidity()) return;
                 d.close();
                 actions.newModel(Number(w.value) || 2048, Number(hh.value) || 2048);
               },

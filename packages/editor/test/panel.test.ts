@@ -286,6 +286,21 @@ describe('the panel layout', () => {
     await p.close();
   }, 60_000);
 
+  it('keeps Home open for an invalid canvas width and accepts the correction', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { home: true });
+    const width = p.getByTestId('home-width');
+    await width.fill('-1');
+    await p.getByTestId('home-new').click();
+    expect(await width.isVisible()).toBe(true);
+    await width.fill('640');
+    await p.getByTestId('home-new').press('Enter');
+    await poll(() => p.evaluate(() => window.mochiEditor.editor.view.project().canvas.width)).toBe(
+      640,
+    );
+    await p.close();
+  });
+
   it('fits Home into a low, narrow panel, with the projects on the disk', async (t) => {
     if (!browser) return t.skip();
     const p = await open(320, { height: 380, home: true });
