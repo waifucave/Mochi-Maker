@@ -106,6 +106,21 @@ describe('project and export folders', () => {
 });
 
 describe('auto-saved copies', () => {
+  it('offers the previous complete copy if the newest autosave was interrupted', async () => {
+    const dir = join(root, 'interrupted');
+    const a = new Autosaves(dir, 5, () => 101);
+    const good = await a.save({ key: 'p2', name: '絵🌸', dir: null }, [
+      ['mochi-project.json', enc('{"n":1}')],
+    ]);
+    await mkdir(join(dir, 'p2', '102'));
+    await writeFile(join(dir, 'p2', '102', 'meta.json'), '{"name":');
+    await mkdir(join(dir, 'p2', '103'));
+    await mkdir(join(dir, 'p2', '104'));
+    await writeFile(join(dir, 'p2', '104', 'meta.json'), JSON.stringify({ ...good, time: 104 }));
+    expect(await a.latest()).toEqual([good]);
+    expect((await a.read(good.key, good.time))[0]![1]).toEqual(enc('{"n":1}'));
+  });
+
   it('keeps the newest five per project, and offers them after a crash', async () => {
     let t = 1000;
     const a = new Autosaves(join(root, 'autosave'), 5, () => t);

@@ -5,8 +5,9 @@
  * a running session: when the app starts and finds one, the last session did not end cleanly, and
  * the copies left are offered for recovery.
  */
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeAtomic } from '@mochi-maker/core/node';
 import { readFolder, writeFolder } from './projectfs.js';
 
 export const KEEP = 5;
@@ -64,7 +65,7 @@ export class Autosaves {
     const dir = join(this.root, key, String(time));
     await writeFolder(join(dir, 'project'), files);
     const full = { ...meta, key, time };
-    await writeFile(join(dir, 'meta.json'), JSON.stringify(full));
+    await writeAtomic(join(dir, 'meta.json'), new TextEncoder().encode(JSON.stringify(full)));
     const times = await this.times(key);
     for (const t of times.slice(0, Math.max(0, times.length - this.keep)))
       await rm(join(this.root, key, String(t)), { recursive: true, force: true });
@@ -94,12 +95,17 @@ export class Autosaves {
       return [];
     }
     for (const key of keys) {
-      const t = (await this.times(key)).at(-1);
-      if (t === undefined) continue;
-      try {
-        out.push(JSON.parse(await readFile(join(this.root, key, String(t), 'meta.json'), 'utf8')));
-      } catch {
-        // A copy cut short by the crash itself: skipped.
+      for (const t of (await this.times(key)).reverse()) {
+        const dir = join(this.root, key, String(t));
+        try {
+          const meta = JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8')) as AutosaveMeta;
+          if (meta.key !== key || meta.time !== t || typeof meta.name !== 'string') continue;
+          if (!(await stat(join(dir, 'project', 'mochi-project.json'))).isFile()) continue;
+          out.push(meta);
+          break;
+        } catch {
+          // A crash during the latest copy must not hide an earlier one.
+        }
       }
     }
     return out.sort((a, b) => b.time - a.time);

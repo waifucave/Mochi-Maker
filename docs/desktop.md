@@ -202,7 +202,7 @@ Don't Save closes and removes the project's auto-saved copies.
   its copies.
 - **Recovery:** while the app runs, `<userData>/autosave/session.lock` exists, and a clean exit
   removes it. If the next start finds it, the app did not end cleanly: a dialog lists the newest
-  copy of each project, to **Recover** or **Discard**. A recovered project counts as unsaved; Save
+  copy of each project, to **Recover** or **Discard**. If the newest copy was interrupted before its metadata or project manifest was written, the previous copy is offered. A recovered project counts as unsaved; Save
   writes it back to its own folder.
 
 ## The live link on the disk
