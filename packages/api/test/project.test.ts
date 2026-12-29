@@ -320,3 +320,27 @@ describe('diff, evaluate, export and save', () => {
     );
   });
 });
+
+it('restores a deleted picture on undo after Save As and saves it into the new folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mochi-save-as-undo-'));
+  dirs.push(root);
+  const original = join(root, 'first.mochi'),
+    copy = join(root, 'copy.mochi');
+  const p = await Project.create(original);
+  const picture = new Uint8Array([3, 5, 7, 9]);
+  const asset = await p.assets.put(picture);
+  p.session.run('layer.create', { name: 'face', asset, x: 0, y: 0, width: 4, height: 4 });
+  await p.save();
+  const reopened = await Project.open(original);
+  reopened.session.run('layer.delete', { target: '@layer~face', cascade: true });
+  await reopened.saveAs(copy);
+  const saved = join(copy, 'assets', 'sha256-' + asset + '.png');
+  const disk = new NodeFileSystem();
+  expect(await disk.exists(saved)).toBe(false);
+  reopened.undo();
+  expect(await reopened.assets.get(asset)).toEqual(picture);
+  await reopened.save();
+  expect(await disk.readBytes(saved)).toEqual(picture);
+  await rm(original, { recursive: true, force: true });
+  expect(await (await Project.open(copy)).assets.get(asset)).toEqual(picture);
+});

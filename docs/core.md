@@ -324,7 +324,9 @@ Name.mochi/
 - A file replaced or modified while it is being read on disk reports `E_REVISION_MISMATCH`. Open the current file again.
 - A missing source image or sound stops the save before any project file changes.
 - Unreferenced assets are kept on save, because undo can bring their layers
-  back. A clean-up command will come later.
+  back. After Save As, the open session also checks previous project folders for images and
+  sounds restored by undo. The next save copies those assets into the active folder.
+  Keep the original folder available until that save finishes.
 
 ## CLI
 

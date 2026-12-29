@@ -135,19 +135,25 @@ export class MemoryAssetStore implements AssetStore {
 /** Assets read from a project folder's assets/ directory, with new ones kept in memory until saved. */
 export class FolderAssetStore implements AssetStore {
   private readonly added = new MemoryAssetStore();
+  private folders: string[];
   constructor(
     private readonly fs: FileSystem,
-    private dir: string,
-  ) {}
-  /** Save As moves the backing folder without discarding still-unsaved imports. */
-  useFolder(dir: string) {
-    this.dir = dir;
+    dir: string,
+  ) {
+    this.folders = [dir];
   }
-  /** The asset's file: images are stored as .png, sounds as .wav. */
+  /** Undo can restore a layer or sound that was absent at Save As. Keep the
+   * previous sources available until the session ends. The next save copies
+   * any restored assets into the active folder. */
+  useFolder(dir: string) {
+    this.folders = [dir, ...this.folders.filter((previous) => previous !== dir)];
+  }
   private async path(hash: string): Promise<string | undefined> {
-    for (const ext of ['png', 'wav']) {
-      const p = joinPath(this.dir, `sha256-${hash}.${ext}`);
-      if (await this.fs.exists(p)) return p;
+    for (const dir of this.folders) {
+      for (const ext of ['png', 'wav']) {
+        const path = joinPath(dir, `sha256-${hash}.${ext}`);
+        if (await this.fs.exists(path)) return path;
+      }
     }
     return undefined;
   }
