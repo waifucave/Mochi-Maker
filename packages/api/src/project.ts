@@ -159,6 +159,7 @@ export class Project {
   private readonly snapshots = new Map<number, Document>();
   private savedLog: number;
   private savedRevision: number;
+  private saving = Promise.resolve();
   private exported: { revision: number; result: ExportResult } | undefined;
 
   private constructor(
@@ -696,16 +697,27 @@ export class Project {
         'E_NO_PROJECT',
         'This project is in memory only; create it in a folder with Project.create(dir) to save it.',
       );
-    const report = await saveProject(this.fs, this.dir, this.session.doc, this.assets);
-    // A new project's history starts with its init entry; later saves append what is new (the
-    // first save after opening appends the segment with its base entry).
-    const log = this.session.log;
-    const path = historyPath(this.dir);
-    if (log[0]?.op === 'init' && this.savedLog === 0)
-      await this.fs.writeText(path, log.map((e) => JSON.stringify(e)).join('\n') + '\n');
-    else await appendHistory(this.fs, path, log.slice(this.savedLog));
-    this.savedLog = log.length;
-    this.savedRevision = this.revision;
-    return report;
+    const dir = this.dir;
+    const { doc, revision, log } = this.session;
+    const end = log.length;
+    const write = this.saving.then(async () => {
+      const report = await saveProject(this.fs, dir, doc, this.assets);
+      // A new project's history starts with its init entry; later saves append what is new (the
+      // first save after opening appends the segment with its base entry).
+      const entries = log.slice(this.savedLog, end);
+      const path = historyPath(dir);
+      if (log[0]?.op === 'init' && this.savedLog === 0)
+        await this.fs.writeText(path, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
+      else await appendHistory(this.fs, path, entries);
+      this.savedLog = end;
+      this.savedRevision = revision;
+      return report;
+    });
+    // The caller sees the failure. A later save still gets its turn and the unsaved entries.
+    this.saving = write.then(
+      () => {},
+      () => {},
+    );
+    return write;
   }
 }

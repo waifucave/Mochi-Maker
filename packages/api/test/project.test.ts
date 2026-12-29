@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { MochiError, canonicalText } from '@mochi-maker/core';
+import { MemoryFileSystem, MochiError, canonicalText } from '@mochi-maker/core';
 import { NodeFileSystem } from '@mochi-maker/core/node';
 import { Project, errorJson, readHistory, replayHistory } from '@mochi-maker/api';
 import { golden1, golden8, squareWav } from '../../export/test/golden.js';
@@ -169,6 +169,29 @@ describe('diff, evaluate, export and save', () => {
       parameters: { ParamBS: 1 },
     });
     expect(e8.drawables.find((d) => d.id === 'Face')!.drawOrder).toBe(520);
+  });
+
+  it('records only the edits in the snapshot being saved, including overlapping saves', async () => {
+    const fs = new MemoryFileSystem();
+    const dir = '絵🌸.mochi';
+    const p = await Project.create(dir, undefined, { fs });
+    const check = async () => {
+      const q = await Project.open(dir, { fs });
+      const log = await readHistory(fs, dir + '/.mochi-cache/history.jsonl');
+      expect(canonicalText(replayHistory(log))).toBe(canonicalText(q.session.doc));
+      return q;
+    };
+    p.transact('A', (tx) => tx.part.create({ exportId: 'PartA' }));
+    const first = p.save();
+    p.transact('B', (tx) => tx.part.create({ exportId: 'PartB' }));
+    await first;
+    expect(p.dirty).toBe(true);
+    expect((await check()).query({ kind: 'part' }).total).toBe(1);
+    const second = p.save();
+    p.transact('C', (tx) => tx.part.create({ exportId: 'PartC' }));
+    await Promise.all([second, p.save()]);
+    expect(p.dirty).toBe(false);
+    expect((await check()).query({ kind: 'part' }).total).toBe(3);
   });
 
   it('creates, saves, reopens and exports a project folder, with a replayable history', async () => {

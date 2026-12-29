@@ -36,6 +36,9 @@ await p.save();
 | `close()` | closes the renderer |
 | `importArt(path, args)`, `reimportArt(path, args, { dryRun })`, `exportResult(options)`, `export(out, options)`, `save()` | files; `reimportArt` runs `art.reimport` and reports what changed and what to re-fit |
 
+On one open project, saves run in call order. Each writes the document and history as they
+were when called. Edits made afterwards keep the project dirty until the next save.
+
 The method layer (`packages/api/src/generated.ts`) is generated from the command registry. A test
 fails when it is out of date; `UPDATE_GENERATED=1 npx vitest run packages/api/test/generated.test.ts`
 rewrites it.
