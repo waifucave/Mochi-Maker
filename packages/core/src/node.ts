@@ -98,6 +98,22 @@ async function prepareFile(path: string, bytes: Uint8Array, flush: boolean) {
   }
 }
 
+// Removable volumes may support atomic renames but not hard links. In both
+// cases a pre-existing destination belongs to someone else and must stay there.
+async function linkOrCopyExclusive(from: string, to: string) {
+  try {
+    await link(from, to);
+  } catch (e) {
+    if (
+      !['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EMLINK', 'ENOSYS'].includes(
+        (e as NodeJS.ErrnoException).code ?? '',
+      )
+    )
+      throw e;
+    await copyFile(from, to, constants.COPYFILE_EXCL);
+  }
+}
+
 /**
  * Keep every old member in place until the last input, write and close succeeds.
  * Each sibling is private to this call. A changed destination invalidates the batch.
@@ -122,17 +138,7 @@ export async function writeBatch(
       await unchanged(member);
       if (member.before && staged.length > 1) {
         const backup = member.tmp + '.previous';
-        try {
-          await link(member.path, backup);
-        } catch (e) {
-          if (
-            !['EPERM', 'ENOTSUP', 'EXDEV', 'EMLINK'].includes(
-              (e as NodeJS.ErrnoException).code ?? '',
-            )
-          )
-            throw e;
-          await copyFile(member.path, backup, constants.COPYFILE_EXCL);
-        }
+        await linkOrCopyExclusive(member.path, backup);
         member.backup = backup;
       }
     }
@@ -191,7 +197,7 @@ async function claim(dir: string) {
     );
     try {
       try {
-        await link(owner.tmp, lock);
+        await linkOrCopyExclusive(owner.tmp, lock);
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const s = await lstat(lock);
@@ -209,7 +215,7 @@ async function claim(dir: string) {
         const now = await lstat(lock);
         if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();
         await rm(lock);
-        await link(owner.tmp, lock);
+        await linkOrCopyExclusive(owner.tmp, lock);
       }
     } finally {
       await rm(owner.tmp, { force: true });

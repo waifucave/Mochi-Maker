@@ -16,12 +16,18 @@ const fail = vi.hoisted(() => ({
   seen: 0,
   change: '',
   removal: '',
+  noLinks: false,
   cut: undefined as ((op: string) => Promise<void>) | undefined,
 }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...original,
+    link: async (from: string, to: string) => {
+      if (fail.noLinks)
+        throw Object.assign(new Error('hard links unsupported'), { code: 'ENOTSUP' });
+      return original.link(from, to);
+    },
     readFile: async (path: string, ...rest: []) => {
       const bytes = await original.readFile(path, ...rest);
       if (path === fail.change) {
@@ -185,6 +191,34 @@ it('stays on the old revision when the journal cannot be published', async () =>
     expect((await fs.list(dir)).filter((n) => n.startsWith('.mochi-'))).toEqual([]);
   } finally {
     fail.at = 0;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('saves on volumes without hard links and refuses an overlapping save', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-no-links-'));
+  const fs = new NodeFileSystem(),
+    assets = new MemoryAssetStore(),
+    s = Session.create();
+  try {
+    fail.noLinks = true;
+    await saveProject(fs, dir, s.doc, assets);
+    s.run('part.create', { exportId: 'PartAgain' });
+    let overlap = false;
+    fail.cut = async (op) => {
+      if (op !== 'rename .mochi-save.json') return;
+      await expect(
+        saveProject(new NodeFileSystem(), dir, Session.create().doc, assets),
+      ).rejects.toMatchObject({ code: 'E_BUSY' });
+      overlap = true;
+    };
+    await saveProject(fs, dir, s.doc, assets);
+    expect(overlap).toBe(true);
+    expect(canonicalText((await loadProject(fs, dir)).doc)).toBe(canonicalText(s.doc));
+    expect((await fs.list(dir)).filter((n) => n.startsWith('.mochi-'))).toEqual([]);
+  } finally {
+    fail.noLinks = false;
+    fail.cut = undefined;
     await rm(dir, { recursive: true, force: true });
   }
 });
