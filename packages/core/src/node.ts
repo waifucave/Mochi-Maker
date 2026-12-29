@@ -1,8 +1,49 @@
 /** Node.js implementations of the core's I/O interfaces. Only this module imports Node APIs. */
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  access,
+  constants,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+} from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { MochiError } from './errors.js';
 import type { FileSystem } from './fs.js';
+
+/**
+ * Publish one complete file at a time. Each writer owns a separate sibling, even if
+ * two saves in one process overlap. Respect the existing file's write access and mode.
+ */
+export async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  let mode: number | undefined;
+  try {
+    path = await realpath(path);
+    await access(path, constants.W_OK);
+    mode = (await stat(path)).mode & 0o777;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+  }
+  const tmp = join(dirname(path), '.mochi-' + randomUUID() + '.tmp');
+  const file = await open(tmp, 'wx', mode);
+  try {
+    try {
+      await file.writeFile(bytes);
+    } finally {
+      await file.close();
+    }
+    await rename(tmp, path);
+  } catch (e) {
+    await rm(tmp, { force: true });
+    throw e;
+  }
+}
 
 export class NodeFileSystem implements FileSystem {
   async readText(path: string): Promise<string> {
@@ -21,8 +62,7 @@ export class NodeFileSystem implements FileSystem {
     }
   }
   async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, bytes);
+    await writeAtomic(path, bytes);
   }
   async exists(path: string): Promise<boolean> {
     try {

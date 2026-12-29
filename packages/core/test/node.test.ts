@@ -1,0 +1,41 @@
+import { chmod, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { NodeFileSystem } from '@mochi-maker/core/node';
+
+it('lets an open reader finish the previous file while saving a replacement', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-save-'));
+  const path = join(dir, '絵🌸.json');
+  const fs = new NodeFileSystem();
+  await writeFile(path, 'before');
+  const reader = await open(path, 'r');
+  try {
+    await fs.writeText(path, 'after');
+    expect(await reader.readFile('utf8')).toBe('before');
+    expect(await readFile(path, 'utf8')).toBe('after');
+    await expect(fs.writeText(dir, 'cannot replace a folder')).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(['絵🌸.json']);
+  } finally {
+    await reader.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('publishes a whole concurrent write and leaves a read-only file alone', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-writes-'));
+  const fs = new NodeFileSystem();
+  const path = join(dir, 'new', 'model.zip');
+  try {
+    const versions = ['a'.repeat(80000), 'b'.repeat(40000)];
+    await Promise.all(versions.map((v) => fs.writeText(path, v)));
+    const saved = await fs.readText(path);
+    expect(versions).toContain(saved);
+    expect(await readdir(join(dir, 'new'))).toEqual(['model.zip']);
+    await chmod(path, 0o444);
+    await expect(fs.writeText(path, 'change')).rejects.toThrow();
+    expect(await fs.readText(path)).toBe(saved);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

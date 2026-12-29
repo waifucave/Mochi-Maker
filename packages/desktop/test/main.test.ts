@@ -83,6 +83,13 @@ describe('project and export folders', () => {
     expect(await readFile(join(dir, 'notes.json'), 'utf8')).toBe('{"memo":"花"}');
   });
 
+  it('does not leave temporary exports after a failed rename', async () => {
+    const dir = join(root, 'blocked');
+    await mkdir(join(dir, 'model.zip'), { recursive: true });
+    await expect(writeFolder(dir, [['model.zip', enc('x')]])).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(['model.zip']);
+  });
+
   it('exports into a folder, relative paths only', async () => {
     const dir = join(root, 'export');
     await writeFolder(dir, [

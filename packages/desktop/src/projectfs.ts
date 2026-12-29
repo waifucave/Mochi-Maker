@@ -3,9 +3,10 @@
  * the files of the project's own layout that the new save no longer has are removed, so a saved
  * folder is exactly the project. Other files in the folder are left alone.
  */
-import { mkdir, readdir, readFile, rm, stat, writeFile, rename } from 'node:fs/promises';
-import { dirname, join, relative, sep } from 'node:path';
+import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 
+import { writeAtomic } from '@mochi-maker/core/node';
 import { isProjectFile } from '@mochi-maker/core';
 
 async function walk(dir: string, base = dir, out: string[] = []): Promise<string[]> {
@@ -75,14 +76,6 @@ export async function readFolder(
   const out: [string, Uint8Array][] = [];
   for (const p of paths) out.push([p, new Uint8Array(await readFile(join(dir, p)))]);
   return out;
-}
-
-/** Writes a file through a temporary name, so a crash never leaves half a file. */
-async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, bytes);
-  await rename(tmp, path);
 }
 
 /** Saves a project's files into its folder, removing project files it no longer has. */

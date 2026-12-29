@@ -299,6 +299,8 @@ Name.mochi/
   added the motions' work area and markers; version 11 motion-sync settings
   (`project.motionSyncOrder`, `motionsync.json`); version 12 the motions' `motionSync`
   (null for older motions).
+- On disk each file is written to a new temporary file and renamed when complete.
+  This protects individual files. A multi-file folder save is not one atomic operation.
 - A missing source image or sound stops the save before any project file changes.
 - Unreferenced assets are kept on save, because undo can bring their layers
   back. A clean-up command will come later.
