@@ -263,6 +263,29 @@ describe('the panel layout', () => {
     await p.close();
   });
 
+  it('pauses and resumes a named agent in the host language', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(960, { hostLanguage: 'ja-JP', locale: 'en-US' });
+    await p.evaluate(() => {
+      const { host, access } = window.mochiEditor;
+      host.clients = [
+        { id: 'one', name: 'Save', scopes: ['read', 'edit'], connectedAt: Date.now() },
+      ];
+      host.current = { client: 'Save', label: 'Open' };
+      access.renderBand();
+    });
+    expect(await p.getByTestId('band-doing').textContent()).toBe('Save が「Open」を実行中');
+    const pause = p.getByTestId('pause-agents');
+    expect(await pause.textContent()).toBe('エージェントを一時停止');
+    await pause.click({ timeout: 3000 });
+    expect(await pause.textContent()).toBe('エージェントを再開');
+    expect(await p.getByTestId('band-lease').textContent()).toBe('エージェントは一時停止中です。');
+    if (process.env.MOCHI_PANEL_PICTURES)
+      await p.screenshot({ path: `${process.env.MOCHI_PANEL_PICTURES}/panel-ja-JP-agents.png` });
+    await pause.click({ timeout: 3000 });
+    await p.close();
+  });
+
   it('opens every panel palette by its stable identifier under Japanese labels', async (t) => {
     if (!browser) return t.skip();
     const p = await open(460, { locale: 'ja-JP', colorScheme: 'dark' });

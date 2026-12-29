@@ -117,3 +117,23 @@ it('uses the host panel language even if the browser has a different one', () =>
   vi.stubGlobal('window', { mochiPanel: { language: ' ' } });
   expect(panelText('Save')).toBe('保存');
 });
+
+it('translates bridge controls and status labels in a Japanese panel', () => {
+  vi.stubGlobal('navigator', { language: 'en-US' });
+  vi.stubGlobal('window', { mochiPanel: { language: 'ja' } });
+  for (const label of [
+    'Pause agents',
+    'Resume agents',
+    'Agents are paused.',
+    'Agents may edit.',
+    'idle',
+    'Connected agents',
+    'Tokens',
+    'Bridge',
+    'never used',
+    'Connecting…',
+    'Not connected. Agents cannot reach this editor.',
+  ]) {
+    expect(panelText(label), label).toMatch(/[ぁ-んァ-ン一-龠]/);
+  }
+});

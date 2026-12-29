@@ -3,11 +3,13 @@
  * tokens with scopes, the connected agents, and the band over the viewport that shows them while
  * they are connected, with Pause and Disconnect.
  */
-import { panelText } from './panel-text.js';
+import { panelText, japanesePanel } from './panel-text.js';
 import { round, type Editor } from './editor.js';
 import { fill, h } from './dom.js';
 import { DEFAULT_BRIDGE, type BridgeHost } from './host.js';
 
+const scopeNames = (scopes: string[]) => scopes.map(panelText).join(japanesePanel() ? '、' : ', ');
+const time = (ms: number) => new Date(ms).toLocaleTimeString(japanesePanel() ? 'ja-JP' : undefined);
 export class AgentAccess {
   readonly el = h('div.commandbar.access', { hidden: true, dataset: { testid: 'agent-access' } });
   readonly band = h('div.band', { hidden: true, dataset: { testid: 'agent-band' } });
@@ -59,13 +61,15 @@ export class AgentAccess {
       dataset: { testid: 'bridge-url' },
     });
     const state = {
-      off: 'Not connected. Agents cannot reach this editor.',
-      connecting: 'Connecting…',
-      pairing: 'Enter the pairing code that "mochi-maker bridge" shows.',
-      connected: `Connected to the bridge at ${host.url}.`,
+      off: panelText('Not connected. Agents cannot reach this editor.'),
+      connecting: panelText('Connecting…'),
+      pairing: panelText('Enter the pairing code that "mochi-maker bridge" shows.'),
+      connected: japanesePanel()
+        ? `${host.url} のブリッジに接続しました。`
+        : `Connected to the bridge at ${host.url}.`,
     }[host.state];
     const section = (title: string, ...children: (Node | null)[]) =>
-      h('div.section', h('h3', title), ...children);
+      h('div.section', h('h3', panelText(title)), ...children);
 
     const connectRow =
       host.state === 'off'
@@ -174,7 +178,12 @@ export class AgentAccess {
         this.lastToken
           ? h(
               'div.token',
-              h('span', `Token for ${this.lastToken.name} (shown once):`),
+              h(
+                'span',
+                japanesePanel()
+                  ? `${this.lastToken.name} のトークン（表示は今回のみ）`
+                  : `Token for ${this.lastToken.name} (shown once):`,
+              ),
               h('input', {
                 readonly: true,
                 value: this.lastToken.token,
@@ -190,10 +199,14 @@ export class AgentAccess {
               'div.row',
               { dataset: { token: t.id } },
               h('span.name', t.name),
-              h('span.author', t.scopes.join(', ')),
+              h('span.author', scopeNames(t.scopes)),
               h(
                 'span.rev',
-                t.lastUsed ? `used ${new Date(t.lastUsed).toLocaleTimeString()}` : 'never used',
+                t.lastUsed
+                  ? japanesePanel()
+                    ? `最終使用 ${time(t.lastUsed)}`
+                    : `used ${time(t.lastUsed)}`
+                  : panelText('never used'),
               ),
               h(
                 'button',
@@ -219,8 +232,13 @@ export class AgentAccess {
             'div.row',
             { dataset: { client: c.name } },
             h('span.name', c.name),
-            h('span.author', c.scopes.join(', ')),
-            h('span.rev', `since ${new Date(c.connectedAt).toLocaleTimeString()}`),
+            h('span.author', scopeNames(c.scopes)),
+            h(
+              'span.rev',
+              japanesePanel()
+                ? `${time(c.connectedAt)} から接続中`
+                : `since ${time(c.connectedAt)}`,
+            ),
           ),
         ),
         host.clients.length ? null : h('div.empty', panelText('None.')),
@@ -256,17 +274,21 @@ export class AgentAccess {
     if (clients.length === 0) return;
     const c = this.editor.control;
     const doing = this.host.current
-      ? `${this.host.current.client} is running "${this.host.current.label}"`
-      : 'idle';
+      ? japanesePanel()
+        ? `${this.host.current.client} が「${this.host.current.label}」を実行中`
+        : `${this.host.current.client} is running "${this.host.current.label}"`
+      : panelText('idle');
     const lease =
       c.holder === 'paused'
-        ? 'Agents are paused.'
+        ? panelText('Agents are paused.')
         : c.holder === 'person'
-          ? `You are editing; agents wait (${round(c.retryAfter / 1000, 1)} s).`
-          : 'Agents may edit.';
+          ? japanesePanel()
+            ? `編集中です。エージェントはあと ${round(c.retryAfter / 1000, 1)} 秒待ちます。`
+            : `You are editing; agents wait (${round(c.retryAfter / 1000, 1)} s).`
+          : panelText('Agents may edit.');
     fill(
       this.band,
-      h('b', clients.map((x) => `${x.name} (${x.scopes.join(', ')})`).join(', ')),
+      h('b', clients.map((x) => `${x.name} (${scopeNames(x.scopes)})`).join(', ')),
       h('span', { dataset: { testid: 'band-doing' } }, doing),
       h('span', { dataset: { testid: 'band-lease' } }, lease),
       h(
@@ -275,7 +297,7 @@ export class AgentAccess {
           dataset: { testid: 'pause-agents' },
           on: { click: () => this.editor.setPaused(c.holder !== 'paused') },
         },
-        c.holder === 'paused' ? 'Resume agents' : 'Pause agents',
+        panelText(c.holder === 'paused' ? 'Resume agents' : 'Pause agents'),
       ),
       h('button', { on: { click: () => this.host.disconnect() } }, panelText('Disconnect')),
     );
