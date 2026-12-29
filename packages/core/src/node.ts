@@ -1,7 +1,7 @@
 /** Node.js implementations of the core's I/O interfaces. Only this module imports Node APIs. */
 import { createReadStream } from 'node:fs';
 import { execFile } from 'node:child_process';
-import { uptime } from 'node:os';
+import { hostname, uptime } from 'node:os';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
@@ -13,6 +13,7 @@ import {
   mkdir,
   open,
   readFile,
+  readlink,
   readdir,
   realpath,
   rename,
@@ -208,6 +209,22 @@ export async function writeBatch(
 // A second writer must not replace a committed journal while its owner is installing it.
 // Publish a complete lock record and reclaim it only when its local process has gone.
 const saving = new Set<string>();
+
+async function writerIdentity(created: number) {
+  const pidNamespace =
+    process.platform === 'linux'
+      ? await readlink('/proc/self/ns/pid').catch(() => undefined)
+      : undefined;
+  return {
+    hostname: hostname(),
+    pidNamespace,
+    pid: process.pid,
+    boot: created - uptime() * 1000,
+    started: created - process.uptime() * 1000,
+  };
+}
+type WriterIdentity = Awaited<ReturnType<typeof writerIdentity>>;
+
 // Only a contested lock needs an OS lookup. A live PID may have been reused
 // after the previous writer exited. If the lookup is unavailable, err on the
 // side of a live writer. A torn lock gets a short grace period for creation.
@@ -216,7 +233,7 @@ async function staleLock(
   size: number,
   modified: number,
   created: number,
-  booted: number,
+  local: WriterIdentity,
 ) {
   const damaged = () => created - modified > 30_000;
   if (size > 1024) return damaged();
@@ -226,6 +243,17 @@ async function staleLock(
   } catch {
     return damaged();
   }
+  // A local process lookup says nothing about a writer on another machine
+  // or in another Linux PID namespace, even if its PID happens to match.
+  if (owner?.hostname !== undefined && owner.hostname !== local.hostname) return false;
+  if (owner?.pidNamespace !== undefined && owner.pidNamespace !== local.pidNamespace) return false;
+  if (
+    owner?.hostname !== undefined &&
+    process.platform === 'linux' &&
+    (!owner.pidNamespace || !local.pidNamespace)
+  )
+    return false;
+  const booted = local.boot;
   const legacy = typeof owner === 'number';
   const pid = legacy ? owner : owner?.pid;
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
@@ -236,7 +264,7 @@ async function staleLock(
     (!legacy && owner.boot + 3000 < booted && owner.started < booted - 3000)
   )
     return true;
-  if (pid === process.pid) return true; // active saves in this process are checked by saving
+  if (pid === local.pid) return !legacy && Math.abs(owner.started - local.started) > 2000;
   try {
     process.kill(pid, 0);
   } catch (error) {
@@ -277,12 +305,11 @@ async function claim(dir: string) {
     try {
       // Compare both lock ages on this volume's timestamp scale. Only the disk
       // adapter needs process identity, and only while acquiring a project lock.
-      let created: number, booted: number;
+      let created: number, local: WriterIdentity;
       try {
         created = (await file.stat()).mtimeMs;
-        booted = created - uptime() * 1000;
-        const started = created - process.uptime() * 1000;
-        await file.writeFile(JSON.stringify({ pid: process.pid, boot: booted, started }));
+        local = await writerIdentity(created);
+        await file.writeFile(JSON.stringify(local));
       } finally {
         await file.close();
       }
@@ -291,7 +318,7 @@ async function claim(dir: string) {
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const s = await lstat(lock);
-        if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs, created, booted)))
+        if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs, created, local)))
           throw busy();
         const now = await lstat(lock);
         if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();

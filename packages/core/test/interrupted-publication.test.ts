@@ -88,6 +88,15 @@ it('opens one whole revision after every real rename and removal, then finishes 
     expect(cuts.filter((c) => c.op.startsWith('remove motion_'))).toHaveLength(2);
     expect(cuts.at(-1)?.op).toBe('remove .mochi-save.json');
     for (const [i, { folder, op }] of cuts.entries()) {
+      // Each copy contains the live test process's lock. First check that
+      // it is respected, then model a later process reusing that same PID.
+      const lock = join(folder, '.mochi-save.lock');
+      const writer = JSON.parse(await fs.readText(lock));
+      expect(writer.hostname).toBeTruthy();
+      if (process.platform === 'linux') expect(writer.pidNamespace).toMatch(/^pid:/);
+      await expect(setAsideJournal(folder)).rejects.toMatchObject({ code: 'E_BUSY' });
+      const { writeFile } = await import('node:fs/promises');
+      await writeFile(lock, JSON.stringify({ ...writer, started: writer.started - 60_000 }));
       if (i === commit)
         await expect(setAsideJournal(folder)).rejects.toMatchObject({ code: 'E_RANGE' });
       const reopened = await loadProject(fs, folder);
