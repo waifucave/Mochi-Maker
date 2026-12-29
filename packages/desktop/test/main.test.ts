@@ -90,6 +90,20 @@ describe('project and export folders', () => {
     expect(await readdir(dir)).toEqual(['model.zip']);
   });
 
+  it('keeps the old project if a later file cannot be staged', async () => {
+    const dir = join(root, 'Interrupted.mochi');
+    await writeProject(dir, [['mochi-project.json', enc('before')]]);
+    await mkdir(join(dir, 'parts.json'));
+    await expect(
+      writeProject(dir, [
+        ['mochi-project.json', enc('after')],
+        ['parts.json', enc('new')],
+      ]),
+    ).rejects.toThrow();
+    expect(await readFile(join(dir, 'mochi-project.json'), 'utf8')).toBe('before');
+    expect((await readdir(dir)).sort()).toEqual(['mochi-project.json', 'parts.json']);
+  });
+
   it('exports into a folder, relative paths only', async () => {
     const dir = join(root, 'export');
     await writeFolder(dir, [

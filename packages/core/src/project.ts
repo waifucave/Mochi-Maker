@@ -303,18 +303,27 @@ export async function saveProject(
       );
     pending.push([rel, h]);
   }
-  // Check all sources first. Copy their bytes before any document can refer to them.
-  await fs.mkdir(dir);
-  for (const [rel, h] of pending) {
-    await fs.writeBytes(joinPath(dir, rel), await assets.get(h));
-    report.written.push(rel);
-  }
+  // Compare before publishing. A read error must not leave the old manifest pointing at new objects.
+  const changed: [string, string][] = [];
   for (const [rel, text] of files) {
     const path = joinPath(dir, rel);
     if ((await fs.exists(path)) && (await fs.readText(path)) === text) continue;
-    await fs.writeText(path, text);
-    report.written.push(rel);
+    changed.push([rel, text]);
   }
+  await fs.mkdir(dir);
+  async function* writes(): AsyncGenerator<[string, Uint8Array]> {
+    for (const [rel, h] of pending) {
+      yield [joinPath(dir, rel), await assets.get(h)];
+      report.written.push(rel);
+    }
+    const enc = new TextEncoder();
+    for (const [rel, text] of changed) {
+      yield [joinPath(dir, rel), enc.encode(text)];
+      report.written.push(rel);
+    }
+  }
+  if (fs.writeBatch) await fs.writeBatch(writes());
+  else for await (const [path, bytes] of writes()) await fs.writeBytes(path, bytes);
   for (const sub of Object.keys(OBJECT_DIRS))
     for (const name of await fs.list(joinPath(dir, sub))) {
       const rel = `${sub}/${name}`;

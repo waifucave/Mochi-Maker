@@ -10,6 +10,8 @@ export interface FileSystem {
   writeText(path: string, text: string): Promise<void>;
   readBytes(path: string): Promise<Uint8Array>;
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
+  /** Stage every member before replacing the previous project files. */
+  writeBatch?(files: AsyncIterable<[string, Uint8Array]>): Promise<void>;
   exists(path: string): Promise<boolean>;
   /** Entry names in a directory; empty if it does not exist. */
   list(dir: string): Promise<string[]>;
@@ -50,6 +52,25 @@ export class MemoryFileSystem implements FileSystem {
     const dir = p.slice(0, p.lastIndexOf('/'));
     if (dir) await this.mkdir(dir);
     this.files.set(p, bytes.slice());
+  }
+  async writeBatch(files: AsyncIterable<[string, Uint8Array]>): Promise<void> {
+    const changed: [string, Uint8Array | undefined, Uint8Array | undefined][] = [];
+    try {
+      for await (const [path, bytes] of files) {
+        const key = this.norm(path);
+        const before = this.files.get(key);
+        await this.writeBytes(path, bytes);
+        changed.push([key, before, this.files.get(key)]);
+      }
+    } catch (e) {
+      // Do not roll back a subsequent writer.
+      for (const [key, before, written] of changed.reverse()) {
+        if (this.files.get(key) !== written) continue;
+        if (before) this.files.set(key, before);
+        else this.files.delete(key);
+      }
+      throw e;
+    }
   }
   async exists(path: string): Promise<boolean> {
     const p = this.norm(path);

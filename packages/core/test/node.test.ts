@@ -2,7 +2,7 @@ import { chmod, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { NodeFileSystem } from '@mochi-maker/core/node';
+import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
 
 it('lets an open reader finish the previous file while saving a replacement', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mochi-save-'));
@@ -69,6 +69,27 @@ it('names the destination when the folder cannot accept an atomic replacement', 
     expect(await readdir(dir)).toEqual(['shared.json']);
   } finally {
     await chmod(dir, 0o755);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('leaves a concurrent edit intact when another project member is still being prepared', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-concurrent-'));
+  const path = join(dir, 'parts.json');
+  try {
+    await writeFile(path, 'before');
+    async function* changes(): AsyncGenerator<[string, Uint8Array]> {
+      yield [path, new TextEncoder().encode('stale')];
+      await writeFile(path, 'newer change');
+      yield [join(dir, 'layers.json'), new Uint8Array([5])];
+    }
+    await expect(writeBatch(changes())).rejects.toMatchObject({
+      code: 'E_REVISION_MISMATCH',
+      path,
+    });
+    expect(await readFile(path, 'utf8')).toBe('newer change');
+    expect(await readdir(dir)).toEqual(['parts.json']);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

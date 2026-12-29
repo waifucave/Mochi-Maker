@@ -6,7 +6,7 @@
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-import { writeAtomic } from '@mochi-maker/core/node';
+import { writeBatch } from '@mochi-maker/core/node';
 import { isProjectFile } from '@mochi-maker/core';
 
 async function walk(dir: string, base = dir, out: string[] = []): Promise<string[]> {
@@ -83,7 +83,7 @@ export async function writeProject(dir: string, files: [string, Uint8Array][]): 
   const keep = new Set(files.map(([p]) => p));
   for (const [p] of files)
     if (!isProjectFile(p)) throw new Error(`${p} is not a file of a Mochi Maker project.`);
-  for (const [p, b] of files) await writeAtomic(join(dir, p), b);
+  await writeBatch(files.map(([p, b]): [string, Uint8Array] => [join(dir, p), b]));
   let existing: string[] = [];
   try {
     existing = await walk(dir);
@@ -95,11 +95,11 @@ export async function writeProject(dir: string, files: [string, Uint8Array][]): 
 
 /** Writes export files into a folder (relative paths only). */
 export async function writeFolder(dir: string, files: [string, Uint8Array][]): Promise<void> {
-  for (const [p, b] of files) {
+  for (const [p] of files) {
     if (p.startsWith('/') || p.split('/').includes('..') || p.includes('\\'))
       throw new Error(`${p} is not a relative path inside the folder.`);
-    await writeAtomic(join(dir, p), b);
   }
+  await writeBatch(files.map(([p, b]): [string, Uint8Array] => [join(dir, p), b]));
 }
 
 export async function isFolder(p: string): Promise<boolean> {

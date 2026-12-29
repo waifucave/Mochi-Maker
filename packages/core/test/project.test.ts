@@ -101,6 +101,33 @@ describe('project folder', () => {
     for (const [path, bytes] of before) expect(fs.files.get(path), path).toBe(bytes);
   });
 
+  it.each(['ENOSPC', 'ENOENT', 'ESTALE'])(
+    'keeps the previous revision after %s halfway through a save',
+    async (code) => {
+      const { s, fs, assets } = await saved();
+      const before = canonicalText(s.doc);
+      s.run('part.create', { exportId: 'PartB' });
+      const read = fs.readBytes.bind(fs),
+        write = fs.writeBytes.bind(fs);
+      let count = 0;
+      const fault = (path: string) => {
+        if (++count === 2) throw Object.assign(new Error(code + ' ' + path), { code, path });
+      };
+      if (code === 'ESTALE')
+        fs.readBytes = async (path) => {
+          fault(path);
+          return read(path);
+        };
+      else
+        fs.writeBytes = async (path, bytes) => {
+          fault(path);
+          return write(path, bytes);
+        };
+      await expect(saveProject(fs, 'p.mochi', s.doc, assets)).rejects.toMatchObject({ code });
+      expect(canonicalText((await loadProject(fs, 'p.mochi')).doc)).toBe(before);
+    },
+  );
+
   it('keeps unknown keys from newer writers of the same version', async () => {
     const { s, fs, assets } = await saved();
     const path = 'p.mochi/meshes/mesh_0009.json';

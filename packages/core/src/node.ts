@@ -21,29 +21,57 @@ import type { FileSystem } from './fs.js';
  * two saves in one process overlap. Respect the existing file's write access and mode.
  */
 export async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
+  const staged = await stageFile(path, bytes);
   try {
-    await replaceFile(path, bytes);
+    await rename(staged.tmp, staged.path);
   } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
-      throw new MochiError(
-        'E_FORBIDDEN',
-        `Cannot save ${path}. Replacing a file needs write access to the file and its folder. Choose a writable folder.`,
-        { path },
-      );
+    await rm(staged.tmp, { force: true });
+    throw writeError(path, e);
+  }
+}
+
+function writeError(path: string, e: unknown) {
+  const code = (e as NodeJS.ErrnoException).code;
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+    return new MochiError(
+      'E_FORBIDDEN',
+      `Cannot save ${path}. Replacing a file needs write access to the file and its folder. Choose a writable folder.`,
+      { path },
+    );
+  if (code === 'ENOSPC' || code === 'EDQUOT')
+    return new MochiError('E_RANGE', `Cannot save ${path}. There is not enough space.`, {
+      path,
+      details: { code },
+    });
+  return e;
+}
+
+async function stamp(path: string) {
+  try {
+    const s = await stat(path, { bigint: true });
+    if (!s.isFile()) throw new MochiError('E_PROJECT_FORMAT', `${path} is not a file.`, { path });
+    return { id: [s.dev, s.ino, s.mtimeNs, s.size].join('/'), mode: Number(s.mode & 0o777n) };
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw e;
   }
 }
 
-async function replaceFile(path: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  let mode: number | undefined;
+async function stageFile(path: string, bytes: Uint8Array) {
   try {
+    return await prepareFile(path, bytes);
+  } catch (e) {
+    throw writeError(path, e);
+  }
+}
+
+async function prepareFile(path: string, bytes: Uint8Array) {
+  await mkdir(dirname(path), { recursive: true });
+  const before = await stamp(path);
+  const mode = before?.mode;
+  if (before) {
     path = await realpath(path);
     await access(path, constants.W_OK);
-    mode = (await stat(path)).mode & 0o777;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
   }
   const tmp = join(dirname(path), '.mochi-' + randomUUID() + '.tmp');
   const file = await open(tmp, 'wx', mode);
@@ -55,14 +83,44 @@ async function replaceFile(path: string, bytes: Uint8Array): Promise<void> {
     } finally {
       await file.close();
     }
-    await rename(tmp, path);
+    return { tmp, path, before: before?.id };
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
   }
 }
 
+/**
+ * Keep every old member in place until the last input, write and close succeeds.
+ * Each sibling is private to this call. A changed destination invalidates the batch.
+ */
+export async function writeBatch(
+  files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
+): Promise<void> {
+  const staged: Awaited<ReturnType<typeof stageFile>>[] = [];
+  try {
+    for await (const [path, bytes] of files) staged.push(await stageFile(path, bytes));
+    for (const { path, before } of staged) {
+      if ((await stamp(path))?.id !== before)
+        throw new MochiError(
+          'E_REVISION_MISMATCH',
+          `${path} changed while saving. Reopen it before saving again.`,
+          { path },
+        );
+    }
+    for (const member of staged) {
+      await rename(member.tmp, member.path).catch((e) => {
+        throw writeError(member.path, e);
+      });
+      member.tmp = '';
+    }
+  } finally {
+    for (const { tmp } of staged) if (tmp) await rm(tmp, { force: true });
+  }
+}
+
 export class NodeFileSystem implements FileSystem {
+  writeBatch = writeBatch;
   async readText(path: string): Promise<string> {
     return new TextDecoder().decode(await this.readBytes(path));
   }
