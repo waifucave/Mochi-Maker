@@ -98,6 +98,7 @@ export class DesktopFiles {
   private timer: ReturnType<typeof setInterval> | undefined;
   private reported = '';
   private saving = false;
+  private serializing = Promise.resolve();
   /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
   private of: Editor['session'];
 
@@ -190,6 +191,21 @@ export class DesktopFiles {
     }
   }
 
+  /** Serialize only the in-memory file updates, never a dialog or a host write. */
+  private snapshot(session: Editor['session']) {
+    const next = this.serializing.then(async () => {
+      if (session !== this.editor.session) return null;
+      const revision = session.revision;
+      const files = [...(await this.editor.saveFiles())];
+      return session === this.editor.session ? { files, revision } : null;
+    });
+    this.serializing = next.then(
+      () => {},
+      () => {},
+    );
+    return next;
+  }
+
   private async saveCurrent(as: boolean): Promise<boolean> {
     const session = this.editor.session;
     let dir = as ? null : this.dir;
@@ -197,10 +213,9 @@ export class DesktopFiles {
       dir = await this.api.pickFolder('project');
       if (dir === null) return false;
     }
-    if (session !== this.editor.session) return false;
-    const revision = session.revision;
-    const files = [...(await this.editor.saveFiles())];
-    if (session !== this.editor.session) return false;
+    const snapshot = await this.snapshot(session);
+    if (!snapshot || session !== this.editor.session) return false;
+    const { files, revision } = snapshot;
     const r = await this.api.saveProject(dir, this.editor.name, files, this.key);
     if (!r || session !== this.editor.session) return false;
     this.dir = r.dir;
@@ -210,7 +225,9 @@ export class DesktopFiles {
       this.editor.emit('project', undefined);
     }
     this.report();
-    if (this.dirty) return false;
+    // A native dialog may have been open while a newer recovery copy was made.
+    if (!this.dirty) await this.api.clearAutosave?.(this.key);
+    if (session !== this.editor.session || this.dirty) return false;
     this.editor.emit('message', { level: 'info', text: `Saved ${r.dir}.` });
     return true;
   }
@@ -290,11 +307,17 @@ export class DesktopFiles {
   }
 
   async autosaveNow(): Promise<boolean> {
-    if (!this.dirty || this.saving) return false;
+    if (!this.dirty) return false;
     const session = this.editor.session;
-    const files = [...(await this.editor.saveFiles())];
-    if (session !== this.editor.session || this.saving || !this.dirty) return false;
-    await this.api.autosave(this.key, this.editor.name, this.dir, files);
+    const snapshot = await this.snapshot(session);
+    if (
+      !snapshot ||
+      session !== this.editor.session ||
+      !this.dirty ||
+      snapshot.revision <= this.saved
+    )
+      return false;
+    await this.api.autosave(this.key, this.editor.name, this.dir, snapshot.files);
     return true;
   }
 

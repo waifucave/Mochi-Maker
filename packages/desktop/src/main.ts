@@ -205,7 +205,6 @@ const handlers: Record<string, (e: IpcMainInvokeEvent, a: Record<string, unknown
     }
     await writeProject(dir, filesArg(a.files));
     await recent.add(dir);
-    if (typeof a.key === 'string') await autosaves.clear(a.key);
     return { dir, name: projectName(dir) };
   },
   // A model folder for import: read, never written. Only the chosen folder and below.

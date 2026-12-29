@@ -192,7 +192,7 @@ Don't Save closes and removes the project's auto-saved copies.
 
 ## Auto-saved copies and recovery
 
-- **When:** every 60 seconds, if the project has unsaved changes (`AUTOSAVE_MS`).
+- **When:** every 60 seconds, if the project has unsaved changes (`AUTOSAVE_MS`), including while a Save dialog is open.
 - **What:** the whole project folder, as a save writes it, plus `meta.json` (the name, the
   project's folder if it has one, and the time).
 - **Where:** `<userData>/autosave/<key>/<time>/`. Each opened or new project gets its own key.

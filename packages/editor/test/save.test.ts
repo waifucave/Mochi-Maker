@@ -37,7 +37,10 @@ it('keeps edits made during Save As unsaved and stops a pending close', async ()
   const { desktop } = duringSave((editor) => {
     editor.session.run('part.create', { exportId: 'PartB' });
   });
+  const clear = vi.fn(async () => {});
+  desktop.api.clearAutosave = clear;
   const mayClose = await desktop.save(true);
+  expect(clear).not.toHaveBeenCalled();
   expect(desktop.dir).toBe('花.mochi');
   expect(desktop.dirty).toBe(true);
   expect(mayClose).toBe(false);
@@ -98,3 +101,34 @@ it('reports a refused write, stops replacement and permits a later save', async 
   expect(await desktop.save()).toBe(true);
   expect(desktop.dirty).toBe(false);
 });
+
+it.each(['host', 'native'])(
+  'keeps recovery running during the %s folder question',
+  async (kind) => {
+    const { desktop, editor } = duringSave(() => {});
+    let cancel!: () => void;
+    let asked!: () => void;
+    const question = new Promise<void>((resolve) => (asked = resolve));
+    const pick = async () => {
+      asked();
+      return new Promise<null>((resolve) => (cancel = () => resolve(null)));
+    };
+    if (kind === 'host') desktop.api.pickFolder = pick;
+    else desktop.api.saveProject = pick;
+    const saved = desktop.save();
+    await question;
+    editor.session.run('part.create', { exportId: 'PartB' });
+    const copy = vi.fn<DesktopApi['autosave']>(async () => {});
+    desktop.api.autosave = copy;
+    try {
+      expect(await desktop.autosaveNow()).toBe(true);
+      const reopened = new Editor();
+      await reopened.openFiles(new Map(copy.mock.calls[0]![3]));
+      expect(reopened.view.ofKind('part').map((p) => p.exportId)).toEqual(['PartA', 'PartB']);
+    } finally {
+      cancel();
+      await saved;
+    }
+    expect(desktop.dirty).toBe(true);
+  },
+);
