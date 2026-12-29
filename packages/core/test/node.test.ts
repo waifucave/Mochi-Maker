@@ -1,5 +1,5 @@
 import { chmod, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
@@ -92,4 +92,9 @@ it('leaves a concurrent edit intact when another project member is still being p
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+it('reads non-regular inputs without treating them as stored project files', async () => {
+  const fs = new NodeFileSystem();
+  expect(await fs.readText(devNull)).toBe('');
 });

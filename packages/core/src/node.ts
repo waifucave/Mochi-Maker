@@ -48,9 +48,10 @@ function writeError(path: string, e: unknown) {
   return e;
 }
 
-async function stamp(path: string) {
+async function stamp(path: string, reading = false) {
   try {
     const s = await stat(path, { bigint: true });
+    if (reading && !s.isFile()) return undefined;
     if (!s.isFile()) throw new MochiError('E_PROJECT_FORMAT', `${path} is not a file.`, { path });
     return { id: [s.dev, s.ino, s.mtimeNs, s.size].join('/'), mode: Number(s.mode & 0o777n) };
   } catch (e) {
@@ -183,9 +184,9 @@ export class NodeFileSystem implements FileSystem {
   }
   async readBytes(path: string): Promise<Uint8Array> {
     try {
-      const before = await stamp(path);
+      const before = await stamp(path, true);
       const bytes = await readFile(path);
-      if (!before || (await stamp(path))?.id !== before.id)
+      if (before && (await stamp(path, true))?.id !== before.id)
         throw new MochiError(
           'E_REVISION_MISMATCH',
           `${path} changed while being read. Open it again.`,
