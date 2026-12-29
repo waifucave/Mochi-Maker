@@ -113,7 +113,7 @@ export class AgentSurface {
   undo(steps = 1) {
     return this.note(`undo ${steps}`, this.defaultAuthor, () => {
       this.guard(this.defaultAuthor);
-      for (let i = 0; i < steps; i++) this.editor.session.undo();
+      this.editor.session.stepHistory('undo', steps);
       return { revision: this.revision };
     });
   }
@@ -121,7 +121,7 @@ export class AgentSurface {
   redo(steps = 1) {
     return this.note(`redo ${steps}`, this.defaultAuthor, () => {
       this.guard(this.defaultAuthor);
-      for (let i = 0; i < steps; i++) this.editor.session.redo();
+      this.editor.session.stepHistory('redo', steps);
       return { revision: this.revision };
     });
   }

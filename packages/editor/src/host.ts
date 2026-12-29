@@ -809,7 +809,7 @@ export class BridgeHost extends Emitter<HostEvents> {
         editor.checkAgentEdit();
         const from = session.revision;
         const steps = (a.steps as number | undefined) ?? 1;
-        for (let i = 0; i < steps; i++) name === 'undo' ? session.undo() : session.redo();
+        session.stepHistory(name, steps);
         return {
           revision: session.revision,
           diff: diffDocuments(editor.snapshots.get(from)!, session.doc),

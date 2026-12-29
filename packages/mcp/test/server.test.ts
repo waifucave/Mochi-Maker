@@ -52,6 +52,26 @@ function client(options: { now?: () => number; scope?: 'read' | 'edit' | 'export
 }
 
 describe('MCP server', () => {
+  it('refuses invalid history counts before changing any part of the project', async () => {
+    const { tool } = client();
+    await tool('mochi_project', { action: 'new', path: join(root, 'history.mochi') });
+    await tool('mochi_run', {
+      label: 'Part',
+      commands: [{ name: 'part.create', args: { exportId: 'PartA' } }],
+    });
+    for (const [op, revision] of [
+      ['undo', 1],
+      ['redo', 2],
+    ] as const) {
+      for (const steps of [2, 0, -1, 0.5, '1']) {
+        const refused = await tool('mochi_' + op, { steps });
+        expect(refused.error, String(steps)).toBeDefined();
+        expect((await tool('mochi_history')).data.revision).toBe(revision);
+      }
+      expect((await tool('mochi_' + op)).data.revision).toBe(revision + 1);
+    }
+  });
+
   it('initializes and lists the tools that need neither rendering nor introspection', async () => {
     const { rpc } = client();
     const init = (await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {} }))

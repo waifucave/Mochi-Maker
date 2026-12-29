@@ -314,6 +314,23 @@ export class Session {
     return this.transact(name, (tx) => tx.run(name, args), options).results[0] as ResultOf<N>;
   }
 
+  /** Check the whole request before moving the first transaction. */
+  stepHistory(op: 'undo' | 'redo', steps: number): void {
+    this.checkIdle();
+    if (!Number.isSafeInteger(steps) || steps < 1)
+      throw new MochiError('E_RANGE', 'The step count must be a positive integer.', {
+        path: 'steps',
+      });
+    const available = op === 'undo' ? this.undoStack.length : this.redoStack.length;
+    if (steps > available)
+      throw new MochiError(
+        op === 'undo' ? 'E_NOTHING_TO_UNDO' : 'E_NOTHING_TO_REDO',
+        available === 0 ? `There is nothing to ${op}.` : `Only ${available} steps to ${op}.`,
+        { path: 'steps' },
+      );
+    for (let i = 0; i < steps; i++) this[op]();
+  }
+
   undo(): TransactionResult {
     this.checkIdle();
     const item = this.undoStack.pop();

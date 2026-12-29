@@ -75,7 +75,7 @@ on files from others, and one past a cap is refused with `E_TOO_LARGE` ([`limits
 | `mochi_describe` | commands, operations, object schemas, error codes |
 | `mochi_query` | objects by kind, filter, fields and paging; one object by `ref` |
 | `mochi_run` | a transaction: `{ label, commands, dryRun?, expectRevision?, preview? }` → results, revision, changes, a structural diff, and with `preview` a render of the result |
-| `mochi_undo`, `mochi_redo` | n steps, with the diff |
+| `mochi_undo`, `mochi_redo` | a positive whole number of steps, with the diff. Asking for more than are available leaves history unchanged |
 | `mochi_history` | the transactions, with authors |
 | `mochi_diff` | structural diff between revisions; `visual: true` adds before, after and difference images with metrics |
 | `mochi_render` | a PNG of a pose, as MCP image content (at most 1024 px a side) |

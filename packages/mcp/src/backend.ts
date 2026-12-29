@@ -153,7 +153,7 @@ export class ProjectBackend implements Backend {
   private step(op: 'undo' | 'redo', steps: number) {
     const p = this.project;
     const from = p.revision;
-    for (let i = 0; i < steps; i++) op === 'undo' ? p.undo() : p.redo();
+    p.session.stepHistory(op, steps);
     return { revision: p.revision, diff: p.diff(from) };
   }
   async undo(steps: number) {
