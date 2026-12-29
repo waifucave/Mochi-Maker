@@ -214,6 +214,26 @@ describe('diff, evaluate, export and save', () => {
     expect((await check()).query({ kind: 'part' }).total).toBe(3);
   });
 
+  it('does not replace files when the previous export report is incomplete', async () => {
+    const g = await golden1();
+    const fs = new MemoryFileSystem();
+    const p = Project.fromSession(g.session, g.assets, { fs });
+    const target = '絵🌸';
+    const report = target + '/mochi-export.json';
+    const exported = await p.exportResult();
+    const file = target + '/' + exported.report.files[0]!.path;
+    await fs.writeText(file, 'previous');
+    for (const damaged of ['{}', '{', '{"files":[null]}', '{"files":[]}']) {
+      await fs.writeText(report, damaged);
+      await expect(p.export(target)).rejects.toMatchObject({ code: 'E_PROJECT_FORMAT' });
+      expect(await fs.readText(file)).toBe('previous');
+      expect(await fs.readText(report)).toBe(damaged);
+    }
+    await p.export(target, { force: true });
+    await p.export(target);
+    expect(JSON.parse(await fs.readText(report)).files).toEqual(exported.report.files);
+  });
+
   it('creates, saves, reopens and exports a project folder, with a replayable history', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mochi-api-'));
     dirs.push(dir);

@@ -7,7 +7,12 @@ import {
   readCapped,
   type FileSystem,
 } from '@mochi-maker/core';
-import { reportText, type ExportResult } from '@mochi-maker/export';
+import {
+  EXPORT_REPORT_FORMAT,
+  reportText,
+  type ExportReport,
+  type ExportResult,
+} from '@mochi-maker/export';
 import { zipSync } from 'fflate';
 
 export const REPORT_FILE = 'mochi-export.json';
@@ -35,10 +40,23 @@ export async function writeExport(
   const reportPath = joinPath(target, REPORT_FILE);
   let previous: string[] = [];
   if (await fs.exists(reportPath)) {
-    const old = parseJson(
-      new TextDecoder().decode(await readCapped(fs, reportPath, LIMITS.projectFileBytes)),
-    ) as { files?: { path: string }[] };
-    previous = (old.files ?? []).map((f) => f.path);
+    const bytes = await readCapped(fs, reportPath, LIMITS.projectFileBytes);
+    try {
+      const old = parseJson(new TextDecoder().decode(bytes)) as ExportReport;
+      if (
+        old?.format !== EXPORT_REPORT_FORMAT ||
+        old.version !== 1 ||
+        !Array.isArray(old.files) ||
+        !old.files.length ||
+        !old.files.every((f) => typeof f?.path === 'string' && f.path.length > 0)
+      )
+        throw new Error();
+      previous = old.files.map((f) => f.path);
+    } catch {
+      // With force this is an ordinary nonempty folder, with no known stale files.
+      if (!options.force)
+        throw new MochiError('E_PROJECT_FORMAT', `${reportPath} is not a complete export report.`);
+    }
   } else if ((await fs.list(target)).length > 0 && !options.force)
     throw new MochiError(
       'E_FORBIDDEN',
