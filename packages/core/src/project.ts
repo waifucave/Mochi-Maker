@@ -228,6 +228,20 @@ const OBJECT_DIRS: Record<string, Kind[]> = {
   motions: ['motion'],
 };
 
+/** Only the files owned by the project belong in a save or its stale-file cleanup. */
+export function isProjectFile(path: string): boolean {
+  if (path === MANIFEST || Object.hasOwn(COLLECTION_FILES, path)) return true;
+  if (/^assets\/sha256-[0-9a-f]{64}\.(png|wav)$/.test(path)) return true;
+  const [dir, name, extra] = path.split('/');
+  return (
+    extra === undefined &&
+    Object.hasOwn(OBJECT_DIRS, dir!) &&
+    !!name &&
+    name.endsWith('.json') &&
+    !name.includes('..')
+  );
+}
+
 /** The text of every project file, by relative path (assets excluded). */
 export function projectFiles(doc: Document): Map<string, string> {
   const files = new Map<string, string>();

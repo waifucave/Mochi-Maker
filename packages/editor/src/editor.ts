@@ -12,6 +12,7 @@ import {
   NO_FEATURES,
   Session,
   f32,
+  isProjectFile,
   loadProject,
   runItems,
   saveProject,
@@ -300,7 +301,10 @@ export class Editor extends Emitter<Events> {
     await saveProject(this.fs, this.dir, this.session.doc, this.assets);
     const out = new Map<string, Uint8Array>();
     for (const [p, bytes] of this.fs.files)
-      if (p.startsWith(`${this.dir}/`)) out.set(p.slice(this.dir.length + 1), bytes);
+      if (p.startsWith(this.dir + '/')) {
+        const path = p.slice(this.dir.length + 1);
+        if (isProjectFile(path)) out.set(path, bytes);
+      }
     return out;
   }
 

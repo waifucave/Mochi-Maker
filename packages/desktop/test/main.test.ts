@@ -75,6 +75,14 @@ describe('project and export folders', () => {
     await expect(writeProject(dir, [['notes.txt', enc('x')]])).rejects.toThrow(/not a file/);
   });
 
+  it('leaves unrelated JSON in a project folder alone on save', async () => {
+    const dir = join(root, '絵🌸.mochi');
+    await mkdir(dir);
+    await writeFile(join(dir, 'notes.json'), '{"memo":"花"}');
+    await writeProject(dir, [['mochi-project.json', enc('{}')]]);
+    expect(await readFile(join(dir, 'notes.json'), 'utf8')).toBe('{"memo":"花"}');
+  });
+
   it('exports into a folder, relative paths only', async () => {
     const dir = join(root, 'export');
     await writeFolder(dir, [

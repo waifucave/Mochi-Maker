@@ -6,9 +6,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile, rename } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 
-/** Files of the project layout (core's project folder), by their path in the folder. */
-const PROJECT_FILE =
-  /^(mochi-project\.json|[a-z]+\.json|(meshes|deformers|expressions|motions)\/[^/]+\.json|assets\/sha256-[0-9a-f]{64}\.[a-z0-9]+)$/;
+import { isProjectFile } from '@mochi-maker/core';
 
 async function walk(dir: string, base = dir, out: string[] = []): Promise<string[]> {
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -91,8 +89,7 @@ async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
 export async function writeProject(dir: string, files: [string, Uint8Array][]): Promise<void> {
   const keep = new Set(files.map(([p]) => p));
   for (const [p] of files)
-    if (!PROJECT_FILE.test(p) || p.includes('..'))
-      throw new Error(`${p} is not a file of a Mochi Maker project.`);
+    if (!isProjectFile(p)) throw new Error(`${p} is not a file of a Mochi Maker project.`);
   for (const [p, b] of files) await writeAtomic(join(dir, p), b);
   let existing: string[] = [];
   try {
@@ -100,7 +97,7 @@ export async function writeProject(dir: string, files: [string, Uint8Array][]): 
   } catch {
     existing = [];
   }
-  for (const p of existing) if (PROJECT_FILE.test(p) && !keep.has(p)) await rm(join(dir, p));
+  for (const p of existing) if (isProjectFile(p) && !keep.has(p)) await rm(join(dir, p));
 }
 
 /** Writes export files into a folder (relative paths only). */

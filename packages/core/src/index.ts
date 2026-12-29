@@ -106,6 +106,7 @@ export {
   readBundle,
   decodeBundle,
   projectFiles,
+  isProjectFile,
   MIGRATIONS,
   PROJECT_FORMAT,
   PROJECT_VERSION,
