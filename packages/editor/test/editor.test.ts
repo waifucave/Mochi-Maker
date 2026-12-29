@@ -103,6 +103,75 @@ describe.skipIf(!required && !available)('the editor', () => {
     const p = await page();
     await openGolden(p, 'golden-1-keyforms');
     await settled(p);
+    const boxes = (stage: string) =>
+      p.evaluate((stage) => {
+        const vp = window.mochiEditor.viewport;
+        const rect = (el: Element) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        };
+        const measure = () => ({
+          nodes: Object.fromEntries(
+            [
+              '.menubar',
+              '.toolbar',
+              '.access-open',
+              '.view-tabs',
+              '.view-area',
+              '.view-body',
+              '.viewport',
+              '.viewport canvas:not(.overlay)',
+              '.overlay',
+              '.view-controls',
+              '.status',
+              '.dock-left',
+              '.dock-right',
+              '.dock-bottom',
+            ].map((sel) => [sel, rect(document.querySelector(sel)!)]),
+          ),
+          items: [...document.querySelectorAll('.toolbar > *')].map((e) => [
+            e.className,
+            ...rect(e),
+          ]),
+          grid: getComputedStyle(document.querySelector('.layout')!).gridTemplateRows,
+        });
+        const agent = document.querySelector<HTMLElement>('.agent-dot')!;
+        const actual = agent.textContent;
+        const sample = {
+          stage,
+          time: performance.now(),
+          fonts: document.fonts.status,
+          agent: actual,
+          view: vp.view.viewTransform,
+          ...measure(),
+        };
+        const probes = [];
+        if (stage === 'before') {
+          for (const label of [
+            '',
+            'Agent access',
+            'agent:window.mochi working',
+            'A long name for an agent working',
+          ]) {
+            agent.textContent = label;
+            const { nodes, items, grid } = measure();
+            probes.push({ label, grid, items, overlay: nodes['.overlay'] });
+          }
+          agent.textContent = actual;
+        }
+        return { sample, probes };
+      }, stage);
+    const trace = async (stage: string) => {
+      const { sample, probes } = await boxes(stage);
+      console.log('GEOMETRY', JSON.stringify(sample));
+      for (const row of probes) console.log('PROBE', JSON.stringify(row));
+      return sample;
+    };
+    await trace('opened');
+    await p.waitForFunction(
+      () => document.querySelector('.agent-dot')?.textContent === 'Agent access',
+    );
+    await trace('idle');
     const check = () =>
       p.evaluate(() => {
         const vp = window.mochiEditor.viewport;
@@ -130,14 +199,28 @@ describe.skipIf(!required && !available)('the editor', () => {
     const t = await p.evaluate(() => window.mochiEditor.viewport.view.viewTransform);
     expect(t.zoom).toBeGreaterThan(1.5);
     for (const d of await check()) expect(d).toBeLessThan(0.1);
+    const before = await trace('before');
     // An edit rebuilds the preview, and the view keeps its zoom and pan.
     await p.evaluate(() =>
       window.mochi.transact('nudge', (tx) =>
         tx.mesh.moveVertices({ target: '@mesh:ArtMesh_Square', all: true, offset: [1, 0] }),
       ),
     );
+    await trace('transacted');
     await settled(p);
+    await trace('settled');
+    await p.waitForFunction(() =>
+      document.querySelector('.agent-dot')?.classList.contains('active'),
+    );
+    await p.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    );
+    const after = await trace('active');
     expect(await p.evaluate(() => window.mochiEditor.viewport.view.viewTransform)).toEqual(t);
+    expect(after.nodes['.overlay']).toEqual(before.nodes['.overlay']);
     await p.close();
   }, 120_000);
 

@@ -1,0 +1,22 @@
+name: Measure editor geometry
+on:
+  push:
+    branches: [lane/cx-editors]
+    paths: [.github/workflows/measure-overlay.yml]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install -g playwright@1.63.0
+      - run: npx -y playwright@1.63.0 install --with-deps chromium
+      - run: npx vitest run packages/editor/test/editor.test.ts -t "draws overlays through the view transform" --no-file-parallelism
+        env:
+          MOCHI_MAKER_REQUIRE_RENDER: '1'
