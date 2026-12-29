@@ -199,13 +199,13 @@ abstract class TreePalette {
       return el;
     });
     this.rowCache = keep;
-    if (all.length === 0) rowEls.push(h('div.empty', 'Empty. Open a project, or import art.'));
+    if (all.length === 0) rowEls.push(h('div.empty', tr('Empty. Open a project, or import art.')));
     const kinds = (['part', 'artMesh', 'warp', 'rotation'] as const).map((k) =>
       h(
         'button.kind-filter',
         {
           class: this.filterKinds.has(k) ? 'on' : '',
-          title: `Show ${TERM[k]} rows`,
+          title: japanesePanel() ? `${tr(TERM[k]!)}の行を表示` : `Show ${TERM[k]} rows`,
           dataset: { filterKind: k },
           on: {
             click: () => {
@@ -612,7 +612,7 @@ export class DrawOrderPalette {
           : null;
       })
       .filter(Boolean);
-    fill(this.el, rows.length ? rows : h('div.empty', 'Nothing drawn yet.'));
+    fill(this.el, rows.length ? rows : h('div.empty', tr('Nothing drawn yet.')));
   }
 }
 
@@ -768,7 +768,7 @@ export class Inspector {
       ),
     ];
     if (locked)
-      parts.push(h('div.hint', 'Locked: unlock it in the Parts or Deformer palette to edit.'));
+      parts.push(h('div.hint', tr('Locked: unlock it in the Parts or Deformer palette to edit.')));
     if ('name' in o && typeof o.name === 'string' && o.kind !== 'parameterGroup')
       parts.push(
         field(
@@ -2097,7 +2097,7 @@ export class ParameterPalette {
             dataset: { testid: 'param-create' },
             on: { click: () => this.ctx.dialogs.createParameter() },
           },
-          'New…',
+          tr('New…'),
         ),
         h(
           'button.menu-button',
@@ -2446,7 +2446,7 @@ export class LogPalette {
             checked: this.enabled,
             on: { change: (e) => (this.enabled = (e.target as HTMLInputElement).checked) },
           }),
-          'Logging',
+          tr('Logging'),
         ),
         h(
           'button',
@@ -2460,7 +2460,7 @@ export class LogPalette {
                 ),
             },
           },
-          'Copy',
+          tr('Copy'),
         ),
         h(
           'button',
@@ -2472,11 +2472,11 @@ export class LogPalette {
               },
             },
           },
-          'Clear',
+          tr('Clear'),
         ),
-        h('span.hint', 'Double-click to enlarge'),
+        h('span.hint', tr('Double-click to enlarge')),
       ),
-      h('div.rows', rows.length ? rows : h('div.empty', 'Nothing logged yet.')),
+      h('div.rows', rows.length ? rows : h('div.empty', tr('Nothing logged yet.'))),
     );
   }
 }
@@ -2508,13 +2508,13 @@ export class ProjectPalette {
         'div.row',
         h('span.icon', '▣'),
         h('span.name', `${this.editor.name}.mochi`),
-        h('span.extra', 'model'),
+        h('span.extra', tr('model')),
       ),
       origin
         ? h(
             'div.origin',
             { dataset: { testid: 'project-origin' } },
-            h('div.group', 'Imported from a .moc3'),
+            h('div.group', tr('Imported from a .moc3')),
             h(
               'div.row',
               { style: 'padding-left:18px' },
@@ -2531,14 +2531,16 @@ export class ProjectPalette {
             h(
               'div.row.dim',
               { style: 'padding-left:18px' },
-              'A reconstruction: names, source artwork and other editor data are not in a .moc3 file.',
+              tr(
+                'A reconstruction: names, source artwork and other editor data are not in a .moc3 file.',
+              ),
             ),
           )
         : null,
       files.map((p) =>
         h('div.row', { style: 'padding-left:18px' }, h('span.icon', '·'), h('span.name', p)),
       ),
-      h('div.group', `Layers (${layers.length})`),
+      h('div.group', `${tr('Layers')} (${layers.length})`),
       layers
         .slice(0, 200)
         .map((l) =>
@@ -2653,7 +2655,7 @@ export class ValidationPalette {
               },
             },
           },
-          'Run the export check',
+          tr('Run the export check'),
         ),
       ),
       h(
@@ -2753,11 +2755,13 @@ export class ArtPalette {
         'div.facts',
         st.watching
           ? `Linked to ${st.file}: re-imported when it is saved (checked every half second).`
-          : 'Not linked. File › Link Art (Chromium) watches the file; File › Re-import Art picks it once.',
+          : tr(
+              'Not linked. File › Link Art (Chromium) watches the file; File › Re-import Art picks it once.',
+            ),
         st.error ? h('span.sev.error', ` ${st.error}`) : null,
       ),
     ];
-    if (!r) body.push(h('div.empty', 'No re-import yet.'));
+    if (!r) body.push(h('div.empty', tr('No re-import yet.')));
     else {
       const v = this.editor.view;
       const name = (uid: string) => {
@@ -2843,7 +2847,7 @@ export class PreviewPalette {
           h('span.author', `${s.drawables} drawables`),
         ),
       );
-    if (b.length === 0) rows.push(h('div.empty', 'No preview builds yet.'));
+    if (b.length === 0) rows.push(h('div.empty', tr('No preview builds yet.')));
     fill(this.el, h('div.rows', rows));
   }
 }

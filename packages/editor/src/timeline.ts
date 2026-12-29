@@ -362,7 +362,7 @@ export class ScenePalette {
         h(
           'button',
           {
-            title: 'Create a motion',
+            title: tr('Create a motion'),
             dataset: { testid: 'motion-create' },
             on: {
               click: () => {
@@ -377,7 +377,7 @@ export class ScenePalette {
               },
             },
           },
-          'New',
+          tr('New'),
         ),
         h(
           'button',
@@ -391,7 +391,7 @@ export class ScenePalette {
                 ]),
             },
           },
-          'Delete',
+          tr('Delete'),
         ),
       ),
       motions.length
@@ -405,7 +405,7 @@ export class ScenePalette {
               },
               h('span.icon', '▶'),
               h('span.name', m.name),
-              h('span.extra', `${m.group || 'no group'} · ${round(m.duration, 2)} s`),
+              h('span.extra', `${m.group || tr('no group')} · ${round(m.duration, 2)} s`),
             ),
           )
         : h('div.empty', tr('No motions yet.')),
@@ -1191,7 +1191,7 @@ export class TimelinePalette {
     if (this.el.dataset.motion !== (m?.uid ?? '')) this.viewRange = null;
     this.el.dataset.motion = m?.uid ?? '';
     if (!m) {
-      fill(this.el, h('div.empty', 'Pick a motion in the Scene palette.'));
+      fill(this.el, h('div.empty', tr('Pick a motion in the Scene palette.')));
       return;
     }
     const pb = this.playback;
@@ -1826,7 +1826,7 @@ export class TimelinePalette {
       h('div.track', h('span.track-name.dim', 'Events'), events),
       rows.length
         ? rows.map((r, i) => h('div.track', this.trackName(r, i), lane(r)))
-        : h('div.empty', 'No tracks yet: add one, or move a slider with Key sliders on.'),
+        : h('div.empty', tr('No tracks yet: add one, or move a slider with Key sliders on.')),
     );
   }
 

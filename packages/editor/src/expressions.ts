@@ -157,7 +157,7 @@ export class ExpressionPalette {
           on: { change: (ev) => change((ev.target as HTMLSelectElement).value as Blend) },
         },
         (['Overwrite', 'Add', 'Multiply'] as const).map((b) =>
-          h('option', { value: b, selected: b === value }, BLEND_LABEL[b]),
+          h('option', { value: b, selected: b === value }, tr(BLEND_LABEL[b])),
         ),
       );
     fill(
@@ -167,7 +167,7 @@ export class ExpressionPalette {
         h(
           'button',
           {
-            title: 'A new expression from the parameters away from their defaults',
+            title: tr('A new expression from the parameters away from their defaults'),
             dataset: { testid: 'expression-new' },
             on: { click: () => this.create() },
           },
@@ -177,16 +177,16 @@ export class ExpressionPalette {
           'button',
           {
             disabled: !e,
-            title: 'Replace the entries with the pose',
+            title: tr('Replace the entries with the pose'),
             dataset: { testid: 'expression-record' },
             on: { click: () => this.record() },
           },
-          'Record',
+          tr('Record'),
         ),
         h(
           'label.toggle',
-          { title: 'How recorded values combine' },
-          'as',
+          { title: tr('How recorded values combine') },
+          tr('as'),
           blendSelect(this.blend, (b) => (this.blend = b), 'expression-blend'),
         ),
         h(
@@ -198,7 +198,7 @@ export class ExpressionPalette {
             dataset: { testid: 'expression-preview' },
             on: { change: (ev) => this.preview((ev.target as HTMLInputElement).checked) },
           }),
-          'Preview',
+          tr('Preview'),
         ),
         h(
           'button.danger',
@@ -215,7 +215,7 @@ export class ExpressionPalette {
               },
             },
           },
-          'Delete',
+          tr('Delete'),
         ),
       ),
       h(

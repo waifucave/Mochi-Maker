@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { panelText } from '../src/panel-text.js';
 import { Editor } from '../src/editor.js';
 import { Keymap } from '../src/keymap.js';
 import type { SettingsStore } from '../src/settings.js';
@@ -44,4 +45,20 @@ it('names only a new unnamed project in Japanese and preserves a saved English n
   expect(e.name).toBe('Untitled');
   e.newProject();
   expect(e.name).toBe('無題');
+});
+
+it('translates empty palettes and their prompts without changing unknown text', () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP', platform: 'Linux' });
+  for (const label of [
+    'Empty. Open a project, or import art.',
+    'No re-import yet.',
+    'Nothing drawn yet.',
+    'Nothing logged yet.',
+    'Pick a motion in the Scene palette.',
+    'No preview builds yet.',
+  ]) {
+    expect(panelText(label)).toMatch(/[ぁ-んァ-ン一-龠]/);
+  }
+  expect(panelText('blue bird')).toBe('blue bird');
 });

@@ -95,31 +95,31 @@ export class TemplatePalette {
         h(
           'button',
           {
-            title: 'A template from the keys in a range of frames',
+            title: tr('A template from the keys in a range of frames'),
             disabled: !motion,
             dataset: { testid: 'template-new' },
             on: { click: () => this.newDialog() },
           },
-          'New…',
+          tr('New…'),
         ),
         h(
           'button',
           {
-            title: 'Read template files (the browser’s template folder)',
+            title: tr('Read template files (the browser’s template folder)'),
             dataset: { testid: 'template-import' },
             on: { click: () => this.file.click() },
           },
-          'Import…',
+          tr('Import…'),
         ),
         h(
           'button',
           {
-            title: 'Save every template to one file',
+            title: tr('Save every template to one file'),
             disabled: this.templates.length === 0,
             dataset: { testid: 'template-export-all' },
             on: { click: () => this.download(this.templates, 'animation-templates') },
           },
-          'Export all',
+          tr('Export all'),
         ),
         this.file,
       ),

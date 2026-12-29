@@ -347,6 +347,42 @@ const ja: Record<string, string> = {
   Glue: 'グルー',
   'Parameter group': 'パラメータグループ',
   Layer: 'レイヤー',
+  'Empty. Open a project, or import art.': 'プロジェクトを開くか、原画を読み込んでください。',
+  'Nothing drawn yet.': 'まだ描画するものがありません。',
+  'Nothing logged yet.': 'ログはまだありません。',
+  'No re-import yet.': 'まだ再読み込みしていません。',
+  'No preview builds yet.': 'プレビューはまだありません。',
+  'Pick a motion in the Scene palette.': 'シーンでモーションを選択してください。',
+  'No tracks yet: add one, or move a slider with Key sliders on.':
+    'トラックがありません。トラックを追加するか、キーの自動記録をオンにしてスライダーを動かしてください。',
+  'Create a motion': 'モーションを作成',
+  'Run the export check': '書き出しを検証',
+  'A template from the keys in a range of frames':
+    '指定したフレーム範囲のキーからテンプレートを作成',
+  'Read template files (the browser’s template folder)': 'テンプレートファイルを読み込む',
+  'Save every template to one file': 'すべてのテンプレートを1つのファイルに保存',
+  'Import…': '読み込む…',
+  'Export all': 'すべて書き出す',
+  'Replace the entries with the pose': '現在のポーズで記録を置き換える',
+  'A new expression from the parameters away from their defaults':
+    '既定値から変更したパラメータで表情を作成',
+  'How recorded values combine': '記録した値の合成方法',
+  Record: '記録',
+  as: '合成',
+  Set: '上書き',
+  Multiply: '乗算',
+  Logging: 'ログを記録',
+  'Double-click to enlarge': 'ダブルクリックで拡大',
+  'Imported from a .moc3': '.moc3 から読み込み',
+  'A reconstruction: names, source artwork and other editor data are not in a .moc3 file.':
+    '.moc3 ファイルには名前や元の原画などの編集用データは含まれません。',
+  'Not linked. File › Link Art (Chromium) watches the file; File › Re-import Art picks it once.':
+    '未リンクです。「原画をリンク」で変更を監視するか、「原画を再読み込み」で1回だけ読み込めます。',
+  'Locked: unlock it in the Parts or Deformer palette to edit.':
+    'ロック中です。編集するにはパーツまたはデフォーマでロックを解除してください。',
+  Layers: 'レイヤー',
+  model: 'モデル',
+  'no group': 'グループなし',
 };
 
 export function japanesePanel(): boolean {
@@ -357,6 +393,7 @@ export function japanesePanel(): boolean {
 
 export function panelText(label: string): string {
   if (!japanesePanel()) return label;
+  if (Object.hasOwn(ja, label)) return ja[label]!;
   return label
     .split(' › ')
     .map((word) => (Object.hasOwn(ja, word) ? ja[word] : word))

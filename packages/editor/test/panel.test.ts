@@ -234,6 +234,9 @@ describe('the panel layout', () => {
         expect(await p.locator('.parameter input.search').getAttribute('placeholder')).toBe(
           ja ? 'パラメータ検索' : 'Find a parameter',
         );
+        expect(await p.locator('[data-palette="parts"] .empty').textContent()).toContain(
+          ja ? '原画を読み込んでください' : 'Open a project',
+        );
         await picture('cards');
         await p.close();
       });
