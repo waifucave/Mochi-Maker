@@ -116,7 +116,8 @@ export function parseArgs(argv: string[]): Parsed {
       const [name, inline] = a.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
       if (VALUE_OPTIONS.has(name)) {
         const v = inline ?? argv[++i];
-        if (v === undefined) throw new UsageError(`--${name} needs a value`);
+        if (v === undefined || (inline === undefined && v.startsWith('--')))
+          throw new UsageError(`--${name} needs a value`);
         p.options.set(name, [...(p.options.get(name) ?? []), v]);
       } else p.flags.add(name);
     } else p.positional.push(a);
@@ -915,7 +916,7 @@ export async function main(argv: string[]): Promise<number> {
     if (!fn) throw new UsageError(`unknown command "${cmd}". Run mochi-maker --help.`);
     return await fn(p);
   } catch (e) {
-    const json = p?.flags.has('json');
+    const json = p?.flags.has('json') ?? argv.includes('--json');
     if (e instanceof UsageError) {
       process.stderr.write(
         json

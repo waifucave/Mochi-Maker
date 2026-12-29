@@ -78,6 +78,21 @@ afterAll(async () => {
 });
 
 describe('mochi-maker', () => {
+  it('reports a missing output argument without taking the next flag as a path', async () => {
+    for (const tail of [
+      ['--out', '--json'],
+      ['--json', '--out'],
+      ['--out=', '--json'],
+    ]) {
+      const result = await cli('export', join(dir, 'missing.mochi'), ...tail);
+      expect(result.code).toBe(2);
+      expect(JSON.parse(result.stderr).error).toMatchObject({
+        code: 'E_USAGE',
+        message: expect.stringContaining('--out'),
+      });
+    }
+  });
+
   it('creates, runs, queries, validates and replays', async () => {
     const p = join(dir, 'a.mochi');
     expect((await cli('new', p, '--canvas', '1000x2000', '--ppu', '1000')).code).toBe(0);
