@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import {
   access,
   constants,
+  copyFile,
+  link,
   mkdir,
   open,
   readFile,
@@ -97,25 +99,73 @@ async function prepareFile(path: string, bytes: Uint8Array) {
 export async function writeBatch(
   files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
 ): Promise<void> {
-  const staged: Awaited<ReturnType<typeof stageFile>>[] = [];
+  type Member = Awaited<ReturnType<typeof stageFile>> & { backup?: string; installed?: string };
+  const staged: Member[] = [];
+  const unchanged = async ({ path, before }: Member) => {
+    if ((await stamp(path))?.id !== before)
+      throw new MochiError(
+        'E_REVISION_MISMATCH',
+        `${path} changed while saving. Reopen it before saving again.`,
+        { path },
+      );
+  };
   try {
     for await (const [path, bytes] of files) staged.push(await stageFile(path, bytes));
-    for (const { path, before } of staged) {
-      if ((await stamp(path))?.id !== before)
-        throw new MochiError(
-          'E_REVISION_MISMATCH',
-          `${path} changed while saving. Reopen it before saving again.`,
-          { path },
-        );
+    // Keep an independent name for each old file until the whole batch has landed.
+    for (const member of staged) {
+      await unchanged(member);
+      if (member.before && staged.length > 1) {
+        const backup = member.tmp + '.previous';
+        try {
+          await link(member.path, backup);
+        } catch (e) {
+          if (
+            !['EPERM', 'ENOTSUP', 'EXDEV', 'EMLINK'].includes(
+              (e as NodeJS.ErrnoException).code ?? '',
+            )
+          )
+            throw e;
+          await copyFile(member.path, backup, constants.COPYFILE_EXCL);
+        }
+        member.backup = backup;
+      }
     }
     for (const member of staged) {
+      await unchanged(member);
+      const installed = (await stamp(member.tmp))!.id;
       await rename(member.tmp, member.path).catch((e) => {
         throw writeError(member.path, e);
       });
       member.tmp = '';
+      member.installed = installed;
     }
+  } catch (failure) {
+    const errors: unknown[] = [];
+    for (const member of staged.reverse()) {
+      if (!member.installed) continue;
+      try {
+        if ((await stamp(member.path))?.id !== member.installed) continue;
+        if (member.backup) {
+          await rename(member.backup, member.path);
+          member.backup = undefined;
+        } else await rm(member.path);
+      } catch (e) {
+        // Leave the previous file available when the folder itself is unavailable.
+        member.backup = undefined;
+        errors.push(e);
+      }
+    }
+    if (errors.length)
+      throw new AggregateError(
+        [failure, ...errors],
+        'Could not restore all files after a failed save.',
+      );
+    throw failure;
   } finally {
-    for (const { tmp } of staged) if (tmp) await rm(tmp, { force: true });
+    for (const { tmp, backup } of staged) {
+      if (tmp) await rm(tmp, { force: true });
+      if (backup) await rm(backup, { force: true });
+    }
   }
 }
 

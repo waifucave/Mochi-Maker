@@ -300,7 +300,7 @@ Name.mochi/
   (`project.motionSyncOrder`, `motionsync.json`); version 12 the motions' `motionSync`
   (null for older motions).
 - On disk each file is written to a new temporary file and renamed when complete.
-  On POSIX systems replacement preserves existing permission bits. Atomic replacement requires a writable folder. If it is read-only, save to a different folder. This protects individual files. The disk writer stages all changed project members before replacing the first. The final renames still happen one by one.
+  On POSIX systems replacement preserves existing permission bits. Atomic replacement requires a writable folder. If it is read-only, save to a different folder. This protects individual files. The disk writer stages all changed project members before replacing the first. If a rename fails, the writer restores members it replaced and leaves later edits alone. Final renames still happen one by one. A process killed during them cannot run this rollback.
 - A missing source image or sound stops the save before any project file changes.
 - Unreferenced assets are kept on save, because undo can bring their layers
   back. A clean-up command will come later.
