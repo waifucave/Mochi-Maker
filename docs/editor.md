@@ -1026,3 +1026,7 @@ already has disabled («in use»).
 The list is `STANDARD_PARAMETERS` and `STANDARD_PARAMETER_GROUPS` in `@mochi-maker/core`
 (`standard.ts`); agents read it from the API or the MCP resources (agent-api.md).
 
+
+## Panel language
+
+The embedded panel uses Japanese for its main menus, tools, card tabs, Home, and unsaved-work choices when the browser language is Japanese. File names, project text, command identifiers and shortcuts stay as entered.

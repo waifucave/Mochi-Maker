@@ -9,6 +9,7 @@
  * different keys. On macOS, `Ctrl` means Command unless the settings say Control; the
  * other modifier then shows as `Control`.
  */
+import { panelText as tr } from './panel-text.js';
 import { Emitter } from './editor.js';
 import { isMac, store, type SettingsStore } from './settings.js';
 
@@ -95,7 +96,7 @@ export class Keymap extends Emitter<{ change: void }> {
   }
 
   register(actions: Action[]): void {
-    for (const a of actions) this.actions.set(a.id, a);
+    for (const a of actions) this.actions.set(a.id, { ...a, label: tr(a.label) });
     this.emit('change', undefined);
   }
 

@@ -9,6 +9,7 @@
  * - «Project», «Log», «Timeline», «Scene».
  * - Mochi Maker's own: History, Validation, Agents, Art, Preview, Draw Order.
  */
+import { panelText as tr } from './panel-text.js';
 import {
   ALPHA_BLENDS,
   COLOR_BLENDS,
@@ -241,7 +242,7 @@ abstract class TreePalette {
         h(
           'button',
           {
-            title: 'Show all (Ctrl+click: also every level below)',
+            title: tr('Show all (Ctrl+click: also every level below)'),
             dataset: { testid: `${this.title}-show-all` },
             on: {
               click: (ev) =>
@@ -256,7 +257,7 @@ abstract class TreePalette {
         h(
           'button',
           {
-            title: 'Lock all (Ctrl+click: also every level below)',
+            title: tr('Lock all (Ctrl+click: also every level below)'),
             on: {
               click: (ev) =>
                 e.setLocked(
@@ -270,14 +271,14 @@ abstract class TreePalette {
         h(
           'button',
           {
-            title: 'Unlock all',
+            title: tr('Unlock all'),
             on: { click: () => e.setLocked([...e.locked], false) },
           },
-          'Unlock all',
+          tr('Unlock all'),
         ),
         h(
           'label.toggle',
-          { title: 'Lock the list against dragging' },
+          { title: tr('Lock the list against dragging') },
           h('input', {
             type: 'checkbox',
             checked: this.dragLocked,
@@ -288,7 +289,7 @@ abstract class TreePalette {
         h(
           'button.danger',
           {
-            title: 'Delete the selection (asks first; Delete in the list does not)',
+            title: tr('Delete the selection (asks first; Delete in the list does not)'),
             dataset: { testid: `${this.title}-delete` },
             disabled: e.selection.uids.length === 0,
             on: { click: () => this.ctx.deleteSelection(true) },
@@ -716,7 +717,7 @@ export class Inspector {
     const uid = this.editor.selection.uid;
     const o = uid ? v.get(uid) : undefined;
     if (!o) {
-      fill(this.el, h('div.empty', 'Select an ArtMesh, Part, Deformer or Parameter.'));
+      fill(this.el, h('div.empty', tr('Select an ArtMesh, Part, Deformer or Parameter.')));
       return;
     }
     // Locking an object also locks its fields, unless the settings say otherwise. A glue's fields
@@ -1699,7 +1700,7 @@ export class ToolDetails {
     const toolName = {
       arrow: 'Arrow',
       lasso: 'Lasso',
-      add: 'Add vertices',
+      add: tr('Add vertices'),
       rotation: 'Rotation Deformer (drag)',
       path: 'Deform Path',
       brush: 'Brush Selection',
@@ -1717,7 +1718,7 @@ export class ToolDetails {
           h(
             'button.close',
             {
-              title: 'Close the tip',
+              title: tr('Close the tip'),
               dataset: { testid: 'tip-close' },
               on: { click: () => ((this.tip = null), this.render()) },
             },
@@ -1742,7 +1743,7 @@ export class ToolDetails {
               dataset: { testid: 'subtool-arrow' },
               on: { click: () => this.setTool('arrow') },
             },
-            'Select and move',
+            tr('Select and move'),
           ),
           h(
             'button',
@@ -1752,7 +1753,7 @@ export class ToolDetails {
               title: 'Click inside the mesh to add a vertex; Alt+click deletes one',
               on: { click: () => this.setTool('add') },
             },
-            'Add vertices',
+            tr('Add vertices'),
           ),
           h(
             'button',
@@ -1768,7 +1769,7 @@ export class ToolDetails {
           { dataset: { testid: 'vertex-selection' } },
           sel.length
             ? `${sel.length} selected: ${sel.slice(0, 12).join(', ')}${sel.length > 12 ? '…' : ''}`
-            : 'No vertices selected.',
+            : tr('No vertices selected.'),
         ),
         h(
           'div.buttons',
@@ -1935,7 +1936,7 @@ export class ToolDetails {
             { dataset: { testid: 'vertex-selection' } },
             sel.length
               ? `${sel.length} selected: ${sel.slice(0, 12).join(', ')}${sel.length > 12 ? '…' : ''}`
-              : 'No vertices selected.',
+              : tr('No vertices selected.'),
           ),
           h(
             'div.hint',
@@ -2058,7 +2059,9 @@ export class ParameterPalette {
       for (const p of params) rows.push(this.slider(p));
     }
     if (rows.length === 0)
-      rows.push(h('div.empty', this.filter || keyed ? 'No parameter matches.' : 'No parameters.'));
+      rows.push(
+        h('div.empty', this.filter || keyed ? tr('No parameter matches.') : tr('No parameters.')),
+      );
     fill(this.list, rows);
     const { canKey, keyTitle } = this.keyState();
     fill(
@@ -2088,7 +2091,7 @@ export class ParameterPalette {
         h(
           'button',
           {
-            title: 'Create a parameter',
+            title: tr('Create a parameter'),
             dataset: { testid: 'param-create' },
             on: { click: () => this.ctx.dialogs.createParameter() },
           },
@@ -2097,7 +2100,7 @@ export class ParameterPalette {
         h(
           'button.menu-button',
           {
-            title: 'Palette menu',
+            title: tr('Palette menu'),
             dataset: { testid: 'param-menu' },
             on: { click: (e) => this.menu(e as MouseEvent) },
           },
@@ -2119,7 +2122,7 @@ export class ParameterPalette {
         }),
         h(
           'label.toggle',
-          { title: 'Only the parameters with keys on the selection' },
+          { title: tr('Only the parameters with keys on the selection') },
           h('input', {
             type: 'checkbox',
             checked: this.keyedOnly,
@@ -2282,7 +2285,7 @@ export class ParameterPalette {
     const canKey = param !== null && v.get(param) !== undefined && targets.length > 0;
     const keyTitle = canKey
       ? `for ${targets.length} object(s) on ${label(v.get(param!))}`
-      : 'Select objects, then click a parameter’s name';
+      : tr('Select objects, then click a parameter’s name');
     return { param, canKey, keyTitle };
   }
 
@@ -2573,7 +2576,7 @@ export class HistoryPalette {
         ),
       )
       .reverse();
-    fill(this.el, h('div.rows', rows.length ? rows : h('div.empty', 'No changes yet.')));
+    fill(this.el, h('div.rows', rows.length ? rows : h('div.empty', tr('No changes yet.'))));
   }
 }
 
@@ -2668,7 +2671,7 @@ export class ValidationPalette {
                 h('span.name', x.message),
               ),
             )
-          : h('div.empty', 'No problems.'),
+          : h('div.empty', tr('No problems.')),
       ),
     );
   }

@@ -6,6 +6,7 @@
  * the clipboard. A paste goes into the selected part or deformer (in place, through
  * `clipboard.paste`), and reports what it could not bind.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import { FRAGMENT_FORMAT, type DocObject, type Fragment, type Uid } from '@mochi-maker/core';
 import { fragmentWithAssets } from '@mochi-maker/export';
 import type { Editor } from './editor.js';
@@ -38,7 +39,10 @@ export class ObjectClipboard {
       // Without clipboard access the copy stays in this tab.
     }
     const n = f.objects.filter((o) => (o as { kind: string }).kind !== 'layer').length;
-    this.editor.emit('message', { level: 'info', text: `Copied ${n} object(s).` });
+    this.editor.emit('message', {
+      level: 'info',
+      text: japanesePanel() ? `${n} 個のオブジェクトをコピーしました。` : `Copied ${n} object(s).`,
+    });
     return f;
   }
 
@@ -98,7 +102,7 @@ export class ObjectClipboard {
     if (!f) {
       this.editor.emit('message', {
         level: 'error',
-        text: 'Nothing to paste: copy objects first.',
+        text: tr('Nothing to paste: copy objects first.'),
       });
       return;
     }

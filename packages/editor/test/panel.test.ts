@@ -42,9 +42,18 @@ afterAll(async () => {
 /** The editor in a page as wide as a panel, with a host that keeps files in memory. */
 async function open(
   width: number,
-  options: { height?: number; home?: boolean } = {},
+  options: {
+    height?: number;
+    home?: boolean;
+    locale?: string;
+    colorScheme?: 'light' | 'dark';
+  } = {},
 ): Promise<Page> {
-  const p = await browser!.newPage({ viewport: { width, height: options.height ?? 760 } });
+  const p = await browser!.newPage({
+    viewport: { width, height: options.height ?? 760 },
+    locale: options.locale,
+    colorScheme: options.colorScheme,
+  });
   await p.addInitScript(() => {
     const saves: { dir: string | null; name: string }[] = [];
     const none = async () => null;
@@ -146,6 +155,51 @@ describe('the panel layout', () => {
       await poll(() => clear(p)).toBe(true);
       await p.close();
     }, 90_000);
+
+  for (const locale of ['en-US', 'ja-JP'])
+    for (const colorScheme of ['light', 'dark'] as const) {
+      it(`shows ${locale} file and export actions in ${colorScheme} without translating the project name`, async (t) => {
+        if (!browser) return t.skip();
+        const p = await open(460, { home: true, locale, colorScheme });
+        const ja = locale === 'ja-JP';
+        const picture = async (name: string) => {
+          if (process.env.MOCHI_PANEL_PICTURES)
+            await p.screenshot({
+              path: `${process.env.MOCHI_PANEL_PICTURES}/panel-${locale}-${colorScheme}-${name}.png`,
+            });
+        };
+        expect(await p.getByTestId('home-new').textContent()).toBe(ja ? '新規モデル' : 'New model');
+        await picture('home');
+        await p.getByTestId('home-new').click();
+        await p.evaluate(() => {
+          const e = window.mochiEditor.editor;
+          e.name = 'Save';
+          e.emit('project', undefined);
+        });
+        expect(await p.getByTestId('project-name').textContent()).toBe('Save');
+        await p.getByTestId('project-name').click();
+        expect(await p.getByTestId('menu-file.save').textContent()).toContain(ja ? '保存' : 'Save');
+        await picture('file');
+        await p.keyboard.press('Escape');
+        await p.getByTestId('share').click();
+        expect(await p.getByTestId('menu-file.exportMotion').textContent()).toContain(
+          ja ? 'モーションファイルを書き出す' : 'Export Motion Files',
+        );
+        await picture('export');
+        await p.keyboard.press('Escape');
+        await p.getByTestId('more').click();
+        await picture('more');
+        await p.keyboard.press('Escape');
+        await p.setViewportSize({ width: 1000, height: 720 });
+        await p.evaluate(() => {
+          window.mochiEditor.dock.show('parts');
+          window.mochiEditor.dock.show('parameter');
+        });
+        await p.waitForSelector('[data-palette="parameter"]');
+        await picture('cards');
+        await p.close();
+      });
+    }
 
   it('keeps Remove within the expression card and all physics fields within the side card', async (t) => {
     if (!browser) return t.skip();

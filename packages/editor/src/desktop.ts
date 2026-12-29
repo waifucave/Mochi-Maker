@@ -5,6 +5,7 @@
  * folder, art and physics imports, auto-saved copies with recovery after a crash, the live link
  * on a file watcher, and the bridge in the main process. The browser build never loads any of it.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import { exportModel } from '@mochi-maker/export';
 import { h } from './dom.js';
 import { dialog } from './dialogs.js';
@@ -236,7 +237,7 @@ export class DesktopFiles {
     // A native dialog may have been open while a newer recovery copy was made.
     if (!this.dirty) await this.api.clearAutosave?.(this.key);
     if (session !== this.editor.session) return false;
-    const japanese = typeof navigator !== 'undefined' && navigator.language?.startsWith('ja');
+    const japanese = japanesePanel();
     if (this.dirty) {
       this.editor.emit('message', {
         level: 'warning',
@@ -304,7 +305,10 @@ export class DesktopFiles {
       });
       const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
       if (only === 'motions' && files.length === 0) {
-        this.editor.emit('message', { level: 'error', text: 'There are no motions to export.' });
+        this.editor.emit('message', {
+          level: 'error',
+          text: tr('There are no motions to export.'),
+        });
         return null;
       }
       return { files, what: `version ${r.report.mocVersion}, ${files.length} files,` };
@@ -347,11 +351,13 @@ export class DesktopFiles {
     const list = await this.api.recovery();
     if (list.length === 0) return;
     const d = dialog(
-      'Recover unsaved work',
+      tr('Recover unsaved work'),
       [
         h(
           'div.facts',
-          'Mochi Maker closed without saving these projects. Their latest auto-saved copies can be opened.',
+          tr(
+            'Mochi Maker closed without saving these projects. Their latest auto-saved copies can be opened.',
+          ),
         ),
         h(
           'div.rows',
@@ -375,7 +381,7 @@ export class DesktopFiles {
                     },
                   },
                 },
-                'Recover',
+                tr('Recover'),
               ),
               h(
                 'button',
@@ -387,7 +393,7 @@ export class DesktopFiles {
                     },
                   },
                 },
-                'Discard',
+                tr('Discard'),
               ),
             ),
           ),

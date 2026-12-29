@@ -4,6 +4,7 @@
  * parameters and editing keys (3.5), and the texture atlas (3.7). Every change they make is a
  * command, or a setting of the editor.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import {
   STANDARD_ID_NOTE,
   STANDARD_PARAMETERS,
@@ -44,8 +45,8 @@ export function dialog(
     { class: options.wide ? 'wide' : '', dataset: { testid: options.testid ?? 'dialog' } },
     h(
       'div.dialog-title',
-      h('span', title),
-      h('button.float-close', { title: 'Close', on: { click: () => d.close() } }, '×'),
+      h('span', tr(title)),
+      h('button.float-close', { title: tr('Close'), on: { click: () => d.close() } }, '×'),
     ),
     h('div.dialog-body', body),
   );
@@ -116,11 +117,11 @@ export function askText(title: string, label: string, value = ''): Promise<strin
     const d = dialog(
       title,
       [
-        h('label.field', h('span', label), input),
+        h('label.field', h('span', tr(label)), input),
         h(
           'div.buttons',
           h('button.primary', { dataset: { testid: 'ask-ok' }, on: { click: ok } }, 'OK'),
-          h('button', { on: { click: () => d.close() } }, 'Cancel'),
+          h('button', { on: { click: () => d.close() } }, tr('Cancel')),
         ),
       ],
       { testid: 'ask', onClose: () => resolve(answer) },
@@ -141,21 +142,30 @@ export function askKeep(name: string): Promise<'save' | 'drop' | 'stay'> {
     const save = h(
       'button.primary',
       { dataset: { testid: 'keep-save' }, on: { click: say('save') } },
-      'Save',
+      tr('Save'),
     );
     const d = dialog(
       'Unsaved changes',
       [
-        h('p.notice', `${name} has changes that aren’t saved. Save them first?`),
+        h(
+          'p.notice',
+          japanesePanel()
+            ? `「${name}」に未保存の変更があります。先に保存しますか？`
+            : `${name} has changes that aren’t saved. Save them first?`,
+        ),
         h(
           'div.buttons',
           save,
           h(
             'button',
             { dataset: { testid: 'keep-drop' }, on: { click: say('drop') } },
-            'Don’t save',
+            tr('Don’t save'),
           ),
-          h('button', { dataset: { testid: 'keep-stay' }, on: { click: say('stay') } }, 'Cancel'),
+          h(
+            'button',
+            { dataset: { testid: 'keep-stay' }, on: { click: say('stay') } },
+            tr('Cancel'),
+          ),
         ),
       ],
       { testid: 'keep-changes', onClose: () => resolve(answer) },
@@ -165,7 +175,7 @@ export function askKeep(name: string): Promise<'save' | 'drop' | 'stay'> {
 }
 
 const field = (name: string, input: Node, hint?: string) =>
-  h('label.field', { title: hint ?? '' }, h('span', name), input);
+  h('label.field', { title: hint ?? '' }, h('span', tr(name)), input);
 
 // ---------------------------------------------------------------- Home
 
@@ -227,16 +237,16 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
         },
       },
     },
-    'Drop a PSD, OpenRaster or PNG here for a new model from it',
+    tr('Drop a PSD, OpenRaster or PNG here for a new model from it'),
   );
   const d = dialog(
-    'Home',
+    tr('Home'),
     [
       actions.plain ? null : h('div.home-brand', h('span.brand', 'mochi', h('b', 'maker'))),
-      h('h3', 'New'),
+      h('h3', tr('New')),
       h(
         'div.buttons',
-        field('Canvas', h('span', w, ' × ', hh)),
+        field(tr('Canvas'), h('span', w, ' × ', hh)),
         h(
           'button.primary',
           {
@@ -249,24 +259,28 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
               },
             },
           },
-          'New model',
+          tr('New model'),
         ),
         h(
           'button',
           { on: { click: () => (d.close(), actions.importArt()) } },
-          'New model from art…',
+          tr('New model from art…'),
         ),
       ),
       drop,
-      h('h3', 'Open'),
+      h('h3', tr('Open')),
       h(
         'div.buttons',
         h(
           'button',
           { on: { click: () => (d.close(), actions.openFolder()) } },
-          'Open project folder…',
+          tr('Open project folder…'),
         ),
-        h('button', { on: { click: () => (d.close(), actions.openZip()) } }, 'Open .mochi.zip…'),
+        h(
+          'button',
+          { on: { click: () => (d.close(), actions.openZip()) } },
+          tr('Open .mochi.zip…'),
+        ),
       ),
       recent.length
         ? h(
@@ -280,7 +294,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
       h(
         'div.facts',
         disk
-          ? 'Work that is not saved yet is backed up as you go.'
+          ? tr('Work that is not saved yet is backed up as you go.')
           : 'Automatic backups: the browser keeps no copy of an unsaved project; File › Save downloads one.',
       ),
       h(
@@ -294,7 +308,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
               change: (e) => settings.set('homeAtStartup', (e.target as HTMLInputElement).checked),
             },
           }),
-          'Show Home at startup',
+          tr('Show Home at startup'),
         ),
         h(
           'label.toggle',
@@ -306,7 +320,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
                 settings.set('homeClosesOnOpen', (e.target as HTMLInputElement).checked),
             },
           }),
-          'Close Home when a file opens',
+          tr('Close Home when a file opens'),
         ),
       ),
     ],
@@ -999,7 +1013,7 @@ export function createDeformerDialog(
           { dataset: { testid: 'deformer-create' }, on: { click: () => void create() } },
           'Create',
         ),
-        h('button', { on: { click: () => d.close() } }, 'Cancel'),
+        h('button', { on: { click: () => d.close() } }, tr('Cancel')),
       ),
     ],
     { modal: false, testid: 'create-deformer' },
@@ -1314,7 +1328,7 @@ export function keysDialog(editor: Editor, uid: Uid): Dialog {
           },
           'OK',
         ),
-        h('button', { on: { click: () => d.close() } }, 'Cancel'),
+        h('button', { on: { click: () => d.close() } }, tr('Cancel')),
       ),
     ],
     { testid: 'keys' },

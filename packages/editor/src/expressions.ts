@@ -5,6 +5,7 @@
  *
  * Blends: Set (the file's Overwrite) replaces the value, Add adds to it, Multiply scales it.
  */
+import { panelText as tr } from './panel-text.js';
 import type { Expression, Parameter, Uid } from '@mochi-maker/core';
 import { round, type Editor } from './editor.js';
 import { fill, h, listNames } from './dom.js';
@@ -170,7 +171,7 @@ export class ExpressionPalette {
             dataset: { testid: 'expression-new' },
             on: { click: () => this.create() },
           },
-          'New from pose',
+          tr('New from pose'),
         ),
         h(
           'button',
@@ -233,7 +234,7 @@ export class ExpressionPalette {
                 h('span.extra', `${x.entries.length} value${x.entries.length === 1 ? '' : 's'}`),
               ),
             )
-          : h('div.empty', 'No expressions. Pose the model, then New from pose.'),
+          : h('div.empty', tr('No expressions. Pose the model, then New from pose.')),
       ),
       e ? this.detail(e, params, blendSelect) : null,
     );

@@ -4,6 +4,7 @@
  * one at a time. In a narrow panel one card is open, a sheet from below; in a wide one, one at each side. Nothing of the
  * arrangement is kept, and the stored layout of the browser build is neither read nor changed.
  */
+import { panelText as tr } from './panel-text.js';
 import { Dock } from './dock.js';
 import { fill, h } from './dom.js';
 
@@ -138,7 +139,7 @@ export class CardDock extends Dock {
   }
 
   /** A card's rarer settings, shown when asked: what they are called, for the cards that have some. */
-  private readonly details = new Map([['timeline', 'Motion settings']]);
+  private readonly details = new Map([['timeline', tr('Motion settings')]]);
 
   override render(): void {
     this.sizes.disconnect();
@@ -163,7 +164,7 @@ export class CardDock extends Dock {
     if (palette) queueMicrotask(() => palette.el.dispatchEvent(new Event('shown')));
     const el = h(
       'section.card',
-      { dataset: { card: c.id, side }, 'aria-label': palette?.title ?? c.id },
+      { dataset: { card: c.id, side }, 'aria-label': tr(palette?.title ?? c.id) },
       h(
         'header.card-head',
         h(
@@ -179,7 +180,7 @@ export class CardDock extends Dock {
                 dataset: { tab: t },
                 on: { click: () => this.show(t) },
               },
-              this.palettes.get(t)!.title,
+              tr(this.palettes.get(t)!.title),
             ),
           ),
         ),
@@ -198,8 +199,8 @@ export class CardDock extends Dock {
         h(
           'button.card-close',
           {
-            title: 'Close',
-            'aria-label': 'Close',
+            title: tr('Close'),
+            'aria-label': tr('Close'),
             dataset: { testid: `card-close-${c.id}` },
             on: { click: () => this.closeCard(c.id) },
           },

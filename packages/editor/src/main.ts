@@ -5,6 +5,7 @@
  * area in the middle with its tabs and the draw-order strip, and dockable palettes around it,
  * laid out per workspace.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import { zipSync } from 'fflate';
 import { LIMITS, type ArtMesh, type Rotation, type Uid, type Warp } from '@mochi-maker/core';
 import { readZip } from '@mochi-maker/art';
@@ -247,7 +248,7 @@ const unsaved = () => (desktop ? desktop.dirty : editor.session.revision !== sav
 /** Puts another project in place of the open one: at once, or once the person said what becomes of its changes. */
 function replacing(go: () => void): void {
   if (!unsaved()) return go();
-  void askKeep(editor.name || 'This model').then(
+  void askKeep(editor.name || tr('This model')).then(
     async (answer) => {
       if (answer === 'stay') return;
       if (answer === 'save') {
@@ -352,7 +353,9 @@ async function importModelFiles(
         ),
         h(
           'p.dim',
-          'The project is a reconstruction of the model and is not saved yet. Keep the original files.',
+          tr(
+            'The project is a reconstruction of the model and is not saved yet. Keep the original files.',
+          ),
         ),
       ],
       { testid: 'import-report-dialog', wide: true },
@@ -463,7 +466,7 @@ async function save(name = editor.name): Promise<void> {
 /** The PSD of the pose (Ctrl+P): into a folder on the desktop, a download in a browser. */
 async function savePsd(): Promise<void> {
   const render = async () => {
-    editor.emit('message', { level: 'info', text: 'Rendering the PSD of the pose…' });
+    editor.emit('message', { level: 'info', text: tr('Rendering the PSD of the pose…') });
     const r = await exportPsd(editor, offscreen);
     const name = `${editor.name || 'model'}-pose.psd`;
     return { r, name, text: `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers` };
@@ -521,7 +524,10 @@ async function exportRuntime(only?: 'motions'): Promise<void> {
     const tree: Record<string, Uint8Array> = {};
     for (const [p, b] of r.files) if (!only || p.endsWith('.motion3.json')) tree[p] = b;
     if (Object.keys(tree).length === 0)
-      return editor.emit('message', { level: 'error', text: 'There are no motions to export.' });
+      return editor.emit('message', {
+        level: 'error',
+        text: tr('There are no motions to export.'),
+      });
     download(
       zipSync(tree, { level: 6 }),
       `${stem}${only ? '-motions' : ''}.zip`,
@@ -835,7 +841,7 @@ async function recentDialog(): Promise<void> {
               ),
             ),
           )
-        : h('div.empty', 'No recent projects yet.'),
+        : h('div.empty', tr('No recent projects yet.')),
     ],
     { testid: 'recent' },
   );
@@ -1084,7 +1090,7 @@ const actions: Action[] = [
   // Mesh editing first: its keys win while it is active.
   {
     id: 'mesh.confirm',
-    context: 'Mesh Edit mode',
+    context: tr('Mesh Edit mode'),
     category: 'Menus',
     label: 'Mesh Edit › Confirm',
     run: toggleMeshEdit,
@@ -1092,7 +1098,7 @@ const actions: Action[] = [
   },
   {
     id: 'mesh.cancel',
-    context: 'Mesh Edit mode',
+    context: tr('Mesh Edit mode'),
     category: 'Menus',
     label: 'Mesh Edit › Cancel',
     keys: ['Escape'],
@@ -1101,7 +1107,7 @@ const actions: Action[] = [
   },
   {
     id: 'mesh.connect',
-    context: 'Mesh Edit mode',
+    context: tr('Mesh Edit mode'),
     category: 'Menus',
     label: 'Mesh Edit › Connect Vertices',
     keys: ['Ctrl+R'],
@@ -1114,7 +1120,7 @@ const actions: Action[] = [
   },
   {
     id: 'mesh.flipEdge',
-    context: 'Mesh Edit mode',
+    context: tr('Mesh Edit mode'),
     category: 'Menus',
     label: 'Mesh Edit › Flip Edge',
     enabled: () => is.meshEdit() && editor.selection.vertices.length === 2,
@@ -1127,7 +1133,7 @@ const actions: Action[] = [
   },
   {
     id: 'tool.add',
-    context: 'Mesh Edit mode',
+    context: tr('Mesh Edit mode'),
     category: 'Tools',
     label: 'Add Vertices (mesh editing)',
     enabled: is.meshEdit,
@@ -2288,7 +2294,7 @@ const MENUS: { id: string; title: () => string; items: () => MenuEntry[]; when?:
     },
     {
       id: 'meshEdit',
-      title: () => 'Mesh Edit mode',
+      title: () => tr('Mesh Edit mode'),
       when: is.meshEdit,
       items: () => [
         'mesh.confirm',
@@ -2599,7 +2605,7 @@ const zoomInput = h('input.zoom', {
   min: '2',
   max: '3200',
   step: '1',
-  title: 'Magnification (%): canvas pixels at 100 % are screen pixels',
+  title: tr('Magnification (%): canvas pixels at 100 % are screen pixels'),
   dataset: { testid: 'zoom' },
 });
 const scaleNow = () => {
@@ -2624,14 +2630,14 @@ viewport.view.on('frame', syncZoom);
 const viewControls = h(
   'div.view-controls',
   { dataset: { testid: 'view-controls' } },
-  h('button', { title: 'Zoom out', on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
+  h('button', { title: tr('Zoom out'), on: { click: () => setScale(scaleNow() / 1.25) } }, '−'),
   zoomInput,
   h('span', '%'),
-  h('button', { title: 'Zoom in', on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
+  h('button', { title: tr('Zoom in'), on: { click: () => setScale(scaleNow() * 1.25) } }, '+'),
   h(
     'button',
     {
-      title: 'Full scale: the art at its own size',
+      title: tr('Full scale: the art at its own size'),
       dataset: { testid: 'full-scale' },
       on: { click: () => setScale(1) },
     },
@@ -2640,15 +2646,15 @@ const viewControls = h(
   h(
     'button',
     {
-      title: `Fit (${keymap.shortcut('view.fit')})`,
+      title: `${tr('Fit')} (${keymap.shortcut('view.fit')})`,
       on: { click: () => keymap.run('view.fit') },
     },
-    'Fit',
+    tr('Fit'),
   ),
   h(
     'button',
     {
-      title: `Flip left and right (${keymap.shortcut('view.rotate')})`,
+      title: `${tr('Flip left and right')} (${keymap.shortcut('view.rotate')})`,
       on: { click: () => keymap.run('view.rotate') },
     },
     '⇋',
@@ -2698,7 +2704,7 @@ if (inPanel && cards) {
           'file.exportImages',
           'file.exportVideo',
           // The button says Export already.
-        ]).map((e) => e && { ...e, label: e.label.replace(/^Export › /, '') }),
+        ]).map((e) => e && { ...e, label: e.label.replace(/^(Export|書き出し) › /, '') }),
       more: () => [
         ...menuList(['tool.deformBrush', 'tool.stroke', 'tool.path', 'tool.rotation']),
         null,
@@ -2892,7 +2898,7 @@ setInterval(() => {
 const meshBar = h(
   'div.mesh-bar',
   { dataset: { testid: 'mesh-bar' } },
-  h('span', 'Mesh Edit mode'),
+  h('span', tr('Mesh Edit mode')),
   h(
     'button.primary',
     { dataset: { testid: 'mesh-bar-confirm' }, on: { click: () => keymap.run('mesh.confirm') } },
@@ -2935,7 +2941,10 @@ function openHome(): void {
           editor.report(e);
           return;
         }
-        editor.emit('message', { level: 'info', text: `A new model, ${w} × ${hh}.` });
+        editor.emit('message', {
+          level: 'info',
+          text: japanesePanel() ? `新規モデル（${w} × ${hh}）` : `A new model, ${w} × ${hh}.`,
+        });
       });
     },
     openFolder: () =>

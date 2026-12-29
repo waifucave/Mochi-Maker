@@ -7,6 +7,7 @@
  * Playback plays the motion with Mochi2D (`startMotionFile` on the preview's files); while stopped,
  * the playhead poses the model from the curves.
  */
+import { panelText as tr } from './panel-text.js';
 import {
   INTERPOLATIONS,
   clipMotion,
@@ -407,7 +408,7 @@ export class ScenePalette {
               h('span.extra', `${m.group || 'no group'} · ${round(m.duration, 2)} s`),
             ),
           )
-        : h('div.empty', 'No motions yet.'),
+        : h('div.empty', tr('No motions yet.')),
     );
   }
 }

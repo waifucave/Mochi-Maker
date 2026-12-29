@@ -7,6 +7,7 @@
  *
  * Every change is a `template.*` command, so it undoes and agents can do the same.
  */
+import { panelText as tr } from './panel-text.js';
 import { templateMatch, type AnimationTemplate } from '@mochi-maker/core';
 import { round, type Editor } from './editor.js';
 import { fill, h } from './dom.js';
@@ -126,8 +127,8 @@ export class TemplatePalette {
         ? h(
             'div.empty',
             motion
-              ? 'No templates. Select keys in the Timeline, then New.'
-              : 'No templates. Pick a motion in the Scene palette, then New.',
+              ? tr('No templates. Select keys in the Timeline, then New.')
+              : tr('No templates. Pick a motion in the Scene palette, then New.'),
           )
         : h(
             'div.template-list',

@@ -6,6 +6,7 @@
  *
  * It uses the editor's own actions, menus and palettes: nothing here does anything the browser build can't.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import type { CardDock } from './cards.js';
 import type { PanelHost } from './host-panel.js';
 import { fill, h } from './dom.js';
@@ -47,6 +48,7 @@ export class Panel {
 
   constructor(private readonly p: PanelParts) {
     document.documentElement.classList.add('in-panel');
+    if (japanesePanel()) document.documentElement.lang = 'ja';
     p.dock.sign = (name, size) => this.sign(name, size);
     this.el = h('div.page', p.viewBody, p.viewControls, this.top, this.bar, p.dock.layer);
     p.dock.onResize = () => this.settle();
@@ -147,7 +149,7 @@ export class Panel {
             on: { click: (e) => this.openMenu(e.currentTarget as HTMLElement, p.menus.file()) },
           },
           h('span', p.editor.name),
-          p.dirty() ? h('i.unsaved', { title: 'Unsaved changes' }) : null,
+          p.dirty() ? h('i.unsaved', { title: tr('Unsaved changes') }) : null,
         ),
       ),
       h(
@@ -169,7 +171,7 @@ export class Panel {
               click: (e) => this.openMenu(e.currentTarget as HTMLElement, p.menus.share(), true),
             },
           },
-          'Export',
+          tr('Export'),
         ),
       ),
     );
@@ -183,7 +185,7 @@ export class Panel {
         on: { click: () => p.dock.toggleCard('values') },
       },
       this.sign('pose'),
-      h('span', 'Parameters'),
+      h('span', tr('Parameters')),
     );
     fill(
       this.bar,
@@ -223,7 +225,7 @@ export class Panel {
                 dataset: { testid: 'mesh-cancel' },
                 on: { click: () => p.keymap.run('mesh.cancel') },
               },
-              'Cancel',
+              tr('Cancel'),
             ),
             h(
               'button.values.main',
@@ -231,7 +233,7 @@ export class Panel {
                 dataset: { testid: 'mesh-done' },
                 on: { click: () => p.keymap.run('mesh.confirm') },
               },
-              'Done',
+              tr('Done'),
             ),
           ]
         : values,
@@ -251,8 +253,8 @@ export class Panel {
       'button.tb',
       {
         class: o.on ? 'on' : '',
-        title: name,
-        'aria-label': name,
+        title: tr(name),
+        'aria-label': tr(name),
         ...(o.on === undefined ? {} : { 'aria-pressed': String(o.on) }),
         disabled: o.disabled ?? false,
         dataset: o.testid ? { testid: o.testid } : {},
@@ -287,7 +289,7 @@ export class Panel {
                 'button.back',
                 { role: 'menuitem', on: { click: () => draw(back.to) } },
                 this.sign('chevron-left', 16),
-                h('span.label', back.label),
+                h('span.label', tr(back.label)),
               ),
               h('hr'),
             ]
@@ -301,7 +303,7 @@ export class Panel {
                 role: 'menuitem',
                 on: { click: () => draw(it.items(), { label: it.label, to: list }) },
               },
-              h('span.label', it.label),
+              h('span.label', tr(it.label)),
               this.sign('chevron-right', 16),
             );
           return h(
@@ -317,7 +319,7 @@ export class Panel {
                 },
               },
             },
-            h('span.label', it.label),
+            h('span.label', tr(it.label)),
             it.checked ? this.sign('check', 16) : it.key ? h('span.key', it.key) : null,
           );
         }),
