@@ -5,7 +5,7 @@
  *
  * Pose state (parameter values) belongs to the view, not the document (design 4.4).
  */
-import { panelText as tr } from './panel-text.js';
+import { japanesePanel, panelText as tr } from './panel-text.js';
 import {
   JOURNAL,
   MANIFEST,
@@ -260,8 +260,16 @@ export class Editor extends Emitter<Events> {
       if (p.startsWith(prefix)) await fs.writeBytes(`${this.dir}/${p.slice(prefix.length)}`, bytes);
     let warning = '';
     const { doc, assets } = await loadProject(fs, this.dir, {
-      onWarning: (message) => {
-        warning = message;
+      onWarning: (message, error) => {
+        if (!japanesePanel()) {
+          warning = message;
+          return;
+        }
+        const file = error.path?.slice(this.dir.length + 1) ?? JOURNAL;
+        warning =
+          error.code === 'E_REVISION_MISMATCH'
+            ? `${file} が変更されたため、中断した保存内容を反映しませんでした。内容を確認して別のフォルダーに保存してください。`
+            : `${file} の保存記録を読み取れませんでした。内容を確認して別のフォルダーに保存してください。`;
       },
     });
     await fs.remove(this.dir + '/' + JOURNAL);

@@ -137,3 +137,27 @@ it('translates bridge controls and status labels in a Japanese panel', () => {
     expect(panelText(label), label).toMatch(/[ぁ-んァ-ン一-龠]/);
   }
 });
+
+it('explains ignored recovery in the host language and names the conflicting file', async () => {
+  vi.stubGlobal('window', { mochiPanel: { language: 'ja-JP' } });
+  const editor = new Editor(),
+    files = await editor.saveFiles(),
+    enc = new TextEncoder();
+  const { sha256Hex } = await import('@mochi-maker/core');
+  const message = vi.fn();
+  const text = '{"parts":[]} ';
+  files.set(
+    '.mochi-save.json',
+    enc.encode(
+      JSON.stringify({
+        version: 1,
+        files: [
+          { path: 'parts.json', oldHash: null, newHash: await sha256Hex(enc.encode(text)), text },
+        ],
+      }),
+    ),
+  );
+  await editor.openFiles(files, 'Save', message);
+  expect(message).toHaveBeenCalledWith(expect.stringMatching(/parts.json.*変更.*別のフォルダー/));
+  expect(editor.name).toBe('Save');
+});

@@ -348,7 +348,7 @@ async function readJson(
 export async function readBundle(
   fs: FileSystem,
   dir: string,
-  onWarning: (message: string) => void = (message) => console.warn(message),
+  onWarning: (message: string, error: MochiError) => void = (message) => console.warn(message),
 ): Promise<ProjectBundle> {
   const overlay = await recoveryOverlay(fs, dir, onWarning);
   const paths: [key: string, path: string][] = [[MANIFEST, joinPath(dir, MANIFEST)]];
@@ -391,7 +391,7 @@ export async function readBundle(
 }
 
 export interface LoadOptions {
-  onWarning?: (message: string) => void;
+  onWarning?: (message: string, error: MochiError) => void;
   migrations?: Migration[];
   currentVersion?: number;
 }

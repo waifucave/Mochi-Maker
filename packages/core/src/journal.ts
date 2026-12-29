@@ -85,7 +85,7 @@ export async function readJournal(fs: FileSystem, dir: string): Promise<Journal 
 export async function recoveryOverlay(
   fs: FileSystem,
   dir: string,
-  warn: (message: string) => void,
+  warn: (message: string, error: MochiError) => void,
 ): Promise<Map<string, Uint8Array | null>> {
   const overlay = new Map<string, Uint8Array | null>();
   try {
@@ -95,7 +95,7 @@ export async function recoveryOverlay(
   } catch (e) {
     if (!(e instanceof MochiError) || !['E_PROJECT_FORMAT', 'E_REVISION_MISMATCH'].includes(e.code))
       throw e;
-    warn(e.message);
+    warn(e.message, e);
   }
   return overlay;
 }
