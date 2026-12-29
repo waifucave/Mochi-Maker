@@ -2922,7 +2922,7 @@ settings.on('change', () => renderMenus());
 playback.listeners.add(() => renderToolbar());
 renderMenus();
 refreshTop();
-setInterval(() => {
+const refreshAgentIndicator = () => {
   const last = agent.calls[agent.calls.length - 1];
   const active =
     host.current ?? (last && Date.now() - last.time < 5000 ? { client: last.author } : null);
@@ -2935,7 +2935,10 @@ setInterval(() => {
       : host.state === 'connected'
         ? 'Agent access on'
         : 'Agent access';
-}, 500);
+  agentDot.title = agentDot.textContent;
+};
+refreshAgentIndicator();
+setInterval(refreshAgentIndicator, 500);
 
 // A confirm button on the canvas while editing a mesh.
 const meshBar = h(

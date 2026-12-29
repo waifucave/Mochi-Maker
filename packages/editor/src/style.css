@@ -207,6 +207,16 @@ h3 {
   min-width: 0;
   min-height: 40px;
 }
+/* Choose the toolbar row before measuring the changing agent name. Give
+   the indicator spare room up to its cap, then leave the rest as a gap. */
+.toolbar > .spacer {
+  flex: none;
+  margin-inline-start: auto;
+}
+.toolbar .access-open {
+  flex: 1 0 9em;
+  min-width: 0;
+}
 .toolbar .workspace-switch,
 .toolbar .access-open {
   max-width: 15vw;
