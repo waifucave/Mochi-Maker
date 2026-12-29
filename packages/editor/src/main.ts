@@ -236,7 +236,10 @@ const remember = (name: string) =>
       10,
     ),
   );
+let savedSession = editor.session;
 editor.on('project', () => {
+  if (savedSession === editor.session) return;
+  savedSession = editor.session;
   savedRevision = editor.session.revision;
 });
 /** Whether the open project has changes that are not saved. */
@@ -438,11 +441,19 @@ function artDropped(file: File): void {
 
 async function save(name = editor.name): Promise<void> {
   try {
+    const { session } = editor;
+    const revision = session.revision;
     const files = await editor.saveFiles();
+    if (session !== editor.session) return;
     const tree: Record<string, Uint8Array> = {};
     for (const [p, b] of files) tree[`${name}.mochi/${p}`] = b;
     download(zipSync(tree, { level: 6 }), `${name}.mochi.zip`, 'application/zip');
-    savedRevision = editor.session.revision;
+    savedRevision = revision;
+    if (name !== editor.name) {
+      editor.name = name;
+      editor.emit('project', undefined);
+    }
+    if (unsaved()) return;
     editor.emit('message', { level: 'info', text: `Saved ${name}.mochi.zip.` });
   } catch (e) {
     editor.report(e);
@@ -1217,9 +1228,7 @@ const actions: Action[] = [
       if (desktop) return void desktop.save(true).catch((e) => editor.report(e));
       void askText('Save As', 'Name', editor.name).then((n) => {
         if (!n) return;
-        editor.name = n;
         void save(n);
-        editor.emit('project', undefined);
       });
     },
   },

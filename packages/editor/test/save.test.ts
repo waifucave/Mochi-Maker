@@ -1,5 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { DesktopFiles, type DesktopApi } from '../src/desktop.js';
+import type { LiveLink } from '../src/livelink.js';
 import { Editor } from '../src/editor.js';
+
+// The file host uses dialogs only for recovery, which needs a browser.
+vi.mock('../src/dialogs.js', () => ({}));
 
 it('saves a headless project without copying history or overwriting neighboring files', async () => {
   const editor = new Editor();
@@ -9,4 +14,56 @@ it('saves a headless project without copying history or overwriting neighboring 
   mixed.set('notes.json', new Uint8Array([2]));
   await editor.openFiles(mixed, '絵🌸');
   expect(await editor.saveFiles()).toEqual(files);
+});
+
+function duringSave(change: (editor: Editor) => void) {
+  const editor = new Editor();
+  editor.session.run('part.create', { exportId: 'PartA' });
+  const api = {
+    onArtChanged() {},
+    onSaveAndClose() {},
+    async setDirty() {},
+    async saveProject() {
+      change(editor);
+      return { dir: '花.mochi', name: '花' };
+    },
+  };
+  const desktop = new DesktopFiles(editor, api as unknown as DesktopApi, {} as LiveLink);
+  return { editor, desktop };
+}
+
+it('keeps edits made during Save As unsaved and stops a pending close', async () => {
+  const { desktop } = duringSave((editor) => {
+    editor.session.run('part.create', { exportId: 'PartB' });
+  });
+  const mayClose = await desktop.save(true);
+  expect(desktop.dir).toBe('花.mochi');
+  expect(desktop.dirty).toBe(true);
+  expect(mayClose).toBe(false);
+});
+
+it('does not give a new project the previous save’s folder or name', async () => {
+  const { editor, desktop } = duringSave((editor) => editor.newProject());
+  const mayClose = await desktop.save();
+  expect(desktop.dir).toBeNull();
+  expect(editor.name).toBe('Untitled');
+  expect(mayClose).toBe(false);
+});
+
+it('takes only one folder and write for a double press of Save', async () => {
+  let writes = 0;
+  const { desktop } = duringSave(() => writes++);
+  await Promise.all([desktop.save(), desktop.save()]);
+  expect(writes).toBe(1);
+  expect(desktop.dirty).toBe(false);
+});
+
+it('does not send an autosave to a project opened during serialization', async () => {
+  const { editor, desktop } = duringSave(() => {});
+  const copied = vi.fn(async () => {});
+  desktop.api.autosave = copied;
+  const saving = desktop.autosaveNow();
+  editor.newProject();
+  await saving;
+  expect(copied).not.toHaveBeenCalled();
 });
