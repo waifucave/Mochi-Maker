@@ -8,10 +8,10 @@ your work, and of any model you open.
 
 - If the desktop app or a command stops during a project save on a local disk, reopening shows
   either the previous project or the new one, never a mixture. The next save finishes the write.
-  If you edited files by hand in between, those edits are kept and you see a warning.
+  If you edited files by hand in between, your edits are kept and you see a warning.
+  Check the project then: some files may still be from before the save.
 - After an interrupted save, open and save the project with this version before using an older one.
 - Edits made while a save runs are kept in the recovery copy.
-- On Unix, you can pipe commands into Mochi Maker again.
 - A host can choose the panel language. More of the panel is available in Japanese.
 
 ## Download

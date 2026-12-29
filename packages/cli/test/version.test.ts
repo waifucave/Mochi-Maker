@@ -105,3 +105,16 @@ describe('one version', () => {
     expect(releaseProblems({ version: V, changelog, tag: `v${V}` })).toEqual([]);
   });
 });
+
+it('explains manual edits after an interruption in both 0.4.0 release summaries', () => {
+  for (const file of ['CHANGELOG.md', 'packages/desktop/release-notes.md']) {
+    const notes = readFileSync(join(ROOT, file), 'utf8')
+      .split(/^## (?:Changes in )?0\.4\.0$/m)[1]!
+      .split(/^## /m)[0]!
+      .replace(/\s+/g, ' ');
+    expect(notes, file).toContain(
+      'If you edited files by hand in between, your edits are kept and you see a warning. Check the project then: some files may still be from before the save.',
+    );
+    expect(notes, file).not.toContain('pipe commands');
+  }
+});
