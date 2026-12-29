@@ -2,6 +2,11 @@
 
 Mochi Maker's releases. The version is the one in `package.json`; a release's tag is `v` plus it.
 
+## 0.4.1
+
+- The desktop app checks for changes when opening a project folder and again before saving.
+  If another editor saved to the same folder, the open edits stay available for Save As.
+
 ## 0.4.0
 
 - If the desktop app or a command stops during a project save on a local disk, reopening shows

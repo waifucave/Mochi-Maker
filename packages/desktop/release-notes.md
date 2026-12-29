@@ -4,6 +4,11 @@ MIT licensed. This is the desktop app for Windows (x64), macOS (Apple silicon an
 (x64), and the editor as a web app. It is early software, not yet at a 1.0 release: keep copies of
 your work, and of any model you open.
 
+## Changes in 0.4.1
+
+- The desktop app checks for changes when opening a project folder and again before saving.
+  If another editor saved to the same folder, the open edits stay available for Save As.
+
 ## Changes in 0.4.0
 
 - If the desktop app or a command stops during a project save on a local disk, reopening shows
