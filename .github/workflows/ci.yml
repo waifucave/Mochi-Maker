@@ -45,3 +45,24 @@ jobs:
       - run: npx vitest run packages/editor/test --no-file-parallelism
         env:
           MOCHI_MAKER_REQUIRE_RENDER: '1'
+
+  project-exit:
+    name: Interrupted project save (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node packages/core/test/project-exit.mjs
+      - if: runner.os == 'Linux'
+        run: node packages/core/test/project-large.mjs
