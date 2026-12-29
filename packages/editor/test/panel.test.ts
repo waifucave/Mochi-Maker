@@ -277,6 +277,25 @@ describe('the panel layout', () => {
     expect(await p.getByTestId('band-doing').textContent()).toBe('Save が「Open」を実行中');
     const pause = p.getByTestId('pause-agents');
     expect(await pause.textContent()).toBe('エージェントを一時停止');
+    for (const width of [960, 380]) {
+      await p.setViewportSize({ width, height: 700 });
+      await p.evaluate((width) => {
+        document.documentElement.dataset.appearance = width === 380 ? 'dark' : 'light';
+      }, width);
+      if (process.env.MOCHI_PANEL_PICTURES)
+        await p.screenshot({
+          path: `${process.env.MOCHI_PANEL_PICTURES}/panel-ja-JP-agents-${width}.png`,
+        });
+      const clearance = await p.evaluate(() => {
+        const band = document.querySelector<HTMLElement>('.band')!;
+        const controls = [...document.querySelectorAll('.top button')];
+        return (
+          band.getBoundingClientRect().top -
+          Math.max(...controls.map((el) => el.getBoundingClientRect().bottom))
+        );
+      });
+      expect(clearance).toBeGreaterThanOrEqual(0);
+    }
     await pause.click({ timeout: 3000 });
     expect(await pause.textContent()).toBe('エージェントを再開');
     expect(await p.getByTestId('band-lease').textContent()).toBe('エージェントは一時停止中です。');

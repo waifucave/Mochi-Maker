@@ -53,6 +53,8 @@ export class Panel {
     p.dock.sign = (name, size) => this.sign(name, size);
     this.el = h('div.page', p.viewBody, p.viewControls, this.top, this.bar, p.dock.layer);
     p.dock.onResize = () => this.settle();
+    const band = p.viewBody.querySelector<HTMLElement>('.band');
+    if (band) new ResizeObserver(() => this.settle()).observe(band);
     // A dialog that leaves the canvas free (Physics, Auto Mesh, a template) lies where a card would.
     new MutationObserver(() => this.besides()).observe(document.body, { childList: true });
     new ResizeObserver(() => {
@@ -88,7 +90,11 @@ export class Panel {
     const page = this.el.getBoundingClientRect();
     if (page.width === 0) return;
     const follow = viewport.covered === null || viewport.isFitted;
-    const over = { top: TOP, right: 0, bottom: GAP + FOOT + BAR, left: 0 };
+    // The connected-agent row wraps at narrow widths and disappears on disconnect.
+    const height = this.p.viewBody.querySelector<HTMLElement>('.band')?.offsetHeight ?? 0;
+    const space = height ? height + GAP : 0;
+    document.documentElement.style.setProperty('--agent-space', `${space}px`);
+    const over = { top: TOP + space, right: 0, bottom: GAP + FOOT + BAR, left: 0 };
     for (const [side, el] of dock.shown()) {
       const r = el.getBoundingClientRect();
       if (dock.narrow || side === 'bottom')

@@ -253,16 +253,16 @@
   overflow: hidden;
 }
 .in-panel .card[data-side='left'] {
-  top: 62px;
+  top: calc(62px + var(--agent-space, 0px));
   left: 10px;
   width: 270px;
-  max-height: calc(100% - 180px);
+  max-height: calc(100% - 180px - var(--agent-space, 0px));
 }
 .in-panel .card[data-side='right'] {
-  top: 62px;
+  top: calc(62px + var(--agent-space, 0px));
   right: 10px;
   width: 320px;
-  max-height: calc(100% - 180px);
+  max-height: calc(100% - 180px - var(--agent-space, 0px));
 }
 .in-panel .card[data-side='bottom'] {
   left: 10px;
@@ -689,11 +689,11 @@
 /* A dialog beside the canvas lies where a card would: at the right, or a sheet from below. */
 .in-panel .dialog.modeless,
 .in-panel .dialog.modeless.physics-dialog {
-  top: 62px;
+  top: calc(62px + var(--agent-space, 0px));
   right: 10px;
   width: min(380px, 46%);
   max-width: none;
-  max-height: calc(100% - 180px);
+  max-height: calc(100% - 180px - var(--agent-space, 0px));
   border-radius: 12px;
   container-type: inline-size;
 }
@@ -711,8 +711,15 @@
 .in-panel .pad-dot {
   background: var(--q-main);
 }
+.in-panel .band {
+  top: 52px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  max-height: 30%;
+  overflow: auto;
+}
 .in-panel .status {
-  top: 56px;
+  top: calc(56px + var(--agent-space, 0px));
   bottom: auto;
   left: 16px;
   max-width: calc(100% - 32px);
