@@ -2,6 +2,7 @@
 import { createReadStream } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { hostname, uptime } from 'node:os';
+import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import {
@@ -220,7 +221,8 @@ async function writerIdentity(created: number) {
     pidNamespace,
     pid: process.pid,
     boot: created - uptime() * 1000,
-    started: created - process.uptime() * 1000,
+    // Compare with OS process creation times, never a remote volume's mtime.
+    started: performance.timeOrigin,
   };
 }
 type WriterIdentity = Awaited<ReturnType<typeof writerIdentity>>;
@@ -259,17 +261,15 @@ async function staleLock(
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
   if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
     return damaged();
-  if (
-    modified + 3000 < booted ||
-    (!legacy && owner.boot + 3000 < booted && owner.started < booted - 3000)
-  )
-    return true;
-  if (pid === local.pid) return !legacy && Math.abs(owner.started - local.started) > 2000;
+  if (pid === local.pid) return !legacy && owner.started !== local.started;
+  // Only compare file times with the boot estimate on the same volume.
+  if (modified + 3000 < booted) return true;
   try {
     process.kill(pid, 0);
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ESRCH';
   }
+  if (legacy) return false;
   try {
     const windows = process.platform === 'win32';
     const { stdout } = await promisify(execFile)(
@@ -285,10 +285,7 @@ async function staleLock(
       { env: { ...process.env, LC_ALL: 'C' }, timeout: 3000 },
     );
     const birth = windows ? Number(stdout.trim()) : Date.parse(stdout.trim());
-    return (
-      Number.isFinite(birth) &&
-      birth > (legacy ? modified : Math.min(modified, owner.started)) + 2000
-    );
+    return Number.isFinite(birth) && birth > owner.started + 2000;
   } catch {
     return false;
   }

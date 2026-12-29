@@ -1,5 +1,6 @@
 import { mkdtemp, readFile, readlink, rm, utimes, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir, uptime } from 'node:os';
+import { performance } from 'node:perf_hooks';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { MemoryAssetStore, Session, saveProject } from '@mochi-maker/core';
@@ -61,7 +62,7 @@ it('does not steal a lock from another host or PID namespace, or a live writer w
       pidNamespace: process.platform === 'linux' ? await readlink('/proc/self/ns/pid') : undefined,
       pid: process.pid,
       boot: Date.now() - uptime() * 1000,
-      started: Date.now() - process.uptime() * 1000,
+      started: performance.timeOrigin,
     };
     for (const entry of [
       { ...local, hostname: 'different-' + local.hostname },
