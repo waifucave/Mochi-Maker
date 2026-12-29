@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { mkdtemp, rm, cp, readFile, symlink, lstat, rename } from 'node:fs/promises';
+import { mkdtemp, rm, cp, readFile, symlink, lstat, rename, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
@@ -16,6 +16,7 @@ const fail = vi.hoisted(() => ({
   at: 0,
   seen: 0,
   change: '',
+  touch: '',
   removal: '',
   noLinks: false,
   cut: undefined as ((op: string) => Promise<void>) | undefined,
@@ -31,6 +32,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     },
     readFile: async (path: string, ...rest: []) => {
       const bytes = await original.readFile(path, ...rest);
+      if (path === fail.touch) {
+        fail.touch = '';
+        await original.utimes(path, new Date(1000), new Date(1000));
+      }
       if (path === fail.change) {
         fail.change = '';
         await original.writeFile(path, Buffer.concat([bytes, Buffer.from(' ')]));
@@ -318,5 +323,37 @@ it('commits and reopens a journal larger than one archive entry without enlargin
     LIMITS.projectArchive.maxEntryBytes = cap;
     fail.at = 0;
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('does not set aside a valid journal when a file is touched during verification', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'mochi-touch-'));
+  try {
+    const dir = await realpath(folder),
+      fs = new NodeFileSystem(),
+      assets = new MemoryAssetStore(),
+      s = Session.create();
+    await saveProject(fs, dir, s.doc, assets);
+    s.run('part.create', { exportId: 'PartKeep' });
+    fail.seen = 0;
+    fail.at = 2;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toThrow(/Saved in .*mochi-save.json/);
+    fail.at = 0;
+    const marker = join(dir, '.mochi-save.json'),
+      original = await fs.readText(marker);
+    fail.touch = join(dir, 'parts.json');
+    await expect(setAsideJournal(dir)).rejects.toMatchObject({
+      code: 'E_REVISION_MISMATCH',
+      path: fail.touch,
+    });
+    expect(await fs.readText(marker)).toBe(original);
+    const opened = await loadProject(fs, dir);
+    expect(canonicalText(opened.doc)).toBe(canonicalText(s.doc));
+    await saveProject(fs, dir, opened.doc, opened.assets);
+    expect(await fs.exists(marker)).toBe(false);
+  } finally {
+    fail.at = 0;
+    fail.touch = '';
+    await rm(folder, { recursive: true, force: true });
   }
 });

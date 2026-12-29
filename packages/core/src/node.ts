@@ -27,6 +27,7 @@ import { sha256Hex, type FileSystem } from './fs.js';
 import { LIMITS, tooLarge } from './limits.js';
 import {
   JOURNAL,
+  IgnoredJournal,
   encodeJournal,
   recoveryOverlay,
   readJournal,
@@ -68,6 +69,12 @@ function writeError(path: string, e: unknown) {
       details: { code },
     });
   return e;
+}
+
+function changedDuringRead(path: string) {
+  return new MochiError('E_REVISION_MISMATCH', `${path} changed while being read. Open it again.`, {
+    path,
+  });
 }
 
 async function stamp(path: string, reading = false) {
@@ -471,11 +478,7 @@ export async function setAsideJournal(dir: string, fs = new NodeFileSystem()): P
     try {
       await readJournal(fs, root);
     } catch (e) {
-      if (
-        !(e instanceof MochiError) ||
-        !['E_REVISION_MISMATCH', 'E_PROJECT_FORMAT'].includes(e.code)
-      )
-        throw e;
+      if (!(e instanceof IgnoredJournal)) throw e;
       if ((await stamp(marker))?.id !== before.id) throw conflict(marker);
       const backup = join(root, `.mochi-save-${randomUUID()}.ignored`);
       await rename(marker, backup);
@@ -522,7 +525,7 @@ export class NodeFileSystem implements FileSystem {
     this.checkPath?.(path);
     const before = await stamp(path);
     for await (const chunk of createReadStream(path)) yield chunk as Uint8Array;
-    if ((await stamp(path))?.id !== before?.id) throw conflict(path);
+    if ((await stamp(path))?.id !== before?.id) throw changedDuringRead(path);
   }
 
   projectOverlay(dir: string, warn: (message: string) => void) {
@@ -533,12 +536,7 @@ export class NodeFileSystem implements FileSystem {
     try {
       const before = await stamp(path, true);
       const bytes = await readFile(path);
-      if (before && (await stamp(path, true))?.id !== before.id)
-        throw new MochiError(
-          'E_REVISION_MISMATCH',
-          `${path} changed while being read. Open it again.`,
-          { path },
-        );
+      if (before && (await stamp(path, true))?.id !== before.id) throw changedDuringRead(path);
       return new Uint8Array(bytes);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT')

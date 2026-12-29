@@ -5,6 +5,10 @@ import { Budget, LIMITS, readCapped } from './limits.js';
 import { isProjectFile, MANIFEST, OBJECT_DIRS } from './project-layout.js';
 
 export const JOURNAL = '.mochi-save.json';
+
+/** Only a malformed record or a confirmed content conflict permits archival.
+ * A transient read failure must leave the entire pending revision available. */
+export class IgnoredJournal extends MochiError {}
 export type Change = {
   path: string;
   oldHash: string | null;
@@ -113,12 +117,11 @@ async function changedOutsideSave(fs: FileSystem, dir: string, record: Journal) 
   return changed;
 }
 
+function conflictMessage(path: string) {
+  return `Ignored ${JOURNAL} because ${path} changed. Review the project before using Save As or explicitly setting the journal aside.`;
+}
 export function conflict(path: string) {
-  return new MochiError(
-    'E_REVISION_MISMATCH',
-    `Ignored ${JOURNAL} because ${path} changed. Review the project before using Save As or explicitly setting the journal aside.`,
-    { path },
-  );
+  return new MochiError('E_REVISION_MISMATCH', conflictMessage(path), { path });
 }
 export async function currentHash(fs: FileSystem, dir: string, path: string) {
   const full = joinPath(dir, path);
@@ -134,7 +137,7 @@ export async function readJournal(fs: FileSystem, dir: string): Promise<Journal 
   const path = joinPath(dir, JOURNAL);
   if (!(await fs.exists(path))) return;
   const invalid = () =>
-    new MochiError(
+    new IgnoredJournal(
       'E_PROJECT_FORMAT',
       `Ignored an invalid interrupted save in ${path}. Use Save As or explicitly set the journal aside after reviewing the project.`,
       { path },
@@ -193,8 +196,10 @@ export async function readJournal(fs: FileSystem, dir: string): Promise<Journal 
   }
   for (const entry of record.files) {
     const actual = await currentHash(fs, dir, entry.path);
-    if (actual !== entry.oldHash && actual !== entry.newHash)
-      throw conflict(joinPath(dir, entry.path));
+    if (actual !== entry.oldHash && actual !== entry.newHash) {
+      const file = joinPath(dir, entry.path);
+      throw new IgnoredJournal('E_REVISION_MISMATCH', conflictMessage(file), { path: file });
+    }
   }
   return record;
 }
@@ -221,8 +226,7 @@ export async function recoveryOverlay(
     for (const { path, text } of record?.files ?? [])
       overlay.set(path, text === null ? null : new TextEncoder().encode(text));
   } catch (e) {
-    if (!(e instanceof MochiError) || !['E_PROJECT_FORMAT', 'E_REVISION_MISMATCH'].includes(e.code))
-      throw e;
+    if (!(e instanceof IgnoredJournal)) throw e;
     warn(e.message, e);
   }
   return overlay;
