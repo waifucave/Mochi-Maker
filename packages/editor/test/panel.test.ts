@@ -87,6 +87,11 @@ async function open(
   });
   await p.goto(options.home ? url : `${url}?nohome`);
   await p.waitForFunction(() => window.mochi !== undefined);
+  // Embedded panels take their appearance from the host, not the browser preference.
+  if (options.colorScheme)
+    await p.evaluate((theme) => {
+      document.documentElement.dataset.appearance = theme;
+    }, options.colorScheme);
   return p;
 }
 
@@ -163,6 +168,11 @@ describe('the panel layout', () => {
         const p = await open(460, { home: true, locale, colorScheme });
         const ja = locale === 'ja-JP';
         const picture = async (name: string) => {
+          expect(
+            await p.evaluate(() =>
+              getComputedStyle(document.documentElement).getPropertyValue('--q-ground').trim(),
+            ),
+          ).toBe(colorScheme === 'dark' ? '#191919' : '#f5f5f5');
           if (process.env.MOCHI_PANEL_PICTURES)
             await p.screenshot({
               path: `${process.env.MOCHI_PANEL_PICTURES}/panel-${locale}-${colorScheme}-${name}.png`,
@@ -170,6 +180,23 @@ describe('the panel layout', () => {
         };
         expect(await p.getByTestId('home-new').textContent()).toBe(ja ? '新規モデル' : 'New model');
         await picture('home');
+        const clipped = () =>
+          p.evaluate(() =>
+            [
+              ...document.querySelectorAll<HTMLElement>(
+                '.panel-menu .label, .bar .values > span:last-child',
+              ),
+            ]
+              .filter(
+                (el) =>
+                  el.clientWidth > 0 &&
+                  (el.scrollWidth > el.clientWidth + 1 ||
+                    el.getBoundingClientRect().height >
+                      el.parentElement!.getBoundingClientRect().height + 1),
+              )
+              .map((el) => el.textContent),
+          );
+        expect(await clipped()).toEqual([]);
         await p.getByTestId('home-new').click();
         await p.evaluate(() => {
           const e = window.mochiEditor.editor;
@@ -180,17 +207,25 @@ describe('the panel layout', () => {
         await p.getByTestId('project-name').click();
         expect(await p.getByTestId('menu-file.save').textContent()).toContain(ja ? '保存' : 'Save');
         await picture('file');
+        expect(await clipped()).toEqual([]);
         await p.keyboard.press('Escape');
         await p.getByTestId('share').click();
         expect(await p.getByTestId('menu-file.exportMotion').textContent()).toContain(
           ja ? 'モーションファイルを書き出す' : 'Export Motion Files',
         );
         await picture('export');
+        expect(await clipped()).toEqual([]);
         await p.keyboard.press('Escape');
         await p.getByTestId('more').click();
         await picture('more');
+        expect(await clipped()).toEqual([]);
         await p.keyboard.press('Escape');
         await p.setViewportSize({ width: 1000, height: 720 });
+        await p.waitForFunction(
+          () =>
+            window.mochiEditor.dock.isShown('parameter') ||
+            document.querySelector('.cards:not(.narrow)') !== null,
+        );
         await p.evaluate(() => {
           window.mochiEditor.dock.show('parts');
           window.mochiEditor.dock.show('parameter');

@@ -181,6 +181,8 @@ export class Panel {
       {
         class: p.dock.isOpen('values') ? 'on' : '',
         'aria-pressed': String(p.dock.isOpen('values')),
+        'aria-label': tr('Parameters'),
+        title: tr('Parameters'),
         dataset: { testid: 'card-values' },
         on: { click: () => p.dock.toggleCard('values') },
       },
