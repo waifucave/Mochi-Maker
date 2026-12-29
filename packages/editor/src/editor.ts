@@ -7,6 +7,8 @@
  */
 import { panelText as tr } from './panel-text.js';
 import {
+  JOURNAL,
+  MANIFEST,
   MemoryAssetStore,
   MemoryFileSystem,
   MochiError,
@@ -242,20 +244,34 @@ export class Editor extends Emitter<Events> {
    * Opens a project from its files (path → bytes), as read from a folder or a zip. The folder that
    * holds mochi-project.json is the project; anything around it is ignored.
    */
-  async openFiles(files: Map<string, Uint8Array>, name?: string): Promise<void> {
+  async openFiles(
+    files: Map<string, Uint8Array>,
+    name?: string,
+    onWarning?: (message: string) => void,
+  ): Promise<void> {
     const manifest = [...files.keys()]
-      .filter((p) => p === 'mochi-project.json' || p.endsWith('/mochi-project.json'))
+      .filter((p) => [MANIFEST, JOURNAL].includes(p.split('/').pop()!))
       .sort((a, b) => a.split('/').length - b.split('/').length)[0];
     if (!manifest)
       throw new MochiError('E_PROJECT_FORMAT', 'These files hold no mochi-project.json.');
-    const prefix = manifest.slice(0, -'mochi-project.json'.length);
+    const prefix = manifest.slice(0, manifest.lastIndexOf('/') + 1);
     const fs = new MemoryFileSystem();
     for (const [p, bytes] of files)
       if (p.startsWith(prefix)) await fs.writeBytes(`${this.dir}/${p.slice(prefix.length)}`, bytes);
-    const { doc, assets } = await loadProject(fs, this.dir);
+    let warning = '';
+    const { doc, assets } = await loadProject(fs, this.dir, {
+      onWarning: (message) => {
+        warning = message;
+      },
+    });
+    await fs.remove(this.dir + '/' + JOURNAL);
     const projectName =
       name ?? (prefix.replace(/\/$/, '').split('/').pop() || 'project').replace(/\.mochi$/, '');
     this.openSession(Session.open(doc, { features: this.features }), assets, projectName, fs);
+    if (warning) {
+      if (onWarning) onWarning(warning);
+      else this.emit('message', { level: 'warning', text: warning });
+    }
   }
 
   /**

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, cp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { NodeFileSystem } from '@mochi-maker/core/node';
 import {
   Session,
@@ -11,7 +11,13 @@ import {
   canonicalText,
 } from '@mochi-maker/core';
 
-const fail = vi.hoisted(() => ({ at: 0, seen: 0, change: '' }));
+const fail = vi.hoisted(() => ({
+  at: 0,
+  seen: 0,
+  change: '',
+  removal: '',
+  cut: undefined as ((op: string) => Promise<void>) | undefined,
+}));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
@@ -27,52 +33,100 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     rename: async (from: string, to: string) => {
       if (fail.at && ++fail.seen === fail.at)
         throw Object.assign(new Error('interrupted'), { code: 'EIO' });
-      return original.rename(from, to);
+      await original.rename(from, to);
+      await fail.cut?.('rename ' + basename(to));
+    },
+    rm: async (path: string, options?: import('node:fs').RmOptions) => {
+      if (fail.removal && basename(path) === fail.removal) throw new Error('removal failed');
+      await original.rm(path, options);
+      if (path.endsWith('.json')) await fail.cut?.('remove ' + basename(path));
     },
   };
 });
-it('reopens the previous revision when publishing a staged file fails', async () => {
-  const evidence = [];
-  for (const at of [1, 2, 3]) {
-    const path = await mkdtemp(join(tmpdir(), 'mochi-publish-'));
-    try {
-      const fs = new NodeFileSystem(),
-        s = Session.create(),
-        assets = new MemoryAssetStore();
-      await saveProject(fs, path, s.doc, assets);
-      const before = canonicalText(s.doc);
-      s.run('part.create', { exportId: 'PartA' });
-      const after = canonicalText(s.doc);
-      fail.seen = 0;
-      fail.at = at;
-      let answer = 'done';
-      try {
-        await saveProject(fs, path, s.doc, assets);
-      } catch (e) {
-        answer = (e as NodeJS.ErrnoException).code ?? 'failed';
+it('opens one whole revision after every real rename and removal, then finishes on save', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mochi-interrupt-'));
+  const dir = join(root, 'live');
+  const fs = new NodeFileSystem(),
+    assets = new MemoryAssetStore(),
+    s = Session.create();
+  try {
+    s.run('motion.create', { name: 'old', duration: 1, fps: 30 });
+    s.run('motion.create', { name: 'older', duration: 1, fps: 30 });
+    await saveProject(fs, dir, s.doc, assets);
+    const before = canonicalText(s.doc);
+    s.run('motion.delete', { target: '@motion~old' });
+    s.run('motion.delete', { target: '@motion~older' });
+    s.run('motion.create', { name: 'new', duration: 2, fps: 30 });
+    const art = await assets.put(new Uint8Array([1, 2, 3]));
+    const sound = await assets.put(new Uint8Array([4, 5, 6]));
+    s.run('layer.create', { name: '春', asset: art, x: 0, y: 0, width: 4, height: 4 });
+    s.run('sound.create', {
+      name: 'rain',
+      asset: sound,
+      sampleRate: 16000,
+      channels: 1,
+      frames: 16000,
+    });
+    const after = canonicalText(s.doc);
+    const cuts: { folder: string; op: string }[] = [];
+    fail.cut = async (op) => {
+      const folder = join(root, String(cuts.length));
+      await cp(dir, folder, { recursive: true });
+      cuts.push({ folder, op });
+    };
+    await saveProject(fs, dir, s.doc, assets);
+    fail.cut = undefined;
+    const commit = cuts.findIndex((c) => c.op === 'rename .mochi-save.json');
+    expect(commit).toBe(2);
+    expect(cuts.filter((c) => c.op.startsWith('remove motion_'))).toHaveLength(2);
+    expect(cuts.at(-1)?.op).toBe('remove .mochi-save.json');
+    for (const [i, { folder, op }] of cuts.entries()) {
+      const reopened = await loadProject(fs, folder);
+      expect(canonicalText(reopened.doc), op).toBe(i < commit ? before : after);
+      if (i >= commit) {
+        expect([...(await reopened.assets.get(art))]).toEqual([1, 2, 3]);
+        expect([...(await reopened.assets.get(sound))]).toEqual([4, 5, 6]);
       }
-      fail.at = 0;
-      let state = 'unreadable';
-      try {
-        const reopened = canonicalText((await loadProject(fs, path)).doc);
-        state = reopened === before ? 'old' : reopened === after ? 'new' : 'mixed';
-      } catch {}
-      evidence.push({
-        at,
-        answer,
-        state,
-        left: (await readdir(path)).filter((n) => n.startsWith('.mochi-')).length,
-      });
-    } finally {
-      fail.at = 0;
-      await rm(path, { recursive: true, force: true });
+      await saveProject(fs, folder, reopened.doc, reopened.assets);
+      expect(await fs.exists(join(folder, '.mochi-save.json'))).toBe(false);
+      expect(canonicalText((await loadProject(fs, folder)).doc), op).toBe(
+        i < commit ? before : after,
+      );
     }
+  } finally {
+    fail.cut = undefined;
+    await rm(root, { recursive: true, force: true });
   }
-  expect(evidence).toEqual([
-    { at: 1, answer: 'EIO', state: 'old', left: 0 },
-    { at: 2, answer: 'EIO', state: 'old', left: 0 },
-    { at: 3, answer: 'done', state: 'new', left: 0 },
-  ]);
+});
+
+it('leaves a later edit alone when an interrupted save no longer matches', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-conflict-'));
+  try {
+    const fs = new NodeFileSystem(),
+      assets = new MemoryAssetStore(),
+      s = Session.create();
+    await saveProject(fs, dir, s.doc, assets);
+    const before = canonicalText(s.doc);
+    s.run('part.create', { exportId: 'PartA' });
+    fail.at = 2;
+    fail.seen = 0;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toThrow();
+    fail.at = 0;
+    const path = join(dir, 'parts.json');
+    const later = (await fs.readText(path)) + ' ';
+    await fs.writeText(path, later);
+    const warnings: string[] = [];
+    const result = await loadProject(fs, dir, { onWarning: (message) => warnings.push(message) });
+    expect(warnings.join(' ')).toContain('parts.json');
+    expect(canonicalText(result.doc)).toBe(before);
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toMatchObject({
+      code: 'E_REVISION_MISMATCH',
+    });
+    expect(await fs.readText(path)).toBe(later);
+  } finally {
+    fail.at = 0;
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 it('reports a project member changed during the read instead of returning a stale document', async () => {
@@ -87,6 +141,50 @@ it('reports a project member changed during the read instead of returning a stal
     expect((await loadProject(fs, dir)).doc.seq).toBe(1);
   } finally {
     fail.change = '';
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('keeps a failed removal in the journal until another save finishes it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-remove-'));
+  const fs = new NodeFileSystem(),
+    assets = new MemoryAssetStore(),
+    s = Session.create();
+  try {
+    s.run('motion.create', { name: 'old', duration: 1, fps: 30 });
+    await saveProject(fs, dir, s.doc, assets);
+    s.run('motion.delete', { target: '@motion~old' });
+    fail.removal = (await fs.list(join(dir, 'motions')))[0]!;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toThrow(/Saved in .*mochi-save.json/);
+    expect(await fs.list(join(dir, 'motions'))).toEqual([fail.removal]);
+    const opened = await loadProject(fs, dir);
+    expect(canonicalText(opened.doc)).toEqual(canonicalText(s.doc));
+    fail.removal = '';
+    await saveProject(fs, dir, opened.doc, opened.assets);
+    expect(await fs.list(join(dir, 'motions'))).toEqual([]);
+    expect(await fs.exists(join(dir, '.mochi-save.json'))).toBe(false);
+  } finally {
+    fail.removal = '';
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('stays on the old revision when the journal cannot be published', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-uncommitted-'));
+  const fs = new NodeFileSystem(),
+    assets = new MemoryAssetStore(),
+    s = Session.create();
+  try {
+    const before = canonicalText(s.doc);
+    await saveProject(fs, dir, s.doc, assets);
+    s.run('part.create', { exportId: 'PartNew' });
+    fail.at = 1;
+    fail.seen = 0;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toMatchObject({ code: 'EIO' });
+    expect(canonicalText((await loadProject(fs, dir)).doc)).toBe(before);
+    expect((await fs.list(dir)).filter((n) => n.startsWith('.mochi-'))).toEqual([]);
+  } finally {
+    fail.at = 0;
     await rm(dir, { recursive: true, force: true });
   }
 });

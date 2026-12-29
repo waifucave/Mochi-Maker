@@ -212,3 +212,29 @@ it('recovers the edit made during Save and retires only older copies after writi
   ]);
   expect(desktop.dirty).toBe(true);
 });
+
+it('opens a first save interrupted before the manifest was installed and excludes the journal on export', async () => {
+  const { sha256Hex } = await import('@mochi-maker/core');
+  const source = new Editor();
+  source.session.run('part.create', { exportId: 'PartFirst' });
+  const expected = await source.saveFiles();
+  const files = await Promise.all(
+    [...expected].map(async ([path, bytes]) => ({
+      path,
+      oldHash: null,
+      newHash: await sha256Hex(bytes),
+      text: new TextDecoder().decode(bytes),
+    })),
+  );
+  const marker = new TextEncoder().encode(JSON.stringify({ version: 1, files }));
+  const editor = new Editor();
+  await editor.openFiles(new Map([['春.mochi/.mochi-save.json', marker]]));
+  expect(await editor.saveFiles()).toEqual(expected);
+  const later = await new Editor().saveFiles();
+  const messages: string[] = [];
+  editor.on('message', (m) => messages.push(m.text));
+  later.set('.mochi-save.json', marker);
+  await editor.openFiles(later);
+  expect(messages.join(' ')).toMatch(/changed/);
+  expect(await editor.saveFiles()).toEqual(await new Editor().saveFiles());
+});

@@ -5,6 +5,7 @@ import {
   constants,
   copyFile,
   link,
+  lstat,
   mkdir,
   open,
   readFile,
@@ -16,14 +17,17 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { MochiError } from './errors.js';
-import type { FileSystem } from './fs.js';
+import { sha256Hex, type FileSystem } from './fs.js';
+import { LIMITS, tooLarge } from './limits.js';
+import { JOURNAL, readJournal, conflict, currentHash, type Journal } from './journal.js';
+import { isProjectFile, OBJECT_DIRS, MANIFEST } from './project-layout.js';
 
 /**
  * Publish one complete file at a time. Each writer owns a separate sibling, even if
  * two saves in one process overlap. Respect the existing file's write access and mode.
  */
-export async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
-  const staged = await stageFile(path, bytes);
+export async function writeAtomic(path: string, bytes: Uint8Array, flush = false): Promise<void> {
+  const staged = await stageFile(path, bytes, flush);
   try {
     await rename(staged.tmp, staged.path);
   } catch (e) {
@@ -60,15 +64,15 @@ async function stamp(path: string, reading = false) {
   }
 }
 
-async function stageFile(path: string, bytes: Uint8Array) {
+async function stageFile(path: string, bytes: Uint8Array, flush = false) {
   try {
-    return await prepareFile(path, bytes);
+    return await prepareFile(path, bytes, flush);
   } catch (e) {
     throw writeError(path, e);
   }
 }
 
-async function prepareFile(path: string, bytes: Uint8Array) {
+async function prepareFile(path: string, bytes: Uint8Array, flush: boolean) {
   await mkdir(dirname(path), { recursive: true });
   const before = await stamp(path);
   const mode = before?.mode;
@@ -81,6 +85,7 @@ async function prepareFile(path: string, bytes: Uint8Array) {
   try {
     try {
       await file.writeFile(bytes);
+      if (flush) await file.sync();
       // open() applies the process mask, even when replacing a shared file.
       if (mode !== undefined && process.platform !== 'win32') await file.chmod(mode);
     } finally {
@@ -170,7 +175,183 @@ export async function writeBatch(
   }
 }
 
+// A second writer must not replace a committed journal while its owner is installing it.
+// Publish a complete lock record and reclaim it only when its local process has gone.
+const saving = new Set<string>();
+async function claim(dir: string) {
+  const lock = join(dir, '.mochi-save.lock');
+  const busy = () =>
+    new MochiError('E_BUSY', `Another save is in progress in ${dir}.`, { path: dir });
+  if (saving.has(dir)) throw busy();
+  saving.add(dir);
+  try {
+    const owner = await stageFile(
+      join(dir, '.mochi-owner'),
+      new TextEncoder().encode(String(process.pid)),
+    );
+    try {
+      try {
+        await link(owner.tmp, lock);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        const s = await lstat(lock);
+        if (!s.isFile() || s.size > 16) throw busy();
+        const pid = Number(await readFile(lock, 'utf8'));
+        if (!Number.isSafeInteger(pid) || pid <= 0) throw busy();
+        if (pid !== process.pid) {
+          try {
+            process.kill(pid, 0);
+            throw busy();
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw busy();
+          }
+        }
+        const now = await lstat(lock);
+        if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();
+        await rm(lock);
+        await link(owner.tmp, lock);
+      }
+    } finally {
+      await rm(owner.tmp, { force: true });
+    }
+    return async () => {
+      try {
+        await rm(lock);
+      } finally {
+        saving.delete(dir);
+      }
+    };
+  } catch (e) {
+    saving.delete(dir);
+    throw writeError(dir, e);
+  }
+}
+
+// Project recovery never follows a link to a file outside the chosen folder.
+async function member(dir: string, rel: string) {
+  if (!isProjectFile(rel) && rel !== JOURNAL)
+    throw new MochiError('E_PROJECT_FORMAT', `${rel} is not a file of a Mochi Maker project.`);
+  const path = join(dir, rel);
+  for (const part of [dirname(path), path]) {
+    try {
+      const info = await lstat(part);
+      if (info.isSymbolicLink() || (part === path && !info.isFile()))
+        throw new MochiError('E_PROJECT_FORMAT', `Cannot replace ${part} in the project.`, {
+          path: part,
+        });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+  }
+  return path;
+}
+
+async function install(fs: NodeFileSystem, dir: string, record: Journal) {
+  for (const change of record.files) {
+    const path = await member(dir, change.path);
+    const actual = await currentHash(fs, dir, change.path);
+    if (actual === change.newHash) continue;
+    if (actual !== change.oldHash) throw conflict(path);
+    if (change.text === null) await rm(path);
+    else await writeAtomic(path, new TextEncoder().encode(change.text), true);
+  }
+  await rm(join(dir, JOURNAL));
+}
+
+async function publish(
+  fs: NodeFileSystem,
+  dir: string,
+  files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
+  cleanAssets: boolean,
+) {
+  const marker = await member(dir, JOURNAL);
+  const pending = await readJournal(fs, dir);
+  if (pending) {
+    for (const entry of pending.files) await member(dir, entry.path);
+    await install(fs, dir, pending);
+  }
+  const keep = new Set<string>();
+  const record: Journal = { version: 1, files: [] };
+  const written: string[] = [],
+    removed: string[] = [];
+  for await (const [rel, bytes] of files) {
+    const path = await member(dir, rel);
+    if (keep.has(rel)) throw new MochiError('E_PROJECT_FORMAT', `Duplicate project file: ${rel}`);
+    keep.add(rel);
+    const oldHash = await currentHash(fs, dir, rel),
+      newHash = await sha256Hex(bytes);
+    if (oldHash === newHash) continue;
+    if (rel.startsWith('assets/')) {
+      if (oldHash !== null) throw conflict(path);
+      await writeAtomic(path, bytes, true);
+    } else {
+      if (bytes.length > LIMITS.projectFileBytes)
+        throw tooLarge(path, bytes.length, LIMITS.projectFileBytes);
+      if (oldHash !== null)
+        await access(path, constants.W_OK).catch((e) => {
+          throw writeError(path, e);
+        });
+      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+      record.files.push({ path: rel, oldHash, newHash, text });
+    }
+    written.push(rel);
+  }
+  if (!keep.has(MANIFEST)) throw new MochiError('E_PROJECT_FORMAT', `Missing ${MANIFEST}.`);
+  const folders = ['', ...Object.keys(OBJECT_DIRS)];
+  if (cleanAssets) folders.push('assets');
+  for (const folder of folders) {
+    const entries = await readdir(join(dir, folder)).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return [];
+      throw e;
+    });
+    for (const entry of entries.sort()) {
+      const rel = folder ? folder + '/' + entry : entry;
+      if (keep.has(rel) || !isProjectFile(rel)) continue;
+      await member(dir, rel);
+      const oldHash = await currentHash(fs, dir, rel);
+      if (oldHash === null) continue;
+      record.files.push({ path: rel, oldHash, newHash: null, text: null });
+      removed.push(rel);
+    }
+  }
+  if (record.files.length) {
+    const bytes = new TextEncoder().encode(JSON.stringify(record));
+    const max = LIMITS.projectArchive.maxEntryBytes;
+    if (bytes.length > max) throw tooLarge(marker, bytes.length, max);
+    for (const change of record.files)
+      if ((await currentHash(fs, dir, change.path)) !== change.oldHash)
+        throw conflict(join(dir, change.path));
+    // The rename of the flushed record commits the revision. Never roll back past it.
+    await writeAtomic(marker, bytes, true);
+    try {
+      await install(fs, dir, record);
+    } catch (e) {
+      if (e instanceof MochiError && e.code === 'E_REVISION_MISMATCH') throw e;
+      throw new MochiError(
+        'E_PROJECT_FORMAT',
+        `Saved in ${marker}. Could not finish writing the folder. Reopen it and save again. ${(e as Error).message}`,
+        { path: marker },
+      );
+    }
+  }
+  return { written, removed };
+}
+
 export class NodeFileSystem implements FileSystem {
+  async commitProject(
+    dir: string,
+    files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
+    cleanAssets = false,
+  ) {
+    await this.mkdir(dir);
+    const root = await realpath(dir);
+    const release = await claim(root);
+    try {
+      return await publish(this, root, files, cleanAssets);
+    } finally {
+      await release();
+    }
+  }
   writeBatch = writeBatch;
   async sameFile(a: string, b: string) {
     const left = await stamp(a);

@@ -641,3 +641,16 @@ describe('MCP server', () => {
     expect(lines[2].result.tools.length).toBe(16);
   });
 });
+
+it('tells the bot when it ignored an invalid save journal and protects the folder', async () => {
+  const { tool } = client();
+  const path = join(root, 'journal.mochi');
+  await tool('mochi_project', { action: 'new', path });
+  await writeFile(
+    join(path, '.mochi-save.json'),
+    '{"version":1,"files":[{"path":"../notes.json"}]}',
+  );
+  const opened = await tool('mochi_project', { action: 'open', path });
+  expect(opened.data.warnings[0]).toContain('.mochi-save.json');
+  expect((await tool('mochi_project', { action: 'save' })).error.code).toBe('E_PROJECT_FORMAT');
+});

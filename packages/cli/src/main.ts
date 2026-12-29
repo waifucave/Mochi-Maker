@@ -143,7 +143,10 @@ async function openProject(dir: string) {
 
 async function cmdNew(p: Parsed): Promise<number> {
   const [, dir] = need(p, 2, 'new <dir> [--canvas WxH] [--ppu N] [--origin X,Y]');
-  if (await fs.exists(resolve(dir!, core.MANIFEST)))
+  if (
+    (await fs.exists(resolve(dir!, core.MANIFEST))) ||
+    (await fs.exists(resolve(dir!, core.JOURNAL)))
+  )
     throw new MochiError('E_PROJECT_FORMAT', `${dir} already contains a project.`);
   const [w, h, extra] = (opt(p, 'canvas') ?? '2048x2048').split('x').map(Number);
   const origin = opt(p, 'origin');

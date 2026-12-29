@@ -150,11 +150,18 @@ export class DesktopFiles {
   }
 
   private async load(r: { dir: string | null; name: string; files: Files }): Promise<void> {
-    await this.editor.openFiles(new Map(r.files), r.name);
+    let warning = '';
+    await this.editor.openFiles(new Map(r.files), r.name, (message) => {
+      warning = message;
+    });
     this.dir = r.dir;
     this.key = DesktopFiles.newKey();
     this.saved = this.editor.session.revision;
     this.report();
+    if (warning) {
+      this.editor.emit('message', { level: 'warning', text: warning });
+      return;
+    }
     this.editor.emit('message', {
       level: 'info',
       text: japanesePanel() ? `${r.dir ?? r.name} を開きました。` : `Opened ${r.dir ?? r.name}.`,

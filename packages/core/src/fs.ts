@@ -12,6 +12,11 @@ export interface FileSystem {
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Stage every member before replacing the previous project files. */
   writeBatch?(files: AsyncIterable<[string, Uint8Array]>): Promise<void>;
+  /** Disk writers commit project JSON and stale removals together. Paths here are relative. */
+  commitProject?(
+    dir: string,
+    files: AsyncIterable<[string, Uint8Array]>,
+  ): Promise<{ written: string[]; removed: string[] }>;
   sameFile?(a: string, b: string): Promise<boolean>;
   exists(path: string): Promise<boolean>;
   /** Entry names in a directory; empty if it does not exist. */

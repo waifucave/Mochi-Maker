@@ -23,10 +23,13 @@ import { parseJson, stringifyJson } from './json.js';
 import { OBJECT_SCHEMAS, type DocObject } from './model.js';
 import type { Kind } from './schema.js';
 
+import { MANIFEST, COLLECTION_FILES, OBJECT_DIRS, isProjectFile } from './project-layout.js';
+import { recoveryOverlay } from './journal.js';
+
 export const PROJECT_FORMAT = 'mochi-maker-project';
 export const PROJECT_VERSION = 15;
 export const WRITER = `@mochi-maker/core ${VERSION}`;
-export const MANIFEST = 'mochi-project.json';
+export { MANIFEST, isProjectFile };
 
 /** Files of one project version, as parsed JSON by relative path. Migrations edit it in place. */
 export type ProjectBundle = Map<string, unknown>;
@@ -211,37 +214,6 @@ export const MIGRATIONS: Migration[] = [
   },
 ];
 
-const COLLECTION_FILES: Record<string, { key: string; kinds: Kind[] }> = {
-  'parameters.json': { key: 'parameters', kinds: ['parameter', 'parameterGroup'] },
-  'parts.json': { key: 'parts', kinds: ['part'] },
-  'layers.json': { key: 'layers', kinds: ['layer'] },
-  'glues.json': { key: 'glues', kinds: ['glue'] },
-  'physics.json': { key: 'settings', kinds: ['physicsSetting'] },
-  'motionsync.json': { key: 'settings', kinds: ['motionSyncSetting'] },
-  'sounds.json': { key: 'sounds', kinds: ['sound'] },
-};
-
-const OBJECT_DIRS: Record<string, Kind[]> = {
-  meshes: ['artMesh'],
-  deformers: ['warp', 'rotation'],
-  expressions: ['expression'],
-  motions: ['motion'],
-};
-
-/** Only the files owned by the project belong in a save or its stale-file cleanup. */
-export function isProjectFile(path: string): boolean {
-  if (path === MANIFEST || Object.hasOwn(COLLECTION_FILES, path)) return true;
-  if (/^assets\/sha256-[0-9a-f]{64}\.(png|wav)$/.test(path)) return true;
-  const [dir, name, extra] = path.split('/');
-  return (
-    extra === undefined &&
-    Object.hasOwn(OBJECT_DIRS, dir!) &&
-    !!name &&
-    name.endsWith('.json') &&
-    !name.includes('..')
-  );
-}
-
 /** The text of every project file, by relative path (assets excluded). */
 export function projectFiles(doc: Document): Map<string, string> {
   const files = new Map<string, string>();
@@ -303,6 +275,13 @@ export async function saveProject(
       );
     pending.push([rel, h]);
   }
+  if (fs.commitProject) {
+    async function* members(): AsyncGenerator<[string, Uint8Array]> {
+      for (const [rel, h] of pending) yield [rel, await assets.get(h)];
+      for (const [rel, text] of files) yield [rel, new TextEncoder().encode(text)];
+    }
+    return fs.commitProject(dir, members());
+  }
   // Compare before publishing. A read error must not leave the old manifest pointing at new objects.
   const changed: [string, string][] = [];
   for (const [rel, text] of files) {
@@ -336,10 +315,15 @@ export async function saveProject(
 }
 
 /** One JSON file within its cap; `budget` counts its bytes where they were not counted before. */
-async function readJson(fs: FileSystem, path: string, budget?: Budget): Promise<unknown> {
+async function readJson(
+  fs: FileSystem,
+  path: string,
+  budget?: Budget,
+  replacement?: Uint8Array,
+): Promise<unknown> {
   let text: string;
   try {
-    const bytes = await readCapped(fs, path, LIMITS.projectFileBytes);
+    const bytes = replacement ?? (await readCapped(fs, path, LIMITS.projectFileBytes));
     budget?.take(bytes.length);
     text = new TextDecoder().decode(bytes);
   } catch (e) {
@@ -361,25 +345,39 @@ async function readJson(fs: FileSystem, path: string, budget?: Budget): Promise<
  * sizes summed first, where the file system can tell them, so a folder over a cap is refused
  * before any of it is read.
  */
-export async function readBundle(fs: FileSystem, dir: string): Promise<ProjectBundle> {
+export async function readBundle(
+  fs: FileSystem,
+  dir: string,
+  onWarning: (message: string) => void = (message) => console.warn(message),
+): Promise<ProjectBundle> {
+  const overlay = await recoveryOverlay(fs, dir, onWarning);
   const paths: [key: string, path: string][] = [[MANIFEST, joinPath(dir, MANIFEST)]];
   for (const file of Object.keys(COLLECTION_FILES)) {
     const path = joinPath(dir, file);
-    if (await fs.exists(path)) paths.push([file, path]);
+    if (overlay.has(file) ? overlay.get(file) !== null : await fs.exists(path))
+      paths.push([file, path]);
   }
   let objects = 0;
-  for (const sub of Object.keys(OBJECT_DIRS))
-    for (const name of await fs.list(joinPath(dir, sub)))
+  for (const sub of Object.keys(OBJECT_DIRS)) {
+    const names = new Set(await fs.list(joinPath(dir, sub)));
+    for (const [key, bytes] of overlay) {
+      if (!key.startsWith(sub + '/')) continue;
+      const name = key.slice(sub.length + 1);
+      if (bytes === null) names.delete(name);
+      else names.add(name);
+    }
+    for (const name of [...names].sort())
       if (name.endsWith('.json')) {
         if (++objects > LIMITS.projectFiles)
           throw tooLarge(`The project ${dir}`, objects, LIMITS.projectFiles, 'object files');
         paths.push([`${sub}/${name}`, joinPath(dir, sub, name)]);
       }
+  }
   const what = `The project ${dir}, all its files together,`;
   const sized = new Budget(LIMITS.projectBytes, what);
   if (fs.size)
-    for (const [, path] of paths) {
-      const n = await fs.size(path);
+    for (const [key, path] of paths) {
+      const n = overlay.get(key)?.length ?? (await fs.size(path));
       if (n !== undefined) {
         if (n > LIMITS.projectFileBytes) throw tooLarge(path, n, LIMITS.projectFileBytes);
         sized.take(n);
@@ -387,11 +385,13 @@ export async function readBundle(fs: FileSystem, dir: string): Promise<ProjectBu
     }
   const unsized = fs.size ? undefined : new Budget(LIMITS.projectBytes, what);
   const bundle: ProjectBundle = new Map();
-  for (const [key, path] of paths) bundle.set(key, await readJson(fs, path, unsized));
+  for (const [key, path] of paths)
+    bundle.set(key, await readJson(fs, path, unsized, overlay.get(key) ?? undefined));
   return bundle;
 }
 
 export interface LoadOptions {
+  onWarning?: (message: string) => void;
   migrations?: Migration[];
   currentVersion?: number;
 }
@@ -486,6 +486,6 @@ export async function loadProject(
   dir: string,
   options: LoadOptions = {},
 ): Promise<{ doc: Document; assets: AssetStore }> {
-  const doc = decodeBundle(await readBundle(fs, dir), options);
+  const doc = decodeBundle(await readBundle(fs, dir, options.onWarning), options);
   return { doc, assets: new FolderAssetStore(fs, joinPath(dir, 'assets')) };
 }

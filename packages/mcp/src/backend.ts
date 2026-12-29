@@ -120,6 +120,7 @@ export class ProjectBackend implements Backend {
     delete counts.project;
     return {
       open: true,
+      ...(p.openWarnings.length ? { warnings: p.openWarnings } : {}),
       path: p.dir,
       revision: p.revision,
       dirty: p.dirty,

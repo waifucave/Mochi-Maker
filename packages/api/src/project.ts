@@ -20,6 +20,7 @@ import {
   saveProject,
   searchCommands,
   MANIFEST,
+  JOURNAL,
   type AssetStore,
   type CanvasInit,
   type Features,
@@ -171,6 +172,7 @@ export class Project {
     private readonly fs: FileSystem,
     private readonly author: string,
     savedLog: number,
+    readonly openWarnings: readonly string[] = [],
   ) {
     this.savedLog = savedLog;
     this.savedRevision = session.revision;
@@ -205,7 +207,7 @@ export class Project {
   /** Creates a project folder (which must not hold a project) and returns it open. */
   static async create(dir: string, canvas?: CanvasInit, options: ProjectOptions = {}) {
     const fs = options.fs ?? new NodeFileSystem();
-    if (await fs.exists(`${dir}/${MANIFEST}`))
+    if ((await fs.exists(`${dir}/${MANIFEST}`)) || (await fs.exists(`${dir}/${JOURNAL}`)))
       throw new MochiError('E_PROJECT_FORMAT', `${dir} already contains a project.`);
     const p = new Project(
       Session.create(canvas, { features: options.features }),
@@ -221,7 +223,10 @@ export class Project {
 
   static async open(dir: string, options: ProjectOptions = {}): Promise<Project> {
     const fs = options.fs ?? new NodeFileSystem();
-    const { doc, assets } = await loadProject(fs, dir);
+    const warnings: string[] = [];
+    const { doc, assets } = await loadProject(fs, dir, {
+      onWarning: (message) => warnings.push(message),
+    });
     return new Project(
       Session.open(doc, { features: options.features }),
       assets,
@@ -229,6 +234,7 @@ export class Project {
       fs,
       options.author ?? 'person',
       0,
+      warnings,
     );
   }
 
@@ -243,7 +249,7 @@ export class Project {
     options: ProjectOptions & { date?: string } = {},
   ): Promise<{ project: Project; report: ImportReport; notices: string[] }> {
     const fs = options.fs ?? new NodeFileSystem();
-    if (await fs.exists(`${dir}/${MANIFEST}`))
+    if ((await fs.exists(`${dir}/${MANIFEST}`)) || (await fs.exists(`${dir}/${JOURNAL}`)))
       throw new MochiError('E_PROJECT_FORMAT', `${dir} already contains a project.`);
     const folder = await readModelFolder(fs, model);
     const assets = new MemoryAssetStore();

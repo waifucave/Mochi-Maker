@@ -3,7 +3,7 @@
  * the files of the project's own layout that the new save no longer has are removed, so a saved
  * folder is exactly the project. Other files in the folder are left alone.
  */
-import { readdir, rm, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
@@ -81,17 +81,9 @@ export async function readFolder(
 
 /** Saves a project's files into its folder, removing project files it no longer has. */
 export async function writeProject(dir: string, files: [string, Uint8Array][]): Promise<void> {
-  const keep = new Set(files.map(([p]) => p));
   for (const [p] of files)
     if (!isProjectFile(p)) throw new Error(`${p} is not a file of a Mochi Maker project.`);
-  await writeBatch(files.map(([p, b]): [string, Uint8Array] => [join(dir, p), b]));
-  let existing: string[] = [];
-  try {
-    existing = await walk(dir);
-  } catch {
-    existing = [];
-  }
-  for (const p of existing) if (isProjectFile(p) && !keep.has(p)) await rm(join(dir, p));
+  await new NodeFileSystem().commitProject(dir, files, true);
 }
 
 /** Writes export files into a folder (relative paths only). */

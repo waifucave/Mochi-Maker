@@ -272,9 +272,16 @@ async function openFileList(files: File[]): Promise<void> {
     if (one && one.name.toLowerCase().endsWith('.zip'))
       map = await readZip(one.name, await fileBytes(one), LIMITS.projectArchive);
     else map = await folderBytes(files, LIMITS.projectArchive, 'The project folder');
-    await editor.openFiles(map);
+    let warning = '';
+    await editor.openFiles(map, undefined, (message) => {
+      warning = message;
+    });
     remember(editor.name);
     closeHomeOnOpen();
+    if (warning) {
+      editor.emit('message', { level: 'warning', text: warning });
+      return;
+    }
     editor.emit('message', {
       level: 'info',
       text: japanesePanel() ? `${editor.name} を開きました。` : `Opened ${editor.name}.`,
