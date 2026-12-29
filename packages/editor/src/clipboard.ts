@@ -60,14 +60,25 @@ export class ObjectClipboard {
 
   /** The fragment on the system clipboard, or the last one copied here. */
   private async read(): Promise<Fragment | null> {
+    let text: string;
     try {
-      const text = await navigator.clipboard.readText();
-      const f = JSON.parse(text) as Fragment;
-      if (f?.format === FRAGMENT_FORMAT) return f;
+      text = await navigator.clipboard.readText();
     } catch {
-      // No access, or not a fragment: the copy kept here.
+      return this.fragment;
     }
-    return this.fragment;
+    try {
+      const f = JSON.parse(text) as Fragment;
+      if (
+        f?.format === FRAGMENT_FORMAT &&
+        f.version === 1 &&
+        Array.isArray(f.roots) &&
+        Array.isArray(f.objects)
+      )
+        return f;
+    } catch {
+      // The clipboard is readable, but the person has copied something else.
+    }
+    return null;
   }
 
   /**

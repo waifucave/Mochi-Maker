@@ -324,7 +324,7 @@ Ctrl+C copies the selected ArtMeshes and deformers with everything below them (a
 child deformers and the meshes in them), their keyforms, bindings, blend shapes, masks and layers'
 images, as a fragment (`clipboard.copy`). It goes to the system clipboard as JSON, so another
 project in another tab can paste it, and stays in the tab for when the browser does not let the
-page read the clipboard. Ctrl+V pastes it (`clipboard.paste`): into the selected part; into the
+page read the clipboard. Unrelated or incomplete clipboard text does not paste an earlier copy. Ctrl+V pastes it (`clipboard.paste`): into the selected part; into the
 selected deformer, in place (the copies at the top are reparented with conversion, so they stay
 where they were on the canvas); next to a selected mesh. Copies get new export IDs where theirs
 are taken, parameters bind by ID, and whatever could not be bound (a parameter, a deformer, a
