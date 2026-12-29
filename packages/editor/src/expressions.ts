@@ -82,7 +82,9 @@ export class ExpressionPalette {
     if (entries.length === 0)
       this.editor.emit('message', {
         level: 'warning',
-        text: 'The pose is at the defaults: the new expression is empty. Move the parameters, then Record.',
+        text: tr(
+          'The pose is at the defaults: the new expression is empty. Move the parameters, then Record.',
+        ),
       });
     const used = new Set(this.list.map((e) => e.name));
     let n = this.list.length + 1;
@@ -257,7 +259,7 @@ export class ExpressionPalette {
         type: 'number',
         min: '0',
         step: '0.1',
-        placeholder: 'default',
+        placeholder: tr('default'),
         value: e[key] === null ? '' : String(e[key]),
         on: {
           change: (ev) => {
@@ -273,10 +275,10 @@ export class ExpressionPalette {
       });
     return h(
       'div.section',
-      h('label.field', h('span', 'Name'), name),
+      h('label.field', h('span', tr('Name')), name),
       h(
         'label.field',
-        h('span', 'Fade in / out (s)'),
+        h('span', tr('Fade in / out (s)')),
         h('span.field-input', fade('fadeIn'), fade('fadeOut')),
       ),
       h(
@@ -343,7 +345,7 @@ export class ExpressionPalette {
               'td',
               h(
                 'button.step',
-                { title: 'Remove', on: { click: () => this.set(e, (en) => en.splice(i, 1)) } },
+                { title: tr('Remove'), on: { click: () => this.set(e, (en) => en.splice(i, 1)) } },
                 '×',
               ),
             ),
@@ -370,11 +372,13 @@ export class ExpressionPalette {
               ),
           },
         },
-        '+ Value',
+        tr('+ Value'),
       ),
       h(
         'div.hint',
-        'Set replaces a parameter’s value, Add adds to it, Multiply scales it. Exported as an .exp3.json file listed in the model settings.',
+        tr(
+          'Set replaces a parameter’s value, Add adds to it, Multiply scales it. Exported as an .exp3.json file listed in the model settings.',
+        ),
       ),
     );
   }

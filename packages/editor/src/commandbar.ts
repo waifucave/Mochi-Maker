@@ -2,6 +2,7 @@
  * The command bar (design 3.10): every command and operation by name, searchable, with its
  * documentation and typed arguments as JSON. What runs here is exactly what the agent API runs.
  */
+import { panelText } from './panel-text.js';
 import { runItems, type CommandDescription } from '@mochi-maker/core';
 import { OPERATIONS } from '@mochi-maker/export';
 import type { Editor } from './editor.js';
@@ -11,7 +12,7 @@ import { fill, h } from './dom.js';
 export class CommandBar {
   readonly el = h('div.commandbar', { hidden: true, dataset: { testid: 'command-bar' } });
   private readonly input = h('input.cmd-search', {
-    placeholder: 'Search commands: name, area or words from the docs',
+    placeholder: panelText('Search commands: name, area or words from the docs'),
     dataset: { testid: 'command-search' },
   });
   private readonly list = h('div.cmd-list');
@@ -137,10 +138,10 @@ export class CommandBar {
         h(
           'button.primary',
           { dataset: { testid: 'command-run' }, on: { click: () => void run(false) } },
-          'Run',
+          panelText('Run'),
         ),
-        h('button', { on: { click: () => void run(true) } }, 'Dry run'),
-        h('button', { on: { click: () => this.close() } }, 'Close'),
+        h('button', { on: { click: () => void run(true) } }, panelText('Dry run')),
+        h('button', { on: { click: () => this.close() } }, panelText('Close')),
       ),
       out,
     );

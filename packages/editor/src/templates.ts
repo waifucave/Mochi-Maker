@@ -157,7 +157,7 @@ export class TemplatePalette {
                 h(
                   'button.menu-button',
                   {
-                    title: 'Template menu',
+                    title: tr('Template menu'),
                     dataset: { testid: `template-menu-${t.name}` },
                     on: { click: (e) => this.menu(e as MouseEvent, t) },
                   },
@@ -171,15 +171,15 @@ export class TemplatePalette {
 
   private menu(e: MouseEvent, t: AnimationTemplate): void {
     popupMenu(e, [
-      { label: 'Rename…', testid: 'template-rename', run: () => void this.rename(t) },
+      { label: tr('Rename…'), testid: 'template-rename', run: () => void this.rename(t) },
       {
-        label: 'Export…',
+        label: tr('Export…'),
         testid: 'template-export',
         run: () => this.download([t], t.name),
       },
       null,
       {
-        label: 'Delete',
+        label: tr('Delete'),
         testid: 'template-delete',
         run: () =>
           void this.editor.transact(`Delete template “${t.name}”`, [
@@ -217,7 +217,9 @@ export class TemplatePalette {
         matched.length ? h('div.hint', `Inserted: ${matched.join(', ')}.`) : null,
         h(
           'div.hint',
-          'Templates match parameters by ID; the standard parameter IDs make them work across models.',
+          tr(
+            'Templates match parameters by ID; the standard parameter IDs make them work across models.',
+          ),
         ),
         h(
           'div.buttons',
@@ -233,7 +235,7 @@ export class TemplatePalette {
                     },
                   },
                 },
-                'Insert the rest',
+                tr('Insert the rest'),
               )
             : null,
           h('button', { on: { click: () => d.close() } }, matched.length ? 'Cancel' : 'Close'),
@@ -269,9 +271,9 @@ export class TemplatePalette {
     const d = dialog(
       'New Template',
       [
-        h('label.field', h('span', 'Name'), name),
-        h('label.field', h('span', 'From (s)'), from),
-        h('label.field', h('span', 'To (s)'), to),
+        h('label.field', h('span', tr('Name')), name),
+        h('label.field', h('span', tr('From (s)')), from),
+        h('label.field', h('span', tr('To (s)')), to),
         params.length
           ? h(
               'label.toggle',
@@ -281,7 +283,9 @@ export class TemplatePalette {
           : null,
         h(
           'div.hint',
-          'The parameter keys in the range, with their interpolations. Part-opacity and model curves are not taken.',
+          tr(
+            'The parameter keys in the range, with their interpolations. Part-opacity and model curves are not taken.',
+          ),
         ),
         message,
         h(
@@ -312,9 +316,9 @@ export class TemplatePalette {
                 },
               },
             },
-            'Create',
+            tr('Create'),
           ),
-          h('button', { on: { click: () => d.close() } }, 'Cancel'),
+          h('button', { on: { click: () => d.close() } }, tr('Cancel')),
         ),
       ],
       { testid: 'template-new-dialog' },
@@ -323,7 +327,7 @@ export class TemplatePalette {
   }
 
   private async rename(t: AnimationTemplate): Promise<void> {
-    const next = await askText('Rename template', 'Template name', t.name);
+    const next = await askText(tr('Rename template'), tr('Template name'), t.name);
     if (!next || next === t.name) return;
     this.editor.transact('Rename template', [
       { name: 'template.rename', args: { name: t.name, newName: next } },

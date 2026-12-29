@@ -285,9 +285,9 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
       recent.length
         ? h(
             'div.facts',
-            'Recently opened: ',
+            tr('Recently opened: '),
             recent.slice(0, 8).join(', '),
-            ' (browsers keep no paths: open them again from their folder).',
+            tr(' (browsers keep no paths: open them again from their folder).'),
           )
         : null,
       disk ? projects : null,
@@ -334,7 +334,7 @@ export function homeDialog(settings: SettingsStore, actions: HomeActions): Dialo
 export function shortcutsDialog(keymap: Keymap): Dialog {
   const start = keymap.snapshot();
   const search = h('input.cmd-search', {
-    placeholder: 'Search by command or key (several words narrow it)',
+    placeholder: tr('Search by command or key (several words narrow it)'),
     dataset: { testid: 'shortcut-search' },
   });
   const list = h('div.shortcut-list');
@@ -359,7 +359,7 @@ export function shortcutsDialog(keymap: Keymap): Dialog {
           'span.name',
           a.label,
           a.context ? h('span.context', ` · in ${a.context}`) : null,
-          changed ? h('span.changed', ' (changed)') : null,
+          changed ? h('span.changed', tr(' (changed)')) : null,
         ),
         h(
           'span.keys',
@@ -381,7 +381,7 @@ export function shortcutsDialog(keymap: Keymap): Dialog {
               h(
                 'span.remove',
                 {
-                  title: 'Remove this key',
+                  title: tr('Remove this key'),
                   on: {
                     click: (e) => {
                       e.stopPropagation();
@@ -400,7 +400,7 @@ export function shortcutsDialog(keymap: Keymap): Dialog {
           h(
             'button.key.add',
             {
-              title: 'Add a key',
+              title: tr('Add a key'),
               dataset: { testid: `add-key-${a.id}` },
               on: { click: () => ((capturing = { id: a.id, index: keys.length }), render()) },
             },
@@ -429,7 +429,9 @@ export function shortcutsDialog(keymap: Keymap): Dialog {
         keymap.mac
           ? 'On macOS, Ctrl in a shortcut means ⌘ Command (Environment Settings can make it Control). '
           : '',
-        'The number keys above the letters and the keypad numbers are different keys. New default keys of later versions appear by themselves; your changes stay.',
+        tr(
+          'The number keys above the letters and the keypad numbers are different keys. New default keys of later versions appear by themselves; your changes stay.',
+        ),
       ),
       search,
       message,
@@ -454,17 +456,17 @@ export function shortcutsDialog(keymap: Keymap): Dialog {
               },
             },
           },
-          'Export…',
+          tr('Export…'),
         ),
-        h('button', { on: { click: () => file.click() } }, 'Import…'),
-        h('button', { on: { click: () => (keymap.restore(start), render()) } }, 'Restore'),
+        h('button', { on: { click: () => file.click() } }, tr('Import…')),
+        h('button', { on: { click: () => (keymap.restore(start), render()) } }, tr('Restore')),
         h(
           'button',
           {
             dataset: { testid: 'shortcuts-reset' },
             on: { click: () => (keymap.resetAll(), render()) },
           },
-          'Reset to defaults',
+          tr('Reset to defaults'),
         ),
         file,
       ),
@@ -567,7 +569,7 @@ export function settingsDialog(settings: SettingsStore): Dialog {
       );
     fill(
       body,
-      h('h3', 'Window'),
+      h('h3', tr('Window')),
       check('autoSwitchWorkspace', 'Selecting a view tab switches to its workspace'),
       check('homeAtStartup', 'Show Home at startup'),
       check('homeClosesOnOpen', 'Close Home when a file opens'),
@@ -576,7 +578,7 @@ export function settingsDialog(settings: SettingsStore): Dialog {
         'Export For Runtime',
         'Export Embedded File',
       ]),
-      h('h3', 'Editing'),
+      h('h3', tr('Editing')),
       check('doubleClickMeshEdit', 'Double-click an ArtMesh to edit its mesh'),
       check('ancestorMenu', 'Right-click menus list the parent deformers'),
       check('lockLocksInspector', 'Locking an object also locks its Inspector fields'),
@@ -589,15 +591,19 @@ export function settingsDialog(settings: SettingsStore): Dialog {
       num('cornerReach', 'Transform box corner reach (px)'),
       num('rotationStep', 'Shift+drag rotation step (°)'),
       check('tips', 'Show tips at the point of action'),
-      h('h3', 'Keys'),
+      h('h3', tr('Keys')),
       choice('macCtrl', 'On macOS, Ctrl in shortcuts means', ['command', 'control']),
-      h('h3', 'Features'),
-      h('div.hint', 'Off by default in this build. Projects that hold them open either way.'),
+      h('h3', tr('Features')),
+      h('div.hint', tr('Off by default in this build. Projects that hold them open either way.')),
       check('featureGlue', 'Glue authoring'),
       check('featureBlendShapes', 'Blend-shape authoring'),
       h(
         'div.buttons',
-        h('button', { on: { click: () => (settings.reset(), render()) } }, 'Reset all settings'),
+        h(
+          'button',
+          { on: { click: () => (settings.reset(), render()) } },
+          tr('Reset all settings'),
+        ),
       ),
     );
   };
@@ -621,12 +627,12 @@ export function workspaceDialog(dock: Dock): Dialog {
           name,
           h(
             'button',
-            { title: 'Up', on: { click: () => (dock.moveWorkspace(w.id, -1), render()) } },
+            { title: tr('Up'), on: { click: () => (dock.moveWorkspace(w.id, -1), render()) } },
             '↑',
           ),
           h(
             'button',
-            { title: 'Down', on: { click: () => (dock.moveWorkspace(w.id, 1), render()) } },
+            { title: tr('Down'), on: { click: () => (dock.moveWorkspace(w.id, 1), render()) } },
             '↓',
           ),
           (['modeling', 'animation'] as const).map((k) =>
@@ -647,11 +653,11 @@ export function workspaceDialog(dock: Dock): Dialog {
             ),
           ),
           w.builtIn
-            ? h('span.extra', 'preset')
+            ? h('span.extra', tr('preset'))
             : h(
                 'button.danger',
                 { on: { click: () => (dock.deleteWorkspace(w.id), render()) } },
-                'Delete',
+                tr('Delete'),
               ),
         );
       }),
@@ -668,7 +674,7 @@ export function workspaceDialog(dock: Dock): Dialog {
               },
             },
           },
-          'Add (from the current layout)',
+          tr('Add (from the current layout)'),
         ),
       ),
     );
@@ -767,7 +773,7 @@ export function autoMeshDialog(editor: Editor, tips: Tips): Dialog {
   const d = dialog(
     'Automatic Mesh',
     [
-      field('Preset', presetSel),
+      field(tr('Preset'), presetSel),
       row('spacing', 'Vertex spacing (px)', 'Distance between vertices inside the outline', 1),
       row('margin', 'Margin (px)', 'How far the outline keeps outside the art', 1),
       row('tolerance', 'Outline tolerance (px)', 'How much the outline is simplified', 0.5),
@@ -781,21 +787,23 @@ export function autoMeshDialog(editor: Editor, tips: Tips): Dialog {
       status,
       h(
         'div.hint',
-        'Press Enter in any field to mesh the selection. The canvas stays usable: select other ArtMeshes and mesh them too.',
+        tr(
+          'Press Enter in any field to mesh the selection. The canvas stays usable: select other ArtMeshes and mesh them too.',
+        ),
       ),
       h(
         'div.buttons',
         h(
           'button.primary',
           { dataset: { testid: 'automesh-apply' }, on: { click: () => void apply() } },
-          'Apply',
+          tr('Apply'),
         ),
         h(
           'button',
           {
             on: {
               click: async () => {
-                const name = await askText('Save preset', 'Name of the preset');
+                const name = await askText(tr('Save preset'), tr('Name of the preset'));
                 if (!name) return;
                 userPresets[name] = { ...values };
                 store.set('mochi-maker.meshPresets', userPresets);
@@ -803,7 +811,7 @@ export function autoMeshDialog(editor: Editor, tips: Tips): Dialog {
               },
             },
           },
-          'Save preset…',
+          tr('Save preset…'),
         ),
       ),
     ],
@@ -847,7 +855,7 @@ export function createDeformerDialog(
   const name = h('input', { value: '' });
   const part = h(
     'select',
-    h('option', { value: '' }, 'none'),
+    h('option', { value: '' }, tr('none')),
     v
       .ofKind('part')
       .map((p) =>
@@ -861,13 +869,13 @@ export function createDeformerDialog(
   const place = h(
     'select',
     { dataset: { testid: 'deformer-place' } },
-    h('option', { value: 'parent' }, 'Parent of the selection'),
-    h('option', { value: 'child' }, 'Child of the selected deformer'),
-    h('option', { value: 'under' }, 'Under the deformer:'),
+    h('option', { value: 'parent' }, tr('Parent of the selection')),
+    h('option', { value: 'child' }, tr('Child of the selected deformer')),
+    h('option', { value: 'under' }, tr('Under the deformer:')),
   );
   const under = h(
     'select',
-    h('option', { value: '' }, 'none (canvas)'),
+    h('option', { value: '' }, tr('none (canvas)')),
     v.project().deformerOrder.map((u) => h('option', { value: u }, label(v.get(u)))),
   );
   const rows = h('input', {
@@ -886,8 +894,8 @@ export function createDeformerDialog(
   });
   const sizing = h(
     'select',
-    h('option', { value: 'keyforms' }, 'Fit around every keyform of the contents'),
-    h('option', { value: 'pose' }, 'Fit around the selection at this pose'),
+    h('option', { value: 'keyforms' }, tr('Fit around every keyform of the contents')),
+    h('option', { value: 'pose' }, tr('Fit around the selection at this pose')),
   );
   const margin = h('input', { type: 'number', value: '10', min: '0', step: '1' });
   const sequential = h('input', { type: 'checkbox' });
@@ -992,26 +1000,26 @@ export function createDeformerDialog(
     kind === 'warp' ? 'Create Warp Deformer' : 'Create Rotation Deformer',
     [
       field('ID', id),
-      field('Name', name),
-      field('Part', part),
-      field('Place', place),
-      field('Deformer', under),
+      field(tr('Name'), name),
+      field(tr('Part'), part),
+      field(tr('Place'), place),
+      field(tr('Deformer'), under),
       kind === 'warp'
         ? [
-            field('Grid rows', rows, 'Divisions of the deformation grid'),
-            field('Grid columns', cols),
+            field(tr('Grid rows'), rows, 'Divisions of the deformation grid'),
+            field(tr('Grid columns'), cols),
             field('Size', sizing),
-            field('Margin (%)', margin),
+            field(tr('Margin (%)'), margin),
           ]
         : field('Size', sizing),
-      h('label.toggle.block', sequential, 'Sequential: keep this dialog open to make several'),
+      h('label.toggle.block', sequential, tr('Sequential: keep this dialog open to make several')),
       msg,
       h(
         'div.buttons',
         h(
           'button.primary',
           { dataset: { testid: 'deformer-create' }, on: { click: () => void create() } },
-          'Create',
+          tr('Create'),
         ),
         h('button', { on: { click: () => d.close() } }, tr('Cancel')),
       ),
@@ -1024,7 +1032,7 @@ export function createDeformerDialog(
 // ---------------------------------------------------------------- parameters
 
 export function createParameterDialog(editor: Editor, tips: Tips): Dialog {
-  const name = h('input', { placeholder: 'Angle X', dataset: { testid: 'param-name' } });
+  const name = h('input', { placeholder: tr('Angle X'), dataset: { testid: 'param-name' } });
   const id = h('input', { placeholder: 'ParamAngleX', dataset: { testid: 'param-id' } });
   const min = h('input', { type: 'number', value: '-30', dataset: { testid: 'param-min' } });
   const def = h('input', { type: 'number', value: '0', dataset: { testid: 'param-default' } });
@@ -1037,7 +1045,7 @@ export function createParameterDialog(editor: Editor, tips: Tips): Dialog {
   const standard = h(
     'select',
     { dataset: { testid: 'param-standard' } },
-    h('option', { value: '' }, 'Custom (type an ID)'),
+    h('option', { value: '' }, tr('Custom (type an ID)')),
     STANDARD_SECTIONS.map((sec) =>
       h(
         'optgroup',
@@ -1121,24 +1129,26 @@ export function createParameterDialog(editor: Editor, tips: Tips): Dialog {
   const d = dialog(
     'New Parameter',
     [
-      field('Standard', standard),
+      field(tr('Standard'), standard),
       meaning,
-      field('Name', name),
+      field(tr('Name'), name),
       field('ID', id),
-      field('Minimum', min),
-      field('Default', def),
-      field('Maximum', max),
+      field(tr('Minimum'), min),
+      field(tr('Default'), def),
+      field(tr('Maximum'), max),
       note,
       groupRow,
-      h('label.toggle.block', loop, 'Loops (the ends meet, as for a full turn)'),
+      h('label.toggle.block', loop, tr('Loops (the ends meet, as for a full turn)')),
       // Blend-shape parameters only where blend-shape authoring is on in this build.
       editor.features.blendShapes
-        ? h('label.toggle.block', blend, 'Blend Shape (its keys add a shape on top)')
+        ? h('label.toggle.block', blend, tr('Blend Shape (its keys add a shape on top)'))
         : null,
       warn,
       h(
         'div.hint',
-        'Pick a standard parameter to fill in its ID and range: apps, motions and face tracking find parameters by these IDs.',
+        tr(
+          'Pick a standard parameter to fill in its ID and range: apps, motions and face tracking find parameters by these IDs.',
+        ),
       ),
       h(
         'div.buttons',
@@ -1189,7 +1199,7 @@ export function createParameterDialog(editor: Editor, tips: Tips): Dialog {
               },
             },
           },
-          'Create',
+          tr('Create'),
         ),
       ),
     ],
@@ -1202,13 +1212,13 @@ export function createParameterDialog(editor: Editor, tips: Tips): Dialog {
 /** New Parameter Group: a folder of the Parameter palette, standard IDs offered. */
 export function createParameterGroupDialog(editor: Editor): Dialog {
   const used = new Set(editor.view.ofKind('parameterGroup').map((x) => x.exportId));
-  const name = h('input', { placeholder: 'Face', dataset: { testid: 'group-name' } });
+  const name = h('input', { placeholder: tr('Face'), dataset: { testid: 'group-name' } });
   const id = h('input', { placeholder: 'ParamGroupFace', dataset: { testid: 'group-id' } });
   const warn = h('div.refusal', { dataset: { testid: 'group-warning' } });
   const standard = h(
     'select',
     { dataset: { testid: 'group-standard' } },
-    h('option', { value: '' }, 'Custom (type an ID)'),
+    h('option', { value: '' }, tr('Custom (type an ID)')),
     STANDARD_PARAMETER_GROUPS.map((g) =>
       h(
         'option',
@@ -1236,8 +1246,8 @@ export function createParameterGroupDialog(editor: Editor): Dialog {
   const d = dialog(
     'New Parameter Group',
     [
-      field('Standard', standard),
-      field('Name', name),
+      field(tr('Standard'), standard),
+      field(tr('Name'), name),
       field('ID', id),
       warn,
       h(
@@ -1261,7 +1271,7 @@ export function createParameterGroupDialog(editor: Editor): Dialog {
               },
             },
           },
-          'Create',
+          tr('Create'),
         ),
       ),
     ],
@@ -1278,7 +1288,7 @@ export function keysDialog(editor: Editor, uid: Uid): Dialog {
     value: p.keys.map((k) => round(k, 4)).join(', '),
     dataset: { testid: 'keys-input' },
   });
-  const scale = h('div.key-scale', { title: 'Click to add a key here' });
+  const scale = h('div.key-scale', { title: tr('Click to add a key here') });
   const render = () => {
     const ks = parse();
     fill(
@@ -1306,7 +1316,7 @@ export function keysDialog(editor: Editor, uid: Uid): Dialog {
   const d = dialog(
     `Keys of ${p.name || p.exportId}`,
     [
-      field('Keys', keys, 'Values separated by commas'),
+      field(tr('Keys'), keys, 'Values separated by commas'),
       h('div.key-scale-wrap', h('span', round(p.min)), scale, h('span', round(p.max))),
       h(
         'div.buttons',
@@ -1356,9 +1366,9 @@ export function atlasDialog(editor: Editor): Dialog {
       h(
         'div.facts',
         `Mochi Maker packs the atlas for you on every export: ${meshes} ArtMesh(es) over ${layers} layer(s). `,
-        'Pages are square, the safe choice for every app. Press T on the canvas to see them.',
+        tr('Pages are square, the safe choice for every app. Press T on the canvas to see them.'),
       ),
-      field('Page size', size),
+      field(tr('Page size'), size),
       h(
         'div.buttons',
         h(

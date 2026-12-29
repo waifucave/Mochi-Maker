@@ -13,6 +13,7 @@
  * Every change is one command (`motionSync.addSetting`, `updateSetting`, `removeSetting`), so it
  * undoes in one step and agents can do the same.
  */
+import { panelText } from './panel-text.js';
 import type { MotionSyncSetting, Uid } from '@mochi-maker/core';
 import { dialog, type Dialog } from './dialogs.js';
 import { fill, h } from './dom.js';
@@ -132,7 +133,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
             },
           },
         },
-        'Add setting',
+        panelText('Add setting'),
       ),
       h(
         'button',
@@ -144,11 +145,11 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
               s && run('Remove motion-sync setting', 'motionSync.removeSetting', { target: s.uid }),
           },
         },
-        'Remove',
+        panelText('Remove'),
       ),
     );
     if (!s) {
-      fill(body, head, list, h('div.empty', 'No motion-sync settings yet.'));
+      fill(body, head, list, h('div.empty', panelText('No motion-sync settings yet.')));
       return;
     }
     const field = (label: string, input: Node) => h('label.field', h('span', label), input);
@@ -165,7 +166,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
         h(
           'div.row',
           h('span.name', pIds[k]!),
-          h('span.extra', 'damper'),
+          h('span.extra', panelText('damper')),
           num(p.damper, `ms-damper-${pIds[k]}`, (n) =>
             update(s, {
               parameters: s.parameters.map((q, j) => ({
@@ -174,7 +175,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
               })),
             }),
           ),
-          h('span.extra', 'smooth %'),
+          h('span.extra', panelText('smooth %')),
           num(
             p.smooth,
             `ms-smooth-${pIds[k]}`,
@@ -190,7 +191,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
           h(
             'button',
             {
-              title: 'Stop driving this parameter',
+              title: panelText('Stop driving this parameter'),
               on: {
                 click: () =>
                   update(
@@ -221,7 +222,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
           },
         },
       },
-      h('option', { value: '' }, 'Drive another parameter…'),
+      h('option', { value: '' }, panelText('Drive another parameter…')),
       params
         .filter((p) => !s.parameters.some((q) => q.parameter === p.uid))
         .map((p) => h('option', { value: p.uid }, p.exportId)),
@@ -231,9 +232,9 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
       { dataset: { testid: 'ms-shapes' } },
       h(
         'tr',
-        h('th', 'Element'),
-        h('th', 'On'),
-        h('th', 'Scale'),
+        h('th', panelText('Element')),
+        h('th', panelText('On')),
+        h('th', panelText('Scale')),
         pIds.map((id) => h('th', id)),
         h('th', ''),
       ),
@@ -283,7 +284,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
               'button',
               {
                 dataset: { testid: `ms-from-pose-${el.id}` },
-                title: "Take this element's shape from the editor's pose",
+                title: panelText("Take this element's shape from the editor's pose"),
                 on: {
                   click: () =>
                     update(
@@ -297,12 +298,12 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
                     ),
                 },
               },
-              'From pose',
+              panelText('From pose'),
             ),
             h(
               'button',
               {
-                title: "Show this element's shape on the model",
+                title: panelText("Show this element's shape on the model"),
                 on: {
                   click: () => {
                     for (const [k, p] of s.parameters.entries())
@@ -311,7 +312,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
                   },
                 },
               },
-              'Pose',
+              panelText('Pose'),
             ),
           ),
         ),
@@ -332,10 +333,10 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
       body,
       head,
       list,
-      h('h3', 'Setting'),
-      field('Name', nameInput),
+      h('h3', panelText('Setting')),
+      field(panelText('Name'), nameInput),
       field(
-        'Use case',
+        panelText('Use case'),
         h('input', {
           type: 'text',
           value: s.useCase,
@@ -343,7 +344,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
         }),
       ),
       field(
-        'Sample rate (ticks/s)',
+        panelText('Sample rate (ticks/s)'),
         num(
           s.sampleRate,
           'ms-rate',
@@ -352,7 +353,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
         ),
       ),
       field(
-        'Smoothing (1–100)',
+        panelText('Smoothing (1–100)'),
         num(
           s.smoothing,
           'ms-smoothing',
@@ -361,7 +362,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
         ),
       ),
       field(
-        'Blend ratio (0–1)',
+        panelText('Blend ratio (0–1)'),
         num(
           s.blendRatio,
           'ms-blend',
@@ -370,10 +371,10 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
           "0: the likeliest element's shape; 1: the shapes blended by weight",
         ),
       ),
-      h('h3', 'Driven parameters'),
+      h('h3', panelText('Driven parameters')),
       driven,
       addParam,
-      h('h3', 'Elements and their shapes'),
+      h('h3', panelText('Elements and their shapes')),
       h(
         'p.hint',
         { dataset: { testid: 'ms-shapes-hint' } },
@@ -382,7 +383,7 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
           'sliders and take it with «From pose», or type the values.',
       ),
       grid,
-      h('h3', 'Preview'),
+      h('h3', panelText('Preview')),
       h(
         'p.dim',
         { dataset: { testid: 'ms-preview-note' } },
@@ -392,14 +393,14 @@ export function motionSyncDialog(editor: Editor, viewport: Viewport): Dialog {
       ),
       h(
         'div.buttons',
-        h('label.button', 'Play a WAV file…', wav),
+        h('label.button', panelText('Play a WAV file…'), wav),
         h(
           'button',
           {
             dataset: { testid: 'ms-stop' },
             on: { click: () => (stopPreview(), (status.textContent = 'Stopped.')) },
           },
-          'Stop',
+          panelText('Stop'),
         ),
       ),
       meter,

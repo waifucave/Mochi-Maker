@@ -7,6 +7,7 @@
  * loads models from files only, so the preview goes through the .moc3 bytes; the timings of every
  * step are kept for `window.mochi.stats()`.
  */
+import { panelText } from './panel-text.js';
 import {
   MochiView,
   writeMoc,
@@ -1942,7 +1943,10 @@ export class Viewport {
     if (parent !== null) {
       const f = this.forwardMap(parent);
       if (!f) {
-        this.editor.emit('message', { level: 'error', text: 'The preview is not ready yet.' });
+        this.editor.emit('message', {
+          level: 'error',
+          text: panelText('The preview is not ready yet.'),
+        });
         return null;
       }
       canvas0 = Float64Array.from(f(local0).points);
@@ -2101,7 +2105,10 @@ export class Viewport {
     const uid = sel?.uid ?? this.meshAt(base.x0, base.y0);
     const mesh = uid ? this.editor.view.get(uid) : undefined;
     if (mesh?.kind !== 'artMesh') {
-      this.editor.emit('message', { level: 'error', text: 'Select an ArtMesh to deform.' });
+      this.editor.emit('message', {
+        level: 'error',
+        text: panelText('Select an ArtMesh to deform.'),
+      });
       return;
     }
     const pts = this.meshScreen(mesh.uid);
@@ -2177,12 +2184,15 @@ export class Viewport {
     if (!mesh) {
       this.editor.emit('message', {
         level: 'error',
-        text: 'Select the ArtMesh to mesh along the strokes.',
+        text: panelText('Select the ArtMesh to mesh along the strokes.'),
       });
       return false;
     }
     if (this.strokes.length === 0) {
-      this.editor.emit('message', { level: 'error', text: 'Draw strokes over the layer first.' });
+      this.editor.emit('message', {
+        level: 'error',
+        text: panelText('Draw strokes over the layer first.'),
+      });
       return false;
     }
     const strokes = this.strokes
@@ -2469,7 +2479,9 @@ export class Viewport {
     if (targets.length === 0) {
       this.editor.emit('message', {
         level: 'error',
-        text: 'Select the ArtMeshes or warp deformers to deform, then draw the path over them.',
+        text: panelText(
+          'Select the ArtMeshes or warp deformers to deform, then draw the path over them.',
+        ),
       });
       return;
     }
@@ -2674,7 +2686,9 @@ export class Viewport {
     if (params.size === 0) {
       this.editor.emit('message', {
         level: 'warning',
-        text: 'The path’s objects are bound to no parameter, so dragging the path records nothing.',
+        text: panelText(
+          'The path’s objects are bound to no parameter, so dragging the path records nothing.',
+        ),
       });
       pe.path.points = pe.before;
       this.drawOverlay();
@@ -3373,14 +3387,17 @@ export class Viewport {
     if (!mesh) {
       this.editor.emit('message', {
         level: 'error',
-        text: 'Select an ArtMesh to add vertices to.',
+        text: panelText('Select an ArtMesh to add vertices to.'),
       });
       return;
     }
     const r = this.overlay.getBoundingClientRect();
     const point = this.screenToUv(mesh, [clientX - r.left, clientY - r.top], false);
     if (!point) {
-      this.editor.emit('message', { level: 'error', text: 'Click inside the edited ArtMesh.' });
+      this.editor.emit('message', {
+        level: 'error',
+        text: panelText('Click inside the edited ArtMesh.'),
+      });
       return;
     }
     const points = [point];

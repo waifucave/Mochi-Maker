@@ -242,6 +242,40 @@ describe('the panel layout', () => {
       });
     }
 
+  it('opens every panel palette by its stable identifier under Japanese labels', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { locale: 'ja-JP', colorScheme: 'dark' });
+    for (const id of [
+      'parts',
+      'deformer',
+      'drawOrder',
+      'parameter',
+      'expression',
+      'inspector',
+      'toolDetails',
+      'timeline',
+      'scene',
+      'template',
+      'art',
+      'preview',
+      'project',
+      'history',
+      'validation',
+      'log',
+    ]) {
+      await p.evaluate((id) => window.mochiEditor.dock.show(id), id);
+      await p.waitForSelector(`[data-palette="${id}"]`);
+      const tab = p.locator('.card [role="tab"][aria-selected="true"]');
+      expect(await tab.textContent(), id).toMatch(/[ぁ-んァ-ン一-龠]/);
+      if (process.env.MOCHI_PANEL_PICTURES) {
+        await p.screenshot({
+          path: `${process.env.MOCHI_PANEL_PICTURES}/panel-ja-JP-palette-${id}.png`,
+        });
+      }
+    }
+    await p.close();
+  }, 60000);
+
   it('keeps Remove within the expression card and all physics fields within the side card', async (t) => {
     if (!browser) return t.skip();
     const p = await open(1280);

@@ -3,6 +3,7 @@
  * tokens with scopes, the connected agents, and the band over the viewport that shows them while
  * they are connected, with Pause and Disconnect.
  */
+import { panelText } from './panel-text.js';
 import { round, type Editor } from './editor.js';
 import { fill, h } from './dom.js';
 import { DEFAULT_BRIDGE, type BridgeHost } from './host.js';
@@ -82,7 +83,7 @@ export class AgentAccess {
                   },
                 },
               },
-              'Connect',
+              panelText('Connect'),
             ),
           )
         : h(
@@ -90,7 +91,7 @@ export class AgentAccess {
             h(
               'button',
               { dataset: { testid: 'bridge-disconnect' }, on: { click: () => host.disconnect() } },
-              'Disconnect',
+              panelText('Disconnect'),
             ),
           );
     const code = h('input.code', {
@@ -107,7 +108,7 @@ export class AgentAccess {
             h(
               'button.primary',
               { dataset: { testid: 'pair' }, on: { click: () => host.pair(code.value) } },
-              'Pair',
+              panelText('Pair'),
             ),
           )
         : null;
@@ -116,7 +117,7 @@ export class AgentAccess {
     if (host.state === 'connected') {
       // The form keeps its values when the dialog re-renders (a client connects, a token is used).
       const name = h('input', {
-        placeholder: 'Agent name',
+        placeholder: panelText('Agent name'),
         value: this.form.name,
         dataset: { testid: 'token-name' },
         on: { input: (e) => (this.form.name = (e.target as HTMLInputElement).value) },
@@ -134,17 +135,17 @@ export class AgentAccess {
         h(
           'option',
           { value: 'read', selected: this.form.scope === 'read' },
-          'Read: look, query, render',
+          panelText('Read: look, query, render'),
         ),
         h(
           'option',
           { value: 'edit', selected: this.form.scope === 'edit' },
-          'Edit: also change the document',
+          panelText('Edit: also change the document'),
         ),
         h(
           'option',
           { value: 'export', selected: this.form.scope === 'export' },
-          'Export: also export files',
+          panelText('Export: also export files'),
         ),
       );
       const create = async () => {
@@ -156,7 +157,9 @@ export class AgentAccess {
         'Tokens',
         h(
           'div.hint',
-          'Give an agent a token; it connects with it (mochi-maker mcp --bridge --token …). Revoking disconnects it.',
+          panelText(
+            'Give an agent a token; it connects with it (mochi-maker mcp --bridge --token …). Revoking disconnects it.',
+          ),
         ),
         h(
           'div.buttons',
@@ -165,7 +168,7 @@ export class AgentAccess {
           h(
             'button',
             { dataset: { testid: 'token-create' }, on: { click: () => void create() } },
-            'Create token',
+            panelText('Create token'),
           ),
         ),
         this.lastToken
@@ -198,11 +201,11 @@ export class AgentAccess {
                   dataset: { testid: `revoke-${t.name}` },
                   on: { click: () => void host.revokeToken(t.id) },
                 },
-                'Revoke',
+                panelText('Revoke'),
               ),
             ),
           ),
-          host.tokens.length ? null : h('div.empty', 'No tokens yet.'),
+          host.tokens.length ? null : h('div.empty', panelText('No tokens yet.')),
         ),
       );
     }
@@ -220,13 +223,13 @@ export class AgentAccess {
             h('span.rev', `since ${new Date(c.connectedAt).toLocaleTimeString()}`),
           ),
         ),
-        host.clients.length ? null : h('div.empty', 'None.'),
+        host.clients.length ? null : h('div.empty', panelText('None.')),
       ),
     );
 
     fill(
       this.body,
-      h('h2', 'Agent access'),
+      h('h2', panelText('Agent access')),
       h('div.facts', { dataset: { testid: 'bridge-state' } }, state),
       this.error ? h('div.refusal', this.error) : null,
       section(
@@ -235,12 +238,14 @@ export class AgentAccess {
         pairRow,
         h(
           'div.hint',
-          'Agents connect through "mochi-maker bridge" on this machine only (127.0.0.1). Nothing is reachable until you connect here.',
+          panelText(
+            'Agents connect through "mochi-maker bridge" on this machine only (127.0.0.1). Nothing is reachable until you connect here.',
+          ),
         ),
       ),
       tokens,
       clients,
-      h('div.buttons', h('button', { on: { click: () => this.close() } }, 'Close')),
+      h('div.buttons', h('button', { on: { click: () => this.close() } }, panelText('Close'))),
     );
   }
 
@@ -272,7 +277,7 @@ export class AgentAccess {
         },
         c.holder === 'paused' ? 'Resume agents' : 'Pause agents',
       ),
-      h('button', { on: { click: () => this.host.disconnect() } }, 'Disconnect'),
+      h('button', { on: { click: () => this.host.disconnect() } }, panelText('Disconnect')),
     );
   }
 }

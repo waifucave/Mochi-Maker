@@ -15,6 +15,7 @@
  *   parameters and physics settings that already exist;
  * - **Apply:** one undoable step, `modelTemplate.apply` (which agents run too).
  */
+import { panelText } from './panel-text.js';
 import { DocView, LIMITS, Session, runItems, type Uid } from '@mochi-maker/core';
 import { readZip } from '@mochi-maker/art';
 import { fileBytes } from './limits.js';
@@ -128,10 +129,10 @@ export function exportTemplateDialog(
   const d = dialog(
     'Export Template',
     [
-      field('Name', name),
-      field('Description', description),
-      field('Author', author),
-      h('label.toggle', physics, ' Include the physics settings'),
+      field(panelText('Name'), name),
+      field(panelText('Description'), description),
+      field(panelText('Author'), author),
+      h('label.toggle', physics, panelText(' Include the physics settings')),
       facts,
       h(
         'div.buttons',
@@ -154,9 +155,9 @@ export function exportTemplateDialog(
               },
             },
           },
-          'Export',
+          panelText('Export'),
         ),
-        h('button', { on: { click: () => d.close() } }, 'Cancel'),
+        h('button', { on: { click: () => d.close() } }, panelText('Cancel')),
       ),
     ],
     { testid: 'template-export' },
@@ -211,7 +212,7 @@ export function applyTemplateDialog(editor: Editor, viewport: Viewport): Dialog 
     cleanup();
     const search = h('input', {
       type: 'search',
-      placeholder: 'Search by name, description or author',
+      placeholder: panelText('Search by name, description or author'),
       dataset: { testid: 'tpl-search' },
     }) as HTMLInputElement;
     const grid = h('div.template-grid', { dataset: { testid: 'tpl-grid' } });
@@ -277,8 +278,8 @@ export function applyTemplateDialog(editor: Editor, viewport: Viewport): Dialog 
       body,
       h(
         'div.buttons',
-        h('label.button', 'Template files…', files),
-        h('label.button', 'A folder of templates…', folder),
+        h('label.button', panelText('Template files…'), files),
+        h('label.button', panelText('A folder of templates…'), folder),
       ),
       search,
       grid,
@@ -347,7 +348,7 @@ export function applyTemplateDialog(editor: Editor, viewport: Viewport): Dialog 
                 },
               },
             },
-            h('option', { value: '', selected: !p }, '— none —'),
+            h('option', { value: '', selected: !p }, panelText('— none —')),
             tMeshes.map((x) =>
               h('option', { value: x.uid, selected: p?.template === x.uid }, x.exportId),
             ),
@@ -479,29 +480,33 @@ export function applyTemplateDialog(editor: Editor, viewport: Viewport): Dialog 
               },
             },
           },
-          'Fit',
+          panelText('Fit'),
         ),
       ),
       h('h3', `Matching (${targets.length} target meshes)`),
       pairsEl,
-      h('h3', 'Options'),
+      h('h3', panelText('Options')),
       drawOrder.el,
       redivide.el,
       mcb.el,
-      h('h3', 'Advanced'),
+      h('h3', panelText('Advanced')),
       params.el,
       physics.el,
       parts.el,
-      h('h3', 'Preview'),
+      h('h3', panelText('Preview')),
       h(
         'div.buttons',
         h(
           'button',
           { dataset: { testid: 'tpl-preview-build' }, on: { click: () => void preview() } },
-          'Preview',
+          panelText('Preview'),
         ),
         motionSel,
-        h('button', { dataset: { testid: 'tpl-play' }, on: { click: play } }, 'Play on both'),
+        h(
+          'button',
+          { dataset: { testid: 'tpl-play' }, on: { click: play } },
+          panelText('Play on both'),
+        ),
       ),
       previewBox,
       status,
@@ -510,10 +515,10 @@ export function applyTemplateDialog(editor: Editor, viewport: Viewport): Dialog 
         h(
           'button.primary',
           { dataset: { testid: 'tpl-apply' }, on: { click: () => void apply() } },
-          'Apply',
+          panelText('Apply'),
         ),
-        h('button', { on: { click: () => choose() } }, 'Back'),
-        h('button', { on: { click: () => d.close() } }, 'Close'),
+        h('button', { on: { click: () => choose() } }, panelText('Back')),
+        h('button', { on: { click: () => d.close() } }, panelText('Close')),
       ),
     );
     renderPairs();

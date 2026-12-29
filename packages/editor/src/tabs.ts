@@ -4,6 +4,7 @@
  * View) that picks its workspace when selected. Tabs can be duplicated, closed, reordered by
  * dragging, and stepped through; all can be put at the same display position.
  */
+import { panelText } from './panel-text.js';
 import type { Uid } from '@mochi-maker/core';
 import { Emitter, type Editor } from './editor.js';
 import { fill, h } from './dom.js';
@@ -112,7 +113,7 @@ export class ViewTabs extends Emitter<{ switch: ViewTab }> {
   /** Closes a tab. The last one stays: the View area always shows the model. */
   close(t: ViewTab = this.current): void {
     if (this.tabs.length === 1) {
-      this.editor.emit('message', { level: 'info', text: 'The last view stays open.' });
+      this.editor.emit('message', { level: 'info', text: panelText('The last view stays open.') });
       return;
     }
     const i = this.tabs.indexOf(t);
@@ -176,10 +177,10 @@ export class ViewTabs extends Emitter<{ switch: ViewTab }> {
               contextmenu: (e) => {
                 e.preventDefault();
                 popupMenu(e as MouseEvent, [
-                  { label: 'Duplicate', run: () => this.duplicate(t) },
-                  { label: 'Close', run: () => this.close(t) },
-                  { label: 'Close Others', run: () => this.closeOthers(t) },
-                  { label: 'Close All', run: () => this.closeAll() },
+                  { label: panelText('Duplicate'), run: () => this.duplicate(t) },
+                  { label: panelText('Close'), run: () => this.close(t) },
+                  { label: panelText('Close Others'), run: () => this.closeOthers(t) },
+                  { label: panelText('Close All'), run: () => this.closeAll() },
                 ]);
               },
             },
@@ -189,7 +190,7 @@ export class ViewTabs extends Emitter<{ switch: ViewTab }> {
           h(
             'button.tab-close',
             {
-              title: 'Close',
+              title: panelText('Close'),
               on: {
                 click: (e) => {
                   e.stopPropagation();

@@ -13,6 +13,7 @@
  * (frame f is at f / fps seconds); a looping motion leaves out the frame at its very end, which is
  * its first again.
  */
+import { panelText } from './panel-text.js';
 import { MochiError, type Motion, type Uid } from '@mochi-maker/core';
 import { planFiles, safeFileName } from '@mochi-maker/export';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
@@ -367,7 +368,7 @@ export function movieDialog(
   if (motions.length === 0) {
     editor.emit('message', {
       level: 'error',
-      text: 'There are no motions to export: make one first.',
+      text: panelText('There are no motions to export: make one first.'),
     });
     return null;
   }
@@ -403,14 +404,14 @@ export function movieDialog(
   const range = h(
     'select',
     { dataset: { testid: 'movie-range' } },
-    h('option', { value: 'scene' }, 'The whole scene'),
-    h('option', { value: 'workArea' }, 'The work area'),
+    h('option', { value: 'scene' }, panelText('The whole scene')),
+    h('option', { value: 'workArea' }, panelText('The work area')),
   ) as HTMLSelectElement;
   const format = h(
     'select',
     { dataset: { testid: 'movie-format' } },
-    h('option', { value: 'webm' }, 'WebM (VP9; transparency kept)'),
-    h('option', { value: 'mp4' }, 'MP4 (H.264; needs a background)'),
+    h('option', { value: 'webm' }, panelText('WebM (VP9; transparency kept)')),
+    h('option', { value: 'mp4' }, panelText('MP4 (H.264; needs a background)')),
   ) as HTMLSelectElement;
   const info = h('div.facts', { dataset: { testid: 'movie-info' } });
   const bar = h('progress', { max: '1', value: '0', dataset: { testid: 'movie-progress' } });
@@ -487,19 +488,19 @@ export function movieDialog(
         },
       },
     },
-    'Export',
+    panelText('Export'),
   ) as HTMLButtonElement;
   const d = dialog(
     kind === 'images' ? 'Export Image Sequence' : 'Export Video',
     [
-      h('label.field', h('span', 'Motion'), motion),
-      h('label.field', h('span', 'Width'), width),
-      h('label.field', h('span', 'Height'), height),
-      h('label.field', h('span', 'Frame rate'), fps),
-      ...(kind === 'video' ? [h('label.field', h('span', 'Format'), format)] : []),
-      h('label.field', h('span', 'Transparent background'), transparent),
-      h('label.field', h('span', 'Background color'), color),
-      h('label.field', h('span', 'Range'), range),
+      h('label.field', h('span', panelText('Motion')), motion),
+      h('label.field', h('span', panelText('Width')), width),
+      h('label.field', h('span', panelText('Height')), height),
+      h('label.field', h('span', panelText('Frame rate')), fps),
+      ...(kind === 'video' ? [h('label.field', h('span', panelText('Format')), format)] : []),
+      h('label.field', h('span', panelText('Transparent background')), transparent),
+      h('label.field', h('span', panelText('Background color')), color),
+      h('label.field', h('span', panelText('Range')), range),
       info,
       bar,
       status,
@@ -512,7 +513,7 @@ export function movieDialog(
             dataset: { testid: 'movie-cancel' },
             on: { click: () => (controller ? controller.abort() : d.close()) },
           },
-          'Cancel',
+          panelText('Cancel'),
         ),
       ),
     ],

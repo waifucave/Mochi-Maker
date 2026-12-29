@@ -693,7 +693,7 @@ export class Inspector {
   ): HTMLSelectElement {
     const v = this.editor.view;
     const options = [
-      h('option', { value: '', selected: current === null }, 'none (canvas)'),
+      h('option', { value: '', selected: current === null }, tr('none (canvas)')),
       ...v
         .project()
         .deformerOrder.filter((u) => !exclude.has(u))
@@ -772,7 +772,7 @@ export class Inspector {
     if ('name' in o && typeof o.name === 'string' && o.kind !== 'parameterGroup')
       parts.push(
         field(
-          'Name',
+          tr('Name'),
           text(
             o.name,
             (s) => this.run('Rename', 'object.rename', { target: o.uid, name: s }),
@@ -811,7 +811,7 @@ export class Inspector {
           m.layer ? ` · layer ${label(v.get(m.layer))}` : '',
         ),
         field(
-          'Parent deformer',
+          tr('Parent deformer'),
           this.deformerSelect(
             m.deformer,
             new Set(),
@@ -823,13 +823,13 @@ export class Inspector {
           ),
         ),
         field(
-          'Mask',
+          tr('Mask'),
           h(
             'select',
             {
               disabled: locked,
               dataset: { testid: 'mask' },
-              title: 'The ArtMesh this one is drawn inside (clipping)',
+              title: tr('The ArtMesh this one is drawn inside (clipping)'),
               on: {
                 change: (e) => {
                   const value = (e.target as HTMLSelectElement).value;
@@ -841,7 +841,7 @@ export class Inspector {
                 },
               },
             },
-            h('option', { value: '' }, 'none'),
+            h('option', { value: '' }, tr('none')),
             ...(m.clip && m.clip.masks.length > 1
               ? [
                   h(
@@ -861,7 +861,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Invert mask',
+          tr('Invert mask'),
           check(
             m.clip?.invert ?? false,
             (b) =>
@@ -874,7 +874,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Enabled',
+          tr('Enabled'),
           check(
             m.enabled,
             (b) => this.run('Mesh enabled', 'mesh.update', { target: m.uid, enabled: b }),
@@ -882,7 +882,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Double-sided (no culling)',
+          tr('Double-sided (no culling)'),
           check(
             m.doubleSided,
             (b) => this.run('Mesh sides', 'mesh.update', { target: m.uid, doubleSided: b }),
@@ -897,12 +897,14 @@ export class Inspector {
           h(
             'button',
             {
-              title: 'Create a warp deformer around this ArtMesh (Modeling › Create Warp Deformer)',
+              title: tr(
+                'Create a warp deformer around this ArtMesh (Modeling › Create Warp Deformer)',
+              ),
               dataset: { testid: 'wrap-warp' },
               disabled: locked,
               on: { click: () => this.ctx.dialogs.createDeformer('warp') },
             },
-            'Create Warp Deformer…',
+            tr('Create Warp Deformer…'),
           ),
           h(
             'button',
@@ -911,7 +913,7 @@ export class Inspector {
               disabled: locked,
               on: { click: () => this.ctx.dialogs.createDeformer('rotation') },
             },
-            'Create Rotation Deformer…',
+            tr('Create Rotation Deformer…'),
           ),
         ),
       );
@@ -919,7 +921,7 @@ export class Inspector {
       parts.push(
         h('div.facts', `Parent part ${label(o.parent ? v.get(o.parent) : undefined)}`),
         field(
-          'Enabled',
+          tr('Enabled'),
           check(
             o.enabled,
             (b) => this.run('Part enabled', 'part.update', { target: o.uid, enabled: b }),
@@ -927,7 +929,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Visible at start',
+          tr('Visible at start'),
           check(
             o.visibleAtStart,
             (b) => this.run('Part visibility', 'part.update', { target: o.uid, visibleAtStart: b }),
@@ -935,7 +937,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Draw order group',
+          tr('Draw order group'),
           check(
             o.sortingScope === 'own',
             (b) =>
@@ -947,7 +949,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Guide image',
+          tr('Guide image'),
           check(
             o.guide,
             (b) => this.run('Guide image', 'part.update', { target: o.uid, guide: b }),
@@ -955,7 +957,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Draw offscreen',
+          tr('Draw offscreen'),
           check(
             !!o.offscreen,
             (b) => this.run('Draw offscreen', 'part.setOffscreen', { target: o.uid, offscreen: b }),
@@ -970,13 +972,13 @@ export class Inspector {
         parts.push(
           ...this.blendFields(off.blend, locked, (blend) => set({ blend })),
           field(
-            'Offscreen mask',
+            tr('Offscreen mask'),
             h(
               'select',
               {
                 disabled: locked,
                 dataset: { testid: 'offscreen-mask' },
-                title: 'The ArtMesh the offscreen image is drawn inside (clipping)',
+                title: tr('The ArtMesh the offscreen image is drawn inside (clipping)'),
                 on: {
                   change: (e) => {
                     const value = (e.target as HTMLSelectElement).value;
@@ -984,7 +986,7 @@ export class Inspector {
                   },
                 },
               },
-              h('option', { value: '' }, 'none'),
+              h('option', { value: '' }, tr('none')),
               ...(off.clip && off.clip.masks.length > 1
                 ? [
                     h(
@@ -1007,13 +1009,15 @@ export class Inspector {
             ),
           ),
           field(
-            'Invert offscreen mask',
+            tr('Invert offscreen mask'),
             check(off.clip?.invert ?? false, (b) => set({ invert: b }), 'offscreen-mask-invert'),
           ),
           h(
             'div.facts',
             { dataset: { testid: 'offscreen-note' } },
-            'Drawn offscreen: needs version 6. The opacity and tints are in the keyforms below.',
+            tr(
+              'Drawn offscreen: needs version 6. The opacity and tints are in the keyforms below.',
+            ),
           ),
         );
       }
@@ -1036,7 +1040,7 @@ export class Inspector {
           `Part ${d.part ? label(v.get(d.part)) : 'none'} · drag its handles on the canvas; hold Ctrl to leave the contents in place`,
         ),
         field(
-          'Parent',
+          tr('Parent'),
           this.deformerSelect(
             d.parent,
             below,
@@ -1048,7 +1052,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Enabled',
+          tr('Enabled'),
           check(
             o.enabled,
             (b) => this.run('Deformer enabled', 'deformer.update', { target: o.uid, enabled: b }),
@@ -1059,7 +1063,7 @@ export class Inspector {
       if (d.kind === 'rotation')
         parts.push(
           field(
-            'Standard Angle',
+            tr('Standard Angle'),
             num(
               d.baseAngle,
               (n) => this.run('Standard Angle', 'deformer.update', { target: d.uid, baseAngle: n }),
@@ -1072,7 +1076,7 @@ export class Inspector {
       const p = o as Parameter;
       parts.push(
         field(
-          'Minimum',
+          tr('Minimum'),
           num(
             p.min,
             (n) => this.run('Parameter range', 'param.update', { target: p.uid, min: n }),
@@ -1080,7 +1084,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Maximum',
+          tr('Maximum'),
           num(
             p.max,
             (n) => this.run('Parameter range', 'param.update', { target: p.uid, max: n }),
@@ -1088,7 +1092,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Default',
+          tr('Default'),
           num(
             p.default,
             (n) => this.run('Parameter default', 'param.update', { target: p.uid, default: n }),
@@ -1096,7 +1100,7 @@ export class Inspector {
           ),
         ),
         field(
-          'Keys',
+          tr('Keys'),
           text(
             p.keys.map((k) => round(k)).join(', '),
             (s) =>
@@ -1123,7 +1127,7 @@ export class Inspector {
         h(
           'div.facts',
           { dataset: { testid: 'feature-off' } },
-          'Glue is not available in this build.',
+          tr('Glue is not available in this build.'),
         ),
       );
     else if ('rig' in o && KEYFORM_FIELDS[o.kind]) parts.push(this.keyformSection(o, locked));
@@ -1159,7 +1163,7 @@ export class Inspector {
     return [
       h(
         'label.field',
-        h('span', 'Color blend'),
+        h('span', tr('Color blend')),
         select(
           COLOR_BLENDS,
           COLOR_BLEND_NAMES,
@@ -1170,7 +1174,7 @@ export class Inspector {
       ),
       h(
         'label.field',
-        h('span', 'Alpha blend'),
+        h('span', tr('Alpha blend')),
         select(
           ALPHA_BLENDS,
           ALPHA_BLEND_NAMES,
@@ -1184,7 +1188,7 @@ export class Inspector {
             h(
               'div.facts',
               { dataset: { testid: 'blend-note' } },
-              'This blend mode needs version 6.',
+              tr('This blend mode needs version 6.'),
             ),
           ]
         : []),
@@ -1219,7 +1223,7 @@ export class Inspector {
       );
     return h(
       'div.field.groups',
-      h('span', 'Groups'),
+      h('span', tr('Groups')),
       h(
         'span.checks',
         check(
@@ -1281,8 +1285,9 @@ export class Inspector {
       h(
         'label.field',
         {
-          title:
+          title: tr(
             "Canvas pixels, at this keyform's pose; Mochi Maker converts to the parent deformer's space",
+          ),
         },
         h('span', name),
         h(
@@ -1322,12 +1327,12 @@ export class Inspector {
           ? h(
               'span.warn',
               { dataset: { testid: 'one-key' } },
-              ' · one key only: the same shape at every value. Add a key at the other end.',
+              tr(' · one key only: the same shape at every value. Add a key at the other end.'),
             )
           : null,
       ),
     );
-    const section = h('div.section', h('h3', 'Keyform at this pose'), bindings);
+    const section = h('div.section', h('h3', tr('Keyform at this pose')), bindings);
     if (!at.ok) {
       const p = v.getAs(at.parameter, 'parameter');
       const nearest = at.keys.reduce((a, b) =>
@@ -1367,7 +1372,7 @@ export class Inspector {
                 },
               },
             },
-            'Add a key here',
+            tr('Add a key here'),
           ),
         ),
       );
@@ -1546,7 +1551,7 @@ export class ToolDetails {
       ),
       h(
         'label.toggle',
-        'Reach (px)',
+        tr('Reach (px)'),
         h('input.num', {
           type: 'number',
           min: '1',
@@ -1570,7 +1575,7 @@ export class ToolDetails {
             dataset: { testid: 'path-finish' },
             on: { click: () => vp.finishPath() },
           },
-          'Finish path',
+          tr('Finish path'),
         ),
         h(
           'button',
@@ -1579,7 +1584,7 @@ export class ToolDetails {
             dataset: { testid: 'path-delete' },
             on: { click: () => selected && vp.deletePath(selected.id) },
           },
-          'Delete path',
+          tr('Delete path'),
         ),
       ),
       h(
@@ -1620,7 +1625,7 @@ export class ToolDetails {
         }),
       );
     const out: Node[] = [
-      h('h3', 'Brush'),
+      h('h3', tr('Brush')),
       num('Size (radius, px)', 'brush-size', b.radius, '1', (n) => (b.radius = Math.max(2, n))),
       num('Angle (°)', 'brush-angle', b.angle, '5', (n) => (b.angle = n)),
       num(
@@ -1646,21 +1651,27 @@ export class ToolDetails {
       out.push(
         h(
           'div.hint',
-          'Paint over vertices of the selected mesh to select them (Shift adds to the selection, Alt removes); with no mesh selected, paint over meshes.',
+          tr(
+            'Paint over vertices of the selected mesh to select them (Shift adds to the selection, Alt removes); with no mesh selected, paint over meshes.',
+          ),
         ),
       );
     if (vp.tool === 'deform')
       out.push(
         h(
           'div.hint',
-          'Drag over the selected mesh: the vertices under the brush move with the falloff, in the keyform at the pose (in mesh editing, every keyform). One undo per stroke. A double-click does not enter mesh editing with this tool.',
+          tr(
+            'Drag over the selected mesh: the vertices under the brush move with the falloff, in the keyform at the pose (in mesh editing, every keyform). One undo per stroke. A double-click does not enter mesh editing with this tool.',
+          ),
         ),
       );
     if (vp.tool === 'addBrush')
       out.push(
         h(
           'div.hint',
-          'Mesh editing: paint inside the mesh to add vertices a brush radius apart; then connect them (Ctrl+R).',
+          tr(
+            'Mesh editing: paint inside the mesh to add vertices a brush radius apart; then connect them (Ctrl+R).',
+          ),
         ),
       );
     if (vp.tool === 'stroke')
@@ -1679,7 +1690,7 @@ export class ToolDetails {
               dataset: { testid: 'strokes-confirm' },
               on: { click: () => (vp.confirmStrokes(), this.render()) },
             },
-            'Make mesh',
+            tr('Make mesh'),
           ),
           h(
             'button',
@@ -1687,7 +1698,7 @@ export class ToolDetails {
               disabled: vp.strokes.length === 0,
               on: { click: () => (vp.clearStrokes(), this.render()) },
             },
-            'Clear strokes',
+            tr('Clear strokes'),
           ),
         ),
       );
@@ -1735,7 +1746,7 @@ export class ToolDetails {
       const run = (label: string, name: string, args: Record<string, unknown>) =>
         mesh && e.transact(label, [{ name, args: { target: mesh.uid, ...args } }]);
       parts.push(
-        h('h3', 'Mesh Edit mode'),
+        h('h3', tr('Mesh Edit mode')),
         h(
           'div.buttons',
           h(
@@ -1752,7 +1763,7 @@ export class ToolDetails {
             {
               class: vp.tool === 'add' ? 'on' : '',
               dataset: { testid: 'tool-add' },
-              title: 'Click inside the mesh to add a vertex; Alt+click deletes one',
+              title: tr('Click inside the mesh to add a vertex; Alt+click deletes one'),
               on: { click: () => this.setTool('add') },
             },
             tr('Add vertices'),
@@ -1782,7 +1793,7 @@ export class ToolDetails {
               dataset: { testid: 'delete-vertices' },
               on: { click: () => run('Delete vertices', 'mesh.deleteVertices', { vertices: sel }) },
             },
-            'Delete vertices',
+            tr('Delete vertices'),
           ),
           h(
             'button',
@@ -1791,7 +1802,7 @@ export class ToolDetails {
               dataset: { testid: 'flip-edge' },
               on: { click: () => run('Flip edge', 'mesh.flipEdge', { edge: sel }) },
             },
-            'Flip edge',
+            tr('Flip edge'),
           ),
           h(
             'button',
@@ -1814,29 +1825,30 @@ export class ToolDetails {
             {
               class: vp.tool === 'addBrush' ? 'on' : '',
               dataset: { testid: 'tool-addBrush' },
-              title: 'Paint inside the mesh to add vertices a brush radius apart',
+              title: tr('Paint inside the mesh to add vertices a brush radius apart'),
               on: { click: () => this.setTool('addBrush') },
             },
-            'Add-points brush',
+            tr('Add-points brush'),
           ),
           h(
             'button',
             {
               dataset: { testid: 'mesh-subdivide' },
-              title: 'Split every triangle into four (the mesh looks the same)',
+              title: tr('Split every triangle into four (the mesh looks the same)'),
               on: { click: () => keymap.run('mesh.subdivide') },
             },
-            'Split into four',
+            tr('Split into four'),
           ),
           h(
             'button',
             {
               dataset: { testid: 'mesh-reset' },
-              title:
+              title: tr(
                 'Regenerate the mesh from its layer as the import made it (keyforms carry over)',
+              ),
               on: { click: () => keymap.run('mesh.resetImported') },
             },
-            'Reset to imported mesh',
+            tr('Reset to imported mesh'),
           ),
         ),
         h(
@@ -1854,13 +1866,13 @@ export class ToolDetails {
                 },
               },
             }),
-            ' Mirrored editing, axis at x =',
+            tr(' Mirrored editing, axis at x ='),
           ),
           h('input.num', {
             type: 'number',
             step: '1',
             value: String(vp.mirrorAxis ?? e.view.project().canvas.originX),
-            title: 'Canvas pixels; the default is the canvas origin (the model’s center line)',
+            title: tr('Canvas pixels; the default is the canvas origin (the model’s center line)'),
             dataset: { testid: 'mesh-mirror-axis' },
             on: {
               change: (ev) => {
@@ -1873,7 +1885,9 @@ export class ToolDetails {
         ),
         h(
           'div.hint',
-          'Drag vertices to move them over the image (every keyform follows). Run strands of vertices along thin lines, aim for even triangles, and enclose the whole image: nothing outside the mesh is drawn.',
+          tr(
+            'Drag vertices to move them over the image (every keyform follows). Run strands of vertices along thin lines, aim for even triangles, and enclose the whole image: nothing outside the mesh is drawn.',
+          ),
         ),
         h(
           'div.buttons',
@@ -1917,7 +1931,7 @@ export class ToolDetails {
               },
             },
           }),
-          'Hide the transform box',
+          tr('Hide the transform box'),
         ),
       );
       if (mesh)
@@ -1942,7 +1956,9 @@ export class ToolDetails {
           ),
           h(
             'div.hint',
-            'Drag vertices to shape this keyform. Arrow keys nudge (Shift: 10 px). Hold Shift to keep a single point on one axis.',
+            tr(
+              'Drag vertices to shape this keyform. Arrow keys nudge (Shift: 10 px). Hold Shift to keep a single point on one axis.',
+            ),
           ),
         );
       const sel0 = e.selection.uid ? e.view.get(e.selection.uid) : undefined;
@@ -1967,7 +1983,7 @@ export class ToolDetails {
             },
           });
         parts.push(
-          h('h3', 'Warp deformer'),
+          h('h3', tr('Warp deformer')),
           h(
             'div.facts',
             `Grid ${sel0.cols} × ${sel0.rows} cells. ${
@@ -1980,7 +1996,7 @@ export class ToolDetails {
           ),
           h(
             'label.toggle',
-            'Bézier divisions',
+            tr('Bézier divisions'),
             num(shape.bu, sel0.cols, 'bezier-cols', (bu) =>
               vp.setDivisions(sel0.uid, { ...shape, bu }),
             ),
@@ -1991,7 +2007,9 @@ export class ToolDetails {
           ),
           h(
             'div.hint',
-            'The control layer is a helper over the grid: moving a control point bends the grid smoothly and keeps its detail. Only the grid is saved and exported.',
+            tr(
+              'The control layer is a helper over the grid: moving a control point bends the grid smoothly and keeps its detail. Only the grid is saved and exported.',
+            ),
           ),
         );
       }
@@ -2078,7 +2096,7 @@ export class ParameterPalette {
             dataset: { testid: 'add-two-keys' },
             on: { click: () => this.addKeys(2) },
           },
-          '+2 keys',
+          tr('+2 keys'),
         ),
         h(
           'button',
@@ -2088,7 +2106,7 @@ export class ParameterPalette {
             dataset: { testid: 'add-three-keys' },
             on: { click: () => this.addKeys(3) },
           },
-          '+3 keys',
+          tr('+3 keys'),
         ),
         h(
           'button',
@@ -2267,7 +2285,7 @@ export class ParameterPalette {
       h(
         'span.onkey',
         {
-          title: 'on a key',
+          title: tr('on a key'),
           dataset: { at: String(p.keys.some((k) => Math.abs(k - value) < 1e-6)) },
         },
         p.keys.some((k) => Math.abs(k - value) < 1e-6) ? '◆' : '◇',
@@ -2704,7 +2722,7 @@ export class AgentsPalette {
           h('span.rev', new Date(c.time).toLocaleTimeString()),
           h('span.name', c.label && c.label !== c.name ? `${c.name}: ${c.label}` : c.name),
           h('span.author.agent', c.client),
-          c.ok ? null : h('span.sev.error', { title: c.error ?? '' }, 'failed'),
+          c.ok ? null : h('span.sev.error', { title: c.error ?? '' }, tr('failed')),
         ),
       );
     const calls = this.agent.calls.slice(-100).reverse();
@@ -2715,14 +2733,14 @@ export class AgentsPalette {
           h('span.rev', new Date(c.time).toLocaleTimeString()),
           h('span.name', c.method),
           h('span.author.agent', c.author),
-          c.ok ? null : h('span.sev.error', 'failed'),
+          c.ok ? null : h('span.sev.error', tr('failed')),
         ),
       );
     if (rows.length === 0)
       rows.push(
         h(
           'div.empty',
-          'No agent has called window.mochi yet. Try window.mochi.describe() in the console.',
+          tr('No agent has called window.mochi yet. Try window.mochi.describe() in the console.'),
         ),
       );
     fill(this.el, h('div.rows', rows));

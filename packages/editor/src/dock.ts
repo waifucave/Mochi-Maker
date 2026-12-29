@@ -11,6 +11,7 @@
  * - Each workspace keeps its own layout, saved as it changes, with a reset to its initial layout.
  *   The presets are Modeling and Animation; custom workspaces start from the current layout.
  */
+import { panelText } from './panel-text.js';
 import { Emitter } from './editor.js';
 import { fill, h } from './dom.js';
 import { store } from './settings.js';
@@ -409,7 +410,7 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
   private groupEl(grp: Group, at: { region: RegionName | 'floating'; group: number }): HTMLElement {
     const active = this.palettes.get(grp.active);
     const strip = h('div.group-strip', {
-      title: 'Drag to move the whole group',
+      title: panelText('Drag to move the whole group'),
       on: { pointerdown: (e) => this.dragStart(e as PointerEvent, grp.tabs, at) },
     });
     const tabs = h(
@@ -458,7 +459,7 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
     const close = h(
       'button.float-close',
       {
-        title: 'Close',
+        title: panelText('Close'),
         on: {
           click: () => {
             this.layout.floating.splice(i, 1);
@@ -587,7 +588,7 @@ export class Dock extends Emitter<{ layout: void; workspace: Workspace }> {
             },
           },
         },
-        'Float',
+        panelText('Float'),
       ),
     );
     document.body.append(menu);

@@ -4,16 +4,17 @@
  * the person types (`planReplace`); «Replace All» runs `objects.replaceText`, one undoable step.
  * A row in the preview selects its object.
  */
+import { panelText } from './panel-text.js';
 import { DocView, planReplace, type ReplaceArgs, type ReplaceKind } from '@mochi-maker/core';
 import { dialog, type Dialog } from './dialogs.js';
 import { h, fill } from './dom.js';
 import type { Editor } from './editor.js';
 
 const GROUPS: { label: string; kinds: ReplaceKind[]; testid: string }[] = [
-  { label: 'Parameters', kinds: ['parameter'], testid: 'fr-parameters' },
-  { label: 'Parts', kinds: ['part'], testid: 'fr-parts' },
-  { label: 'Deformers', kinds: ['warp', 'rotation'], testid: 'fr-deformers' },
-  { label: 'Art meshes', kinds: ['artMesh'], testid: 'fr-meshes' },
+  { label: panelText('Parameters'), kinds: ['parameter'], testid: 'fr-parameters' },
+  { label: panelText('Parts'), kinds: ['part'], testid: 'fr-parts' },
+  { label: panelText('Deformers'), kinds: ['warp', 'rotation'], testid: 'fr-deformers' },
+  { label: panelText('Art meshes'), kinds: ['artMesh'], testid: 'fr-meshes' },
 ];
 
 const KIND_LABEL: Record<ReplaceKind, string> = {
@@ -113,7 +114,7 @@ export function findReplaceDialog(editor: Editor, initial = ''): Dialog {
         },
       },
     },
-    'Replace All',
+    panelText('Replace All'),
   ) as HTMLButtonElement;
   for (const el of [find, replace]) el.addEventListener('input', refresh);
   for (const el of [pattern, ignoreCase, ids, names, ...groups.map((g) => g.box)])
@@ -121,21 +122,21 @@ export function findReplaceDialog(editor: Editor, initial = ''): Dialog {
   const d = dialog(
     'Find and Replace',
     [
-      h('label.field', h('span', 'Find'), find),
-      h('label.field', h('span', 'Replace with'), replace),
+      h('label.field', h('span', panelText('Find')), find),
+      h('label.field', h('span', panelText('Replace with')), replace),
       h(
         'div.checks',
-        h('label', pattern, ' Pattern (regular expression; $1 in the replacement)'),
-        h('label', ignoreCase, ' Ignore case'),
+        h('label', pattern, panelText(' Pattern (regular expression; $1 in the replacement)')),
+        h('label', ignoreCase, panelText(' Ignore case')),
       ),
-      h('div.checks', h('label', ids, ' IDs'), h('label', names, ' Names')),
+      h('div.checks', h('label', ids, ' IDs'), h('label', names, panelText(' Names'))),
       h(
         'div.checks',
         groups.map((g) => h('label', g.box, ` ${g.label}`)),
       ),
       summary,
       preview,
-      h('div.buttons', apply, h('button', { on: { click: () => d.close() } }, 'Close')),
+      h('div.buttons', apply, h('button', { on: { click: () => d.close() } }, panelText('Close'))),
     ],
     { testid: 'find-replace', wide: true },
   );

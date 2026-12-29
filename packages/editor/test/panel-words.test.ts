@@ -62,3 +62,24 @@ it('translates empty palettes and their prompts without changing unknown text', 
   }
   expect(panelText('blue bird')).toBe('blue bird');
 });
+
+it('translates controls in the command, motion, model and physics dialogs', () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP', platform: 'Linux' });
+  for (const word of [
+    'Dry run',
+    'Paste Keyframes to Selected Rows',
+    'Import WAV…',
+    'Add group',
+    'Adjust Spacing',
+    'New Parameter',
+    'Frame rate',
+    'New Template',
+    'Create token',
+    'Find',
+    'Parent deformer',
+  ]) {
+    expect(panelText(word), word).toMatch(/[ぁ-んァ-ン一-龠]/);
+  }
+  expect(panelText('ParamAngleX')).toBe('ParamAngleX');
+});

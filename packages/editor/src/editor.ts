@@ -496,7 +496,7 @@ export class Editor extends Emitter<Events> {
   enterMeshEdit(): boolean {
     const meshes = this.selection.uids.filter((u) => this.view.get(u)?.kind === 'artMesh');
     if (meshes.length === 0) {
-      this.emit('message', { level: 'error', text: 'Select an ArtMesh to edit its mesh.' });
+      this.emit('message', { level: 'error', text: tr('Select an ArtMesh to edit its mesh.') });
       return false;
     }
     const uids = meshes.slice(-2);
@@ -527,7 +527,7 @@ export class Editor extends Emitter<Events> {
         if (!last || last.author !== 'person') {
           this.emit('message', {
             level: 'warning',
-            text: 'Mesh editing was cancelled up to a change by an agent, which stays.',
+            text: tr('Mesh editing was cancelled up to a change by an agent, which stays.'),
           });
           break;
         }

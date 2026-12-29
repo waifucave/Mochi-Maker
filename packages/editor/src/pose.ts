@@ -62,7 +62,7 @@ export class PoseSection {
     if (parts.length === 0)
       return void this.editor.emit('message', {
         level: 'error',
-        text: 'Select parts in the Parts palette first.',
+        text: tr('Select parts in the Parts palette first.'),
       });
     const groups = this.groups.map((g) => g.filter((e) => !parts.includes(e.part)));
     groups.push(parts.map((part) => ({ part, links: [] })));
@@ -197,7 +197,7 @@ export class PoseSection {
                 h(
                   'div.pose-group-head',
                   h('span', japanesePanel() ? `グループ ${gi + 1}` : `Group ${gi + 1}`),
-                  g.length < 2 ? h('span.warn', ' · needs two parts or more') : null,
+                  g.length < 2 ? h('span.warn', tr(' · needs two parts or more')) : null,
                   h(
                     'button.step',
                     {
@@ -205,7 +205,7 @@ export class PoseSection {
                       title: tr('Add the selected parts'),
                       on: { click: () => this.addToGroup(gi) },
                     },
-                    '+ selection',
+                    tr('+ selection'),
                   ),
                   h(
                     'button.step',
@@ -246,7 +246,7 @@ export class PoseSection {
                       {
                         multiple: true,
                         size: 1,
-                        title: 'Linked parts: they show and hide with this one',
+                        title: tr('Linked parts: they show and hide with this one'),
                         dataset: { testid: `pose-links-${label(e.part)}` },
                         on: {
                           change: (ev) => {
@@ -273,7 +273,7 @@ export class PoseSection {
                     h(
                       'button.step',
                       {
-                        title: 'Take it out of the group',
+                        title: tr('Take it out of the group'),
                         on: {
                           click: () => {
                             const next = this.groups;

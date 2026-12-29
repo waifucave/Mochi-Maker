@@ -320,7 +320,7 @@ function importModelCommand(): void {
               },
             },
           },
-          'Got it',
+          tr('Got it'),
         ),
       ),
     ],
@@ -408,18 +408,18 @@ function artDropped(file: File): void {
   const d = dialog(
     `Import ${file.name}`,
     [
-      h('div.facts', 'A model is open. How should this file be used?'),
+      h('div.facts', tr('A model is open. How should this file be used?')),
       h(
         'div.buttons.column',
         h(
           'button.primary',
           { on: { click: () => (d.close(), void importArt(file)) } },
-          'Add new ArtMeshes to the open model',
+          tr('Add new ArtMeshes to the open model'),
         ),
         h(
           'button',
           { on: { click: () => (d.close(), void link.reimportFile(file)) } },
-          'Replace the art that is loaded (re-import)',
+          tr('Replace the art that is loaded (re-import)'),
         ),
         h(
           'button',
@@ -434,7 +434,7 @@ function artDropped(file: File): void {
               },
             },
           },
-          'A new model from it',
+          tr('A new model from it'),
         ),
       ),
     ],
@@ -619,7 +619,7 @@ function deleteSelection(ask: boolean): void {
 function deleteWithContents(): void {
   const ds = deformers();
   if (ds.length === 0)
-    return void editor.emit('message', { level: 'error', text: 'Select a deformer.' });
+    return void editor.emit('message', { level: 'error', text: tr('Select a deformer.') });
   const v = editor.view;
   const calls: { name: string; args: unknown }[] = [];
   for (const d of ds) {
@@ -662,7 +662,10 @@ function addKeys(param: Uid, count: 2 | 3): void {
           calls.push({ name: 'rig.addKey', args: { target: o.uid, parameter: p.uid, key: k } });
   }
   if (calls.length === 0)
-    return void editor.emit('message', { level: 'info', text: 'Those keys are already there.' });
+    return void editor.emit('message', {
+      level: 'info',
+      text: tr('Those keys are already there.'),
+    });
   editor.transact(`Add ${count} keys`, calls);
 }
 
@@ -697,7 +700,7 @@ function pasteShape(): void {
   if (o.kind !== shapeClip.kind || (o.kind === 'artMesh' && o.uv.length !== shapeClip.n))
     return void editor.emit('message', {
       level: 'error',
-      text: 'Paste a shape onto the same object, or one of the same kind and size.',
+      text: tr('Paste a shape onto the same object, or one of the same kind and size.'),
     });
   const values = { ...shapeClip.values } as Record<string, unknown>;
   const pairs = (a: unknown) => {
@@ -1232,7 +1235,7 @@ const actions: Action[] = [
     keys: ['Ctrl+Shift+S'],
     run: () => {
       if (desktop) return void desktop.save(true).catch((e) => editor.report(e));
-      void askText('Save As', 'Name', editor.name).then((n) => {
+      void askText(tr('Save As'), tr('Name'), editor.name).then((n) => {
         if (!n) return;
         void save(n);
       });
@@ -1800,7 +1803,7 @@ const actions: Action[] = [
             ? o.parent
             : null;
       if (p) editor.select(p);
-      else editor.emit('message', { level: 'info', text: 'It has no parent deformer.' });
+      else editor.emit('message', { level: 'info', text: tr('It has no parent deformer.') });
     },
   },
   {
@@ -1839,7 +1842,10 @@ const actions: Action[] = [
     run: () => {
       const out = outsideParents(editor.view);
       if (out.length === 0)
-        editor.emit('message', { level: 'info', text: 'Every child lies inside its parent warp.' });
+        editor.emit('message', {
+          level: 'info',
+          text: tr('Every child lies inside its parent warp.'),
+        });
       for (const x of out)
         tips.warn(
           'outside-parent',
@@ -2341,7 +2347,7 @@ const MENUS: { id: string; title: () => string; items: () => MenuEntry[]; when?:
         'window.showAll',
         null,
         {
-          label: 'Workspace',
+          label: tr('Workspace'),
           items: () => [
             ...dock.workspaces.map((w) => ({
               label: w.name,
@@ -2449,12 +2455,12 @@ const toolbar = h('div.toolbar', { dataset: { testid: 'toolbar' } });
 const agentDot = h('span.agent-dot', { dataset: { testid: 'agent-indicator' } });
 const undoButton = h(
   'button.tb',
-  { title: 'Undo', dataset: { testid: 'undo' }, on: { click: () => editor.undo() } },
+  { title: tr('Undo'), dataset: { testid: 'undo' }, on: { click: () => editor.undo() } },
   '↶',
 );
 const redoButton = h(
   'button.tb',
-  { title: 'Redo', dataset: { testid: 'redo' }, on: { click: () => editor.redo() } },
+  { title: tr('Redo'), dataset: { testid: 'redo' }, on: { click: () => editor.redo() } },
   '↷',
 );
 const tbButton = (id: string, text: string, testid?: string) => {
@@ -2489,7 +2495,7 @@ function renderToolbar(): void {
     h(
       'select.workspace-switch',
       {
-        title: 'Workspace',
+        title: tr('Workspace'),
         dataset: { testid: 'workspace-switcher' },
         on: { change: (e) => dock.switchTo((e.target as HTMLSelectElement).value) },
       },
@@ -2500,7 +2506,7 @@ function renderToolbar(): void {
     h(
       'select.target-version',
       {
-        title: 'Target version of the exported model (.moc3)',
+        title: tr('Target version of the exported model (.moc3)'),
         dataset: { testid: 'target-version' },
         on: {
           change: (e) => {
@@ -2553,7 +2559,7 @@ function renderToolbar(): void {
     h(
       'button.cmd-open',
       { dataset: { testid: 'command-open' }, on: { click: () => commandBar.open() } },
-      'Run a command…',
+      tr('Run a command…'),
       h('kbd', keymap.shortcut('edit.commandBar')),
     ),
     h(
@@ -2563,7 +2569,7 @@ function renderToolbar(): void {
     ),
     h(
       'button.tb.home',
-      { title: 'Home', dataset: { testid: 'home-button' }, on: { click: () => openHome() } },
+      { title: tr('Home'), dataset: { testid: 'home-button' }, on: { click: () => openHome() } },
       '⌂',
     ),
   );
@@ -2713,7 +2719,7 @@ if (inPanel && cards) {
         menuOf('edit'),
         menuOf('show'),
         {
-          label: 'Lists',
+          label: tr('Lists'),
           items: () =>
             palettes
               .filter(([id]) => id !== 'agents')
@@ -2804,7 +2810,7 @@ viewport.onContextMenu = (e, uid, ctrl) => {
   if (o) {
     items.push({ label: `Select ${label(o)}`, run: () => editor.select(o.uid) });
     items.push({
-      label: 'Edit Mesh',
+      label: tr('Edit Mesh'),
       key: keymap.shortcut('mesh.toggle'),
       run: () => (editor.select(o.uid), toggleMeshEdit()),
     });
@@ -2902,9 +2908,9 @@ const meshBar = h(
   h(
     'button.primary',
     { dataset: { testid: 'mesh-bar-confirm' }, on: { click: () => keymap.run('mesh.confirm') } },
-    'Confirm',
+    tr('Confirm'),
   ),
-  h('button', { title: 'Cancel (Esc)', on: { click: () => keymap.run('mesh.cancel') } }, '×'),
+  h('button', { title: tr('Cancel (Esc)'), on: { click: () => keymap.run('mesh.cancel') } }, '×'),
 );
 viewBody.append(meshBar);
 

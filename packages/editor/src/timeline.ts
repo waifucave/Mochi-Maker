@@ -596,7 +596,7 @@ export class TimelinePalette {
     const sound = h(
       'select',
       {
-        title: 'The sound the motion starts (model settings Sound)',
+        title: tr('The sound the motion starts (model settings Sound)'),
         dataset: { testid: 'motion-sound' },
         on: {
           change: (e) => {
@@ -612,15 +612,16 @@ export class TimelinePalette {
           },
         },
       },
-      h('option', { value: '', selected: m.sound === null }, 'No sound'),
+      h('option', { value: '', selected: m.sound === null }, tr('No sound')),
       sounds.map((x) => h('option', { value: x.uid, selected: m.sound === x.uid }, x.name)),
-      h('option', { value: '+' }, 'Import WAV…'),
+      h('option', { value: '+' }, tr('Import WAV…')),
     );
     const sync = h(
       'select',
       {
-        title:
+        title: tr(
           'How the sound moves the mouth: lip sync, or a motion-sync setting (model settings MotionSync)',
+        ),
         disabled: m.sound === null && m.motionSync === null,
         dataset: { testid: 'motion-sync' },
         on: {
@@ -636,12 +637,12 @@ export class TimelinePalette {
             ]),
         },
       },
-      h('option', { value: '', selected: m.motionSync === null }, 'Lip sync'),
+      h('option', { value: '', selected: m.motionSync === null }, tr('Lip sync')),
       settings.map((x) =>
         h('option', { value: x.uid, selected: m.motionSync === x.uid }, `Motion sync: ${x.name}`),
       ),
     );
-    return h('label.toggle', 'Sound', sound, sync, file);
+    return h('label.toggle', tr('Sound'), sound, sync, file);
   }
 
   /** Inserts a key on a row at a time, with the curve's value there (Ctrl+click). */
@@ -975,7 +976,7 @@ export class TimelinePalette {
   async addEvent(): Promise<void> {
     const m = this.motion;
     if (!m) return;
-    const value = await askText('Add event', 'Event value', 'event');
+    const value = await askText(tr('Add event'), tr('Event value'), 'event');
     if (value === null) return;
     const t = this.playback.snap(this.playback.time);
     this.run('Add event', [
@@ -1013,7 +1014,7 @@ export class TimelinePalette {
     if (t >= end - EPS) {
       this.editor.emit('message', {
         level: 'warning',
-        text: 'The work area must start before it ends: move the playhead earlier.',
+        text: tr('The work area must start before it ends: move the playhead earlier.'),
       });
       return;
     }
@@ -1029,7 +1030,7 @@ export class TimelinePalette {
     if (t <= start + EPS) {
       this.editor.emit('message', {
         level: 'warning',
-        text: 'The work area must end after it starts: move the playhead later.',
+        text: tr('The work area must end after it starts: move the playhead later.'),
       });
       return;
     }
@@ -1059,7 +1060,8 @@ export class TimelinePalette {
   async addMarker(time = this.playback.time, name?: string): Promise<void> {
     const m = this.motion;
     if (!m) return;
-    const n = name ?? (await askText('Add marker', 'Marker name', `M${m.markers.length + 1}`));
+    const n =
+      name ?? (await askText(tr('Add marker'), tr('Marker name'), `M${m.markers.length + 1}`));
     if (n === null) return;
     const t = this.playback.snap(Math.max(0, Math.min(m.duration, time)));
     this.setMarkers([...m.markers, { time: t, name: n }], 'Add marker');
@@ -1069,7 +1071,7 @@ export class TimelinePalette {
     const m = this.motion;
     const mk = m?.markers[i];
     if (!m || !mk) return;
-    const n = await askText('Rename marker', 'Marker name', mk.name);
+    const n = await askText(tr('Rename marker'), tr('Marker name'), mk.name);
     if (n === null || n === mk.name) return;
     this.setMarkers(
       m.markers.map((x, j) => (j === i ? { ...x, name: n } : x)),
@@ -1093,8 +1095,9 @@ export class TimelinePalette {
     const pct = (t: number) => `${(100 * (t - a)) / len}%`;
     const lane = h('div.track-lane.markers', {
       dataset: { lane: 'Markers' },
-      title:
+      title: tr(
         'Click: go there. Ctrl+click: add a marker. Drag a marker to move it; double-click to rename; right-click for more.',
+      ),
     });
     const timeAt = (clientX: number) => {
       const r = lane.getBoundingClientRect();
@@ -1146,8 +1149,8 @@ export class TimelinePalette {
         e.preventDefault();
         e.stopPropagation();
         popupMenu(e, [
-          { label: 'Rename…', run: () => void this.renameMarker(i) },
-          { label: 'Delete', testid: 'marker-delete', run: () => this.removeMarker(i) },
+          { label: tr('Rename…'), run: () => void this.renameMarker(i) },
+          { label: tr('Delete'), testid: 'marker-delete', run: () => this.removeMarker(i) },
         ]);
       });
       lane.append(el);
@@ -1208,7 +1211,7 @@ export class TimelinePalette {
         min: '0',
         step: '0.1',
         title,
-        placeholder: 'default',
+        placeholder: tr('default'),
         value: value === null ? '' : String(value),
         dataset: { testid },
         on: {
@@ -1237,10 +1240,10 @@ export class TimelinePalette {
           },
         },
       },
-      h('option', { value: '' }, '+ Track…'),
+      h('option', { value: '' }, tr('+ Track…')),
       h(
         'optgroup',
-        { label: 'Parameters' },
+        { label: tr('Parameters') },
         v
           .project()
           .parameterOrder.map((u) =>
@@ -1249,12 +1252,12 @@ export class TimelinePalette {
       ),
       h(
         'optgroup',
-        { label: 'Part opacity' },
+        { label: tr('Part opacity') },
         v.ofKind('part').map((p) => h('option', { value: `partOpacity:${p.uid}` }, p.exportId)),
       ),
       h(
         'optgroup',
-        { label: 'Model' },
+        { label: tr('Model') },
         (['EyeBlink', 'LipSync', 'Opacity'] as const).map((x) =>
           h('option', { value: `model:${x}` }, x),
         ),
@@ -1296,17 +1299,17 @@ export class TimelinePalette {
         h(
           'button',
           {
-            title: 'Key the selected rows (or all) at the playhead',
+            title: tr('Key the selected rows (or all) at the playhead'),
             dataset: { testid: 'key-here' },
             on: { click: () => this.insertKeyHere() },
           },
-          '◆ Key',
+          tr('◆ Key'),
         ),
         addTrack,
         h(
           'button.menu-button',
           {
-            title: 'Timeline menu',
+            title: tr('Timeline menu'),
             dataset: { testid: 'timeline-menu' },
             on: { click: (e) => this.menu(e as MouseEvent) },
           },
@@ -1317,7 +1320,7 @@ export class TimelinePalette {
         'div.palette-bar.motion-props',
         h(
           'label.toggle',
-          'Length',
+          tr('Length'),
           h('input.num', {
             type: 'number',
             min: '0',
@@ -1369,11 +1372,11 @@ export class TimelinePalette {
                 ]),
             },
           }),
-          'Loop',
+          tr('Loop'),
         ),
         h(
           'label.toggle',
-          'Fade in',
+          tr('Fade in'),
           num(
             m.fadeIn,
             (n) =>
@@ -1386,7 +1389,7 @@ export class TimelinePalette {
         ),
         h(
           'label.toggle',
-          'out',
+          tr('out'),
           num(
             m.fadeOut,
             (n) =>
@@ -1400,20 +1403,21 @@ export class TimelinePalette {
         this.soundControls(m),
         h(
           'label.toggle',
-          { title: 'Moving a parameter slider keys it at the playhead (Animation workspace)' },
+          { title: tr('Moving a parameter slider keys it at the playhead (Animation workspace)') },
           h('input', {
             type: 'checkbox',
             checked: this.keyOnSlider,
             dataset: { testid: 'key-on-slider' },
             on: { change: (e) => (this.keyOnSlider = (e.target as HTMLInputElement).checked) },
           }),
-          'Key sliders',
+          tr('Key sliders'),
         ),
         h(
           'label.toggle',
           {
-            title:
+            title: tr(
               'Turning a rotation deformer in the view (edit levels 2 and 3) keys the parameters that turn it',
+            ),
           },
           h('input', {
             type: 'checkbox',
@@ -1421,11 +1425,11 @@ export class TimelinePalette {
             dataset: { testid: 'record-drags' },
             on: { change: (e) => (this.recordDrags = (e.target as HTMLInputElement).checked) },
           }),
-          'Record drags',
+          tr('Record drags'),
         ),
         h(
           'label.toggle',
-          { title: 'Moving the playhead shows physics as it would be at that time' },
+          { title: tr('Moving the playhead shows physics as it would be at that time') },
           h('input', {
             type: 'checkbox',
             checked: pb.scrubPhysics,
@@ -1437,7 +1441,7 @@ export class TimelinePalette {
               },
             },
           }),
-          'Physics',
+          tr('Physics'),
         ),
       ),
       this.mode === 'graph' ? this.graphBar() : null,
@@ -1459,54 +1463,54 @@ export class TimelinePalette {
   private menu(e: MouseEvent): void {
     const n = this.selected.length;
     popupMenu(e, [
-      { label: 'Insert keys at the playhead', run: () => this.insertKeyHere() },
+      { label: tr('Insert keys at the playhead'), run: () => this.insertKeyHere() },
       {
-        label: 'Copy keys',
+        label: tr('Copy keys'),
         key: this.keymap.shortcut('anim.copyKeys'),
         disabled: n === 0,
         run: () => this.copySelected(),
       },
       {
-        label: 'Cut keys',
+        label: tr('Cut keys'),
         key: this.keymap.shortcut('anim.cutKeys'),
         disabled: n === 0,
         run: () => this.cutSelected(),
       },
       {
-        label: 'Paste keys',
+        label: tr('Paste keys'),
         key: this.keymap.shortcut('anim.pasteKeys'),
         disabled: this.clip.length === 0,
         run: () => this.paste(),
       },
       {
-        label: 'Paste Keyframes to Selected Rows…',
+        label: tr('Paste Keyframes to Selected Rows…'),
         disabled: this.clip.length === 0 || this.rows.size === 0,
         testid: 'paste-to-rows',
         run: () => this.pasteToRowsDialog(),
       },
       {
-        label: 'Delete keys',
+        label: tr('Delete keys'),
         key: this.keymap.shortcut('anim.deleteKeys'),
         disabled: n === 0,
         run: () => this.deleteSelected(),
       },
       null,
       {
-        label: 'Adjust Spacing…',
+        label: tr('Adjust Spacing…'),
         disabled: n < 2,
         testid: 'adjust-spacing',
         run: () => this.spacingDialog(),
       },
       {
-        label: 'Reverse Keyframes',
+        label: tr('Reverse Keyframes'),
         disabled: n === 0,
         testid: 'reverse-keys',
         run: () => this.reverse(),
       },
       null,
-      { label: 'Add event at the playhead…', run: () => void this.addEvent() },
+      { label: tr('Add event at the playhead…'), run: () => void this.addEvent() },
       {
-        label: 'Markers to Events',
+        label: tr('Markers to Events'),
         testid: 'markers-to-events',
         disabled: !this.motion?.markers.length,
         run: () =>
@@ -1517,44 +1521,44 @@ export class TimelinePalette {
       },
       null,
       {
-        label: 'Set Work Area Start',
+        label: tr('Set Work Area Start'),
         key: this.keymap.shortcut('anim.workAreaStart'),
         run: () => this.setWorkAreaStart(),
       },
       {
-        label: 'Set Work Area End',
+        label: tr('Set Work Area End'),
         key: this.keymap.shortcut('anim.workAreaEnd'),
         run: () => this.setWorkAreaEnd(),
       },
       {
-        label: 'Clear Work Area',
+        label: tr('Clear Work Area'),
         disabled: !this.motion?.workArea,
         run: () => this.clearWorkArea(),
       },
       {
-        label: 'Fit Work Area in View',
+        label: tr('Fit Work Area in View'),
         key: this.keymap.shortcut('anim.fitWorkArea'),
         run: () => this.fitWorkArea(),
       },
-      { label: 'Add marker at the playhead…', run: () => void this.addMarker() },
+      { label: tr('Add marker at the playhead…'), run: () => void this.addMarker() },
       null,
       {
-        label: 'Snap keys to frames',
+        label: tr('Snap keys to frames'),
         checked: this.options.snapFrames,
         run: () => ((this.options.snapFrames = !this.options.snapFrames), this.render()),
       },
       {
-        label: 'Graph: snap values to the grid',
+        label: tr('Graph: snap values to the grid'),
         checked: this.options.snapValues,
         run: () => ((this.options.snapValues = !this.options.snapValues), this.render()),
       },
       {
-        label: 'Graph: snap to neighbouring keys’ values',
+        label: tr('Graph: snap to neighbouring keys’ values'),
         checked: this.options.snapNeighbours,
         run: () => ((this.options.snapNeighbours = !this.options.snapNeighbours), this.render()),
       },
       {
-        label: 'Graph: edit handles as continuous',
+        label: tr('Graph: edit handles as continuous'),
         checked: this.options.continuous,
         run: () => ((this.options.continuous = !this.options.continuous), this.render()),
       },
@@ -1565,9 +1569,9 @@ export class TimelinePalette {
     const how = h(
       'select',
       { dataset: { testid: 'paste-how' } },
-      h('option', { value: 'ratio' }, 'Scale values by the ranges’ ratio'),
-      h('option', { value: 'clamp' }, 'Clamp values to the target’s range'),
-      h('option', { value: 'asIs' }, 'Copy values as they are (not advised)'),
+      h('option', { value: 'ratio' }, tr('Scale values by the ranges’ ratio')),
+      h('option', { value: 'clamp' }, tr('Clamp values to the target’s range')),
+      h('option', { value: 'asIs' }, tr('Copy values as they are (not advised)')),
     );
     const d = dialog(
       'Paste Keyframes to Selected Rows',
@@ -1576,7 +1580,7 @@ export class TimelinePalette {
           'div.facts',
           `The first copied curve's keys go onto ${this.rows.size} selected row(s), the earliest at the playhead.`,
         ),
-        h('label.field', h('span', 'When ranges differ'), how),
+        h('label.field', h('span', tr('When ranges differ')), how),
         h(
           'div.buttons',
           h(
@@ -1590,9 +1594,9 @@ export class TimelinePalette {
                 },
               },
             },
-            'Paste',
+            tr('Paste'),
           ),
-          h('button', { on: { click: () => d.close() } }, 'Cancel'),
+          h('button', { on: { click: () => d.close() } }, tr('Cancel')),
         ),
       ],
       { testid: 'paste-rows' },
@@ -1609,10 +1613,12 @@ export class TimelinePalette {
     const d = dialog(
       'Adjust Spacing',
       [
-        h('label.field', h('span', 'Spacing (%)'), pct),
+        h('label.field', h('span', tr('Spacing (%)')), pct),
         h(
           'div.hint',
-          'Stretches (over 100) or squeezes (under 100) the selected keys’ spacing, from the earliest one.',
+          tr(
+            'Stretches (over 100) or squeezes (under 100) the selected keys’ spacing, from the earliest one.',
+          ),
         ),
         h(
           'div.buttons',
@@ -1629,7 +1635,7 @@ export class TimelinePalette {
             },
             'OK',
           ),
-          h('button', { on: { click: () => d.close() } }, 'Cancel'),
+          h('button', { on: { click: () => d.close() } }, tr('Cancel')),
         ),
       ],
       { testid: 'spacing' },
@@ -1646,7 +1652,7 @@ export class TimelinePalette {
         type: 'number',
         min: '0',
         step: '0.1',
-        placeholder: 'motion’s',
+        placeholder: tr('motion’s'),
         value: row.curve[k] === null ? '' : String(row.curve[k]),
         dataset: { testid: `curve-${k}` },
         on: {
@@ -1673,8 +1679,8 @@ export class TimelinePalette {
     return h(
       'div.palette-bar.row-props',
       h('b', row.label),
-      h('label.toggle', 'Fade in', fade('fadeIn')),
-      h('label.toggle', 'out', fade('fadeOut')),
+      h('label.toggle', tr('Fade in'), fade('fadeIn')),
+      h('label.toggle', tr('out'), fade('fadeOut')),
       h(
         'button',
         {
@@ -1695,7 +1701,7 @@ export class TimelinePalette {
             },
           },
         },
-        'Remove track',
+        tr('Remove track'),
       ),
     );
   }
@@ -1709,7 +1715,7 @@ export class TimelinePalette {
           this.mode === 'graph'
             ? `color:var(--graph-${i % COLORS.length}, ${COLORS[i % COLORS.length]})`
             : '',
-        title: 'Click to select the row (Ctrl or Shift: add)',
+        title: tr('Click to select the row (Ctrl or Shift: add)'),
         dataset: { row: row.label },
         on: {
           click: (e) => {
@@ -1822,8 +1828,8 @@ export class TimelinePalette {
     });
     return h(
       'div.dope-sheet',
-      h('div.track', h('span.track-name.dim', 'Markers'), this.markerLane(m)),
-      h('div.track', h('span.track-name.dim', 'Events'), events),
+      h('div.track', h('span.track-name.dim', tr('Markers')), this.markerLane(m)),
+      h('div.track', h('span.track-name.dim', tr('Events')), events),
       rows.length
         ? rows.map((r, i) => h('div.track', this.trackName(r, i), lane(r)))
         : h('div.empty', tr('No tracks yet: add one, or move a slider with Key sliders on.')),
