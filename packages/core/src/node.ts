@@ -208,14 +208,17 @@ export async function writeBatch(
 // A second writer must not replace a committed journal while its owner is installing it.
 // Publish a complete lock record and reclaim it only when its local process has gone.
 const saving = new Set<string>();
-const boot = () => Date.now() - uptime() * 1000;
-const started = Date.now() - process.uptime() * 1000;
-
 // Only a contested lock needs an OS lookup. A live PID may have been reused
 // after the previous writer exited. If the lookup is unavailable, err on the
 // side of a live writer. A torn lock gets a short grace period for creation.
-async function staleLock(lock: string, size: number, modified: number) {
-  const damaged = () => Date.now() - modified > 30_000;
+async function staleLock(
+  lock: string,
+  size: number,
+  modified: number,
+  created: number,
+  booted: number,
+) {
+  const damaged = () => created - modified > 30_000;
   if (size > 1024) return damaged();
   let owner;
   try {
@@ -228,7 +231,6 @@ async function staleLock(lock: string, size: number, modified: number) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
   if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
     return damaged();
-  const booted = boot();
   if (
     modified + 3000 < booted ||
     (!legacy && owner.boot + 3000 < booted && owner.started < booted - 3000)
@@ -270,24 +272,34 @@ async function claim(dir: string) {
   if (saving.has(dir)) throw busy();
   saving.add(dir);
   try {
-    const owner = await stageFile(
-      join(dir, '.mochi-owner'),
-      new TextEncoder().encode(JSON.stringify({ pid: process.pid, boot: boot(), started })),
-    );
+    const owner = join(dir, '.mochi-' + randomUUID() + '.tmp');
+    const file = await open(owner, 'wx');
     try {
+      // Compare both lock ages on this volume's timestamp scale. Only the disk
+      // adapter needs process identity, and only while acquiring a project lock.
+      let created: number, booted: number;
       try {
-        await linkOrCopyExclusive(owner.tmp, lock);
+        created = (await file.stat()).mtimeMs;
+        booted = created - uptime() * 1000;
+        const started = created - process.uptime() * 1000;
+        await file.writeFile(JSON.stringify({ pid: process.pid, boot: booted, started }));
+      } finally {
+        await file.close();
+      }
+      try {
+        await linkOrCopyExclusive(owner, lock);
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         const s = await lstat(lock);
-        if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs))) throw busy();
+        if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs, created, booted)))
+          throw busy();
         const now = await lstat(lock);
         if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();
         await rm(lock);
-        await linkOrCopyExclusive(owner.tmp, lock);
+        await linkOrCopyExclusive(owner, lock);
       }
     } finally {
-      await rm(owner.tmp, { force: true });
+      await rm(owner, { force: true });
     }
     return async () => {
       try {
