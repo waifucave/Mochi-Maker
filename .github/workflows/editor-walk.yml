@@ -1,0 +1,70 @@
+name: Editor checks
+on:
+  push:
+    branches: [lane/cx-editors]
+    paths: [.github/workflows/editor-walk.yml]
+
+concurrency:
+  group: editor-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Reopen every interrupted publication
+        run: node packages/core/test/project-exit.mjs
+      - name: Piped command list
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pipe.mochi"
+          node packages/cli/dist/main.js new "$p"
+          printf '%s\n' '[{"name":"part.create","args":{"exportId":"PartPipe"}}]' | node packages/cli/dist/main.js run "$p" /dev/stdin --json
+          node packages/cli/dist/main.js query "$p" part --json | grep -F PartPipe
+      - run: npm run check
+      - run: npm run build:editor
+
+  package:
+    name: Linux desktop package and smoke
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # The app's version is package.json's (packages/desktop/identity.mjs); a tag must match it.
+      APP_DIR: packages/desktop/out/Mochi Maker-${{ matrix.platform }}-${{ matrix.arch }}
+      ARCHIVE: mochi-maker-${{ matrix.platform }}-${{ matrix.arch }}.zip
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:editor
+      - name: Package the app
+        working-directory: packages/desktop
+        run: node build.mjs && node package.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+
+      - name: Smoke test (start, open golden 1, export, quit)
+        working-directory: packages/desktop
+        run: node smoke.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+
+      - name: Zip (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          (cd packages/desktop/out && zip -qry "../../../$ARCHIVE" "Mochi Maker-linux-x64")
+          ls -l "$ARCHIVE"
