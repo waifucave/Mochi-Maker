@@ -175,7 +175,7 @@ The in-window menus stay as they are. In the desktop build, their File actions g
 |---|---|
 | Open, Open Folder (Ctrl+O) | A folder dialog: the project folder (`<name>.mochi/`) is read and opened. |
 | Recent | The last ten project folders that still exist (`<userData>/recent.json`). |
-| Save (Ctrl+S) | Writes the project folder in place, each file atomically (a temporary file, then a rename). Files the project no longer has (deleted meshes, deformers, motions, unused assets) are removed; unrelated files such as notes.json and the command history are left alone and excluded from Save As. A project never saved asks for a folder first. Edits made while the folder is being written stay unsaved and keep the window open. If a write fails, the editor reports the error and keeps the project open. |
+| Save (Ctrl+S) | Writes the project folder in place, each file atomically (a temporary file, then a rename). Files the project no longer has (deleted meshes, deformers, motions, unused assets) are removed; unrelated files such as notes.json and the command history are left alone and excluded from Save As. A project never saved asks for a folder first. Save on close waits for a write already in progress. Edits made during the write keep the window open, with a message naming the folder and saying what remains unsaved. If a write fails, the editor reports the error and keeps the project open. |
 | Save As (Ctrl+Shift+S) | A save dialog; `.mochi` is added to the name. |
 | Import Art, Link Art | A file dialog (PSD, ORA, PNG); the art is imported and linked (below). |
 | Import Physics | A file dialog for `.physics3.json`, run through `physics.import`. |

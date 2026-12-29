@@ -132,3 +132,34 @@ it.each(['host', 'native'])(
     expect(desktop.dirty).toBe(true);
   },
 );
+
+it('joins the pending save when closing or replacing the same project', async () => {
+  const { desktop } = duringSave(() => {});
+  let finish!: () => void;
+  let writing!: () => void;
+  const started = new Promise<void>((resolve) => (writing = resolve));
+  const pending = new Promise<void>((resolve) => (finish = resolve));
+  const write = vi.fn(async () => {
+    writing();
+    await pending;
+    return { dir: '花.mochi', name: '花' };
+  });
+  desktop.api.saveProject = write;
+  const first = desktop.save();
+  await started;
+  const closing = desktop.save();
+  finish();
+  expect(await Promise.all([first, closing])).toEqual([true, true]);
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+it('names the folder and warns that edits during the write still need a save', async () => {
+  const { desktop, editor } = duringSave((e) => {
+    e.session.run('part.create', { exportId: 'PartB' });
+  });
+  const messages: string[] = [];
+  editor.on('message', (m) => messages.push(m.text));
+  expect(await desktop.save()).toBe(false);
+  expect(messages.at(-1)).toMatch(/花.mochi.*newer.*unsaved/i);
+  expect(desktop.dirty).toBe(true);
+});

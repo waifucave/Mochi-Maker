@@ -97,7 +97,7 @@ export class DesktopFiles {
   saved = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
   private reported = '';
-  private saving = false;
+  private saving?: { session: Editor['session']; as: boolean; done: Promise<boolean> };
   private serializing = Promise.resolve();
   /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
   private of: Editor['session'];
@@ -179,15 +179,23 @@ export class DesktopFiles {
 
   /** Saves to the project's folder (asking for one the first time, or with `as`). */
   async save(as = false): Promise<boolean> {
-    if (this.saving) return false;
-    this.saving = true;
-    try {
-      return await this.saveCurrent(as);
-    } catch (e) {
+    const session = this.editor.session;
+    if (this.saving?.session === session) {
+      // Save and Close and project replacement must wait for the actual result.
+      const pending = this.saving;
+      const ok = await pending.done;
+      if (!ok || session !== this.editor.session || this.dirty) return false;
+      return as && !pending.as ? this.save(true) : true;
+    }
+    const done = this.saveCurrent(as).catch((e) => {
       this.editor.report(e);
       return false;
+    });
+    this.saving = { session, as, done };
+    try {
+      return await done;
     } finally {
-      this.saving = false;
+      if (this.saving?.done === done) this.saving = undefined;
     }
   }
 
@@ -227,8 +235,21 @@ export class DesktopFiles {
     this.report();
     // A native dialog may have been open while a newer recovery copy was made.
     if (!this.dirty) await this.api.clearAutosave?.(this.key);
-    if (session !== this.editor.session || this.dirty) return false;
-    this.editor.emit('message', { level: 'info', text: `Saved ${r.dir}.` });
+    if (session !== this.editor.session) return false;
+    const japanese = typeof navigator !== 'undefined' && navigator.language?.startsWith('ja');
+    if (this.dirty) {
+      this.editor.emit('message', {
+        level: 'warning',
+        text: japanese
+          ? `${r.dir} に保存しました。その後の変更はまだ保存されていません。`
+          : `Saved ${r.dir}. Newer changes are still unsaved.`,
+      });
+      return false;
+    }
+    this.editor.emit('message', {
+      level: 'info',
+      text: japanese ? `${r.dir} に保存しました。` : `Saved ${r.dir}.`,
+    });
     return true;
   }
 
