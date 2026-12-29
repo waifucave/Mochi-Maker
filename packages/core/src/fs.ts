@@ -10,6 +10,8 @@ export interface FileSystem {
   writeText(path: string, text: string): Promise<void>;
   readBytes(path: string): Promise<Uint8Array>;
   readChunks?(path: string): AsyncIterable<Uint8Array>;
+  /** Observe the complete folder, including replacements between individual reads. */
+  stableProjectRead?<T>(dir: string, read: () => Promise<T>): Promise<T>;
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Stage every member before replacing the previous project files. */
   writeBatch?(files: AsyncIterable<[string, Uint8Array]>): Promise<void>;

@@ -190,6 +190,12 @@ Closing the window with unsaved work asks **Save**, **Don't Save** or **Cancel**
 (asking for a folder if needed) and then closes; if that save is cancelled, the window stays.
 Don't Save closes and removes the project's auto-saved copies.
 
+When the desktop app opens a project, it remembers the contents of the project files and any
+interrupted save. Before saving, it compares that revision again under the folder lock.
+If another editor saved changes, your edits stay open. Use Save As in another folder to keep
+both versions, or reopen to work with the changes on disk. A recovery copy without a known
+opening revision needs a new destination when the old folder already contains a project.
+
 ## Auto-saved copies and recovery
 
 A [project save journal](core.md) protects the folder during Save. If the app stopped during a

@@ -238,3 +238,23 @@ it('opens a first save interrupted before the manifest was installed and exclude
   expect(messages.join(' ')).toMatch(/changed/);
   expect(await editor.saveFiles()).toEqual(await new Editor().saveFiles());
 });
+
+it('passes the opening revision to each desktop save and keeps edits on a disk conflict', async () => {
+  const { desktop, editor } = duringSave(() => {});
+  const files = [...(await editor.saveFiles())];
+  desktop.api.openProject = async () => ({ dir: 'A', name: 'A', files, diskRevision: 'opened' });
+  await desktop.open();
+  const expected: (string | undefined)[] = [];
+  desktop.api.saveProject = async (_dir, _name, _files, _key, revision) => {
+    expected.push(revision);
+    if (revision === 'saved') throw new Error('changed since it was opened here');
+    return { dir: 'A', name: 'A', diskRevision: 'saved' };
+  };
+  editor.session.run('part.create', { exportId: 'PartFirst' });
+  expect(await desktop.save()).toBe(true);
+  editor.session.run('part.create', { exportId: 'PartSecond' });
+  expect(await desktop.save()).toBe(false);
+  expect(desktop.dirty).toBe(true);
+  expect(await desktop.save(true)).toBe(true);
+  expect(expected).toEqual(['opened', 'saved', undefined]);
+});

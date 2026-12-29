@@ -3,11 +3,12 @@
  * the files of the project's own layout that the new save no longer has are removed, so a saved
  * folder is exactly the project. Other files in the folder are left alone.
  */
+import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
-import { JOURNAL, isProjectFile } from '@mochi-maker/core';
+import { JOURNAL, isProjectFile, MochiError } from '@mochi-maker/core';
 
 async function walk(
   dir: string,
@@ -18,6 +19,11 @@ async function walk(
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     const rel = relative(base, p).split(sep).join('/');
+    if (
+      project &&
+      (rel === '.mochi-save.lock' || /^\.mochi-[^/]+\.tmp$|^\.mochi-save-[^/]+\.ignored$/.test(rel))
+    )
+      continue;
     if (e.isDirectory()) await walk(p, base, out, project);
     else if (e.isFile()) out.push(rel);
     else if (project && e.isSymbolicLink()) {
@@ -117,11 +123,65 @@ export async function readFolder(
   return out;
 }
 
+type Member = [string, Uint8Array];
+const tracked = (name: string) => name === JOURNAL || isProjectFile(name);
+function digest(entries: [string, string][]): string {
+  return createHash('sha256')
+    .update(JSON.stringify(entries.sort(([a], [b]) => (a < b ? -1 : a === b ? 0 : 1))))
+    .digest('hex');
+}
+function bytesRevision(files: Member[]) {
+  return digest(
+    files
+      .filter(([name]) => tracked(name))
+      .map(([name, bytes]) => [name, createHash('sha256').update(bytes).digest('hex')]),
+  );
+}
+async function diskRevision(dir: string, fs: NodeFileSystem) {
+  const entries: [string, string][] = [];
+  for (const name of await walk(dir, dir, [], true)) {
+    if (!tracked(name)) continue;
+    const hash = createHash('sha256');
+    for await (const part of fs.readChunks(join(dir, name))) hash.update(part);
+    entries.push([name, hash.digest('hex')]);
+  }
+  return digest(entries);
+}
+
+/** Hash the raw opening including any recovery record. A recovered view
+ * contains the new values, whereas the folder still holds the old ones. */
+export async function readProject(dir: string) {
+  const disk = new NodeFileSystem();
+  return disk.stableProjectRead(dir, async () => {
+    let warning = '';
+    const files = await readFolder(dir, CAPS.project, (message) => {
+      warning = message;
+    });
+    const marker = join(dir, JOURNAL);
+    const oversized = ((await disk.size(marker)) ?? 0) > CAPS.project.maxEntryBytes;
+    const diskRevisionAtOpen = oversized ? await diskRevision(dir, disk) : bytesRevision(files);
+    return { files, warning, diskRevision: diskRevisionAtOpen };
+  });
+}
+
 /** Saves a project's files into its folder, removing project files it no longer has. */
-export async function writeProject(dir: string, files: [string, Uint8Array][]): Promise<void> {
+export async function writeProject(
+  dir: string,
+  files: Member[],
+  expected?: string | null,
+): Promise<string> {
   for (const [p] of files)
     if (!isProjectFile(p)) throw new Error(`${p} is not a file of a Mochi Maker project.`);
-  await new NodeFileSystem().commitProject(dir, files, true);
+  const disk = new NodeFileSystem();
+  await disk.commitProject(dir, files, true, async (root) => {
+    if (expected !== undefined && (await diskRevision(root, disk)) !== (expected ?? digest([])))
+      throw new MochiError(
+        'E_REVISION_MISMATCH',
+        `${dir} changed since it was opened here. Open it again or use Save As in another folder.`,
+        { path: dir },
+      );
+  });
+  return bytesRevision(files);
 }
 
 /** Writes export files into a folder (relative paths only). */

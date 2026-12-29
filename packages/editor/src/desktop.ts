@@ -18,14 +18,23 @@ type Files = [string, Uint8Array][];
 /** The preload's API (packages/desktop/src/preload.ts). */
 export interface DesktopApi {
   info(): Promise<{ version: string; platform: string; autosaveFolder: string; keep: number }>;
-  openProject(): Promise<{ dir: string; name: string; files: Files } | null>;
-  openRecent(dir: string): Promise<{ dir: string; name: string; files: Files }>;
+  openProject(): Promise<{
+    dir: string;
+    name: string;
+    files: Files;
+    diskRevision?: string;
+    warning?: string;
+  } | null>;
+  openRecent(
+    dir: string,
+  ): Promise<{ dir: string; name: string; files: Files; diskRevision?: string; warning?: string }>;
   saveProject(
     dir: string | null,
     name: string,
     files: Files,
     key: string,
-  ): Promise<{ dir: string; name: string } | null>;
+    diskRevision?: string,
+  ): Promise<{ dir: string; name: string; diskRevision?: string } | null>;
   pickArt(): Promise<{ path: string; name: string; bytes: Uint8Array; mtime: number } | null>;
   readArt(path: string): Promise<{ bytes: Uint8Array; mtime: number; size: number }>;
   watchArt(path: string): Promise<boolean>;
@@ -42,8 +51,16 @@ export interface DesktopApi {
    */
   pickFolder?(use: 'project' | 'export'): Promise<string | null>;
   recent(): Promise<string[]>;
-  autosave(key: string, name: string, dir: string | null, files: Files): Promise<unknown>;
-  recovery(): Promise<{ key: string; name: string; dir: string | null; time: number }[]>;
+  autosave(
+    key: string,
+    name: string,
+    dir: string | null,
+    files: Files,
+    diskRevision?: string,
+  ): Promise<unknown>;
+  recovery(): Promise<
+    { key: string; name: string; dir: string | null; time: number; diskRevision?: string }[]
+  >;
   readAutosave(key: string, time: number): Promise<Files>;
   clearAutosave(key: string): Promise<void>;
   bridge(): Promise<{ url: string; port: number; pairingCode: string } | { error: string }>;
@@ -92,6 +109,7 @@ export const AUTOSAVE_MS = 60_000;
 export class DesktopFiles {
   /** The open project's folder on disk (null: never saved). */
   dir: string | null = null;
+  private diskRevision?: string;
   /** The auto-save key of the open project (new for each project opened or made). */
   key = DesktopFiles.newKey();
   /** The revision last saved to disk. */
@@ -117,6 +135,7 @@ export class DesktopFiles {
       if (this.of !== editor.session) {
         this.of = editor.session;
         this.dir = null;
+        this.diskRevision = undefined;
         this.key = DesktopFiles.newKey();
         this.saved = editor.session.revision;
       }
@@ -154,12 +173,14 @@ export class DesktopFiles {
     name: string;
     files: Files;
     warning?: string;
+    diskRevision?: string;
   }): Promise<void> {
     let warning = r.warning ?? '';
     await this.editor.openFiles(new Map(r.files), r.name, (message) => {
       warning = message;
     });
     this.dir = r.dir;
+    this.diskRevision = r.diskRevision;
     this.key = DesktopFiles.newKey();
     this.saved = this.editor.session.revision;
     this.report();
@@ -241,9 +262,16 @@ export class DesktopFiles {
     const snapshot = await this.snapshot(session);
     if (!snapshot || session !== this.editor.session) return false;
     const { files, revision } = snapshot;
-    const r = await this.api.saveProject(dir, this.editor.name, files, this.key);
+    const r = await this.api.saveProject(
+      dir,
+      this.editor.name,
+      files,
+      this.key,
+      as ? undefined : this.diskRevision,
+    );
     if (!r || session !== this.editor.session) return false;
     this.dir = r.dir;
+    this.diskRevision = r.diskRevision;
     this.saved = revision;
     if (this.editor.name !== r.name) {
       this.editor.name = r.name;
@@ -379,10 +407,11 @@ export class DesktopFiles {
     )
       return false;
     const name = this.editor.name;
-    const dir = this.dir;
+    const dir = this.dir,
+      diskRevision = this.diskRevision;
     const save = this.recoveryWrite.then(async () => {
       if (session !== this.editor.session || snapshot.revision <= this.saved) return false;
-      await this.api.autosave(key, name, dir, snapshot.files);
+      await this.api.autosave(key, name, dir, snapshot.files, diskRevision);
       return true;
     });
     this.recoveryWrite = save.then(
@@ -419,7 +448,12 @@ export class DesktopFiles {
                     click: async () => {
                       d.close();
                       const files = await this.api.readAutosave(m.key, m.time);
-                      await this.load({ dir: m.dir, name: m.name, files });
+                      await this.load({
+                        dir: m.dir,
+                        name: m.name,
+                        files,
+                        diskRevision: m.diskRevision,
+                      });
                       // Not saved yet: the recovered copy counts as unsaved work.
                       this.saved = -1;
                       this.key = m.key;

@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { hostname, uptime } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { promisify } from 'node:util';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import {
   access,
   constants,
@@ -498,17 +498,71 @@ export async function setAsideJournal(dir: string, fs = new NodeFileSystem()): P
   }
 }
 
+// The stamp also covers membership and inode changes. A save that begins
+// and ends between two reads is visible even if it did not touch the manifest.
+async function projectStamp(fs: NodeFileSystem, dir: string) {
+  const lock = join(dir, '.mochi-save.lock');
+  const idle = async () => {
+    const info = await stat(lock).catch((e: NodeJS.ErrnoException) => {
+      if (e.code !== 'ENOENT') throw e;
+    });
+    if (!info) return;
+    const now = performance.timeOrigin + process.uptime() * 1000;
+    if (!(await staleLock(lock, info.size, info.mtimeMs, now, await writerIdentity(now))))
+      throw new MochiError(
+        'E_BUSY',
+        `Another save is in progress. The lock is ${lock}. If no Mochi Maker is open on any computer using this folder, delete this file.`,
+        { path: lock },
+      );
+  };
+  await idle();
+  const hash = createHash('sha256');
+  for (const folder of ['', ...Object.keys(OBJECT_DIRS), 'assets']) {
+    const base = join(dir, folder);
+    fs.checkPath?.(base);
+    for (const entry of await fs.list(base)) {
+      const rel = folder ? folder + '/' + entry : entry;
+      if (!isProjectFile(rel) && rel !== JOURNAL) continue;
+      const path = join(dir, rel);
+      fs.checkPath?.(path);
+      hash.update(JSON.stringify([rel, (await stamp(path))?.id]));
+    }
+  }
+  await idle();
+  return hash.digest('hex');
+}
+
 export class NodeFileSystem implements FileSystem {
   constructor(readonly checkPath?: (path: string) => void) {}
+  async stableProjectRead<T>(dir: string, read: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const before = await projectStamp(this, dir);
+      let value: T;
+      try {
+        value = await read();
+      } catch (e) {
+        if (
+          (await projectStamp(this, dir)) === before ||
+          (e instanceof MochiError && e.code === 'E_REVISION_MISMATCH')
+        )
+          throw e;
+        continue;
+      }
+      if ((await projectStamp(this, dir)) === before) return value;
+    }
+    throw changedDuringRead(dir);
+  }
   async commitProject(
     dir: string,
     files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
     cleanAssets = false,
+    checkBeforeWrite?: (dir: string) => Promise<void>,
   ) {
     await this.mkdir(dir);
     const root = await realpath(dir);
     const release = await claim(root);
     try {
+      await checkBeforeWrite?.(root);
       return await publish(this, root, files, cleanAssets);
     } finally {
       await release();

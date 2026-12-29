@@ -350,6 +350,15 @@ export async function readBundle(
   dir: string,
   onWarning: (message: string, error: MochiError) => void = (message) => console.warn(message),
 ): Promise<ProjectBundle> {
+  const read = () => readMembers(fs, dir, onWarning);
+  return fs.stableProjectRead ? fs.stableProjectRead(dir, read) : read();
+}
+
+async function readMembers(
+  fs: FileSystem,
+  dir: string,
+  onWarning: NonNullable<LoadOptions['onWarning']>,
+): Promise<ProjectBundle> {
   const overlay = await recoveryOverlay(fs, dir, onWarning);
   const paths: [key: string, path: string][] = [[MANIFEST, joinPath(dir, MANIFEST)]];
   for (const file of Object.keys(COLLECTION_FILES)) {

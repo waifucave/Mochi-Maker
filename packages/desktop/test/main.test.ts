@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { PathGuard, ForbiddenPath } from '../src/guard.js';
-import { readFolder, writeFolder, writeProject } from '../src/projectfs.js';
+import { readFolder, readProject, writeFolder, writeProject } from '../src/projectfs.js';
 import { Autosaves } from '../src/autosave.js';
 import { Recent, MAX_RECENT } from '../src/recent.js';
 import { startBridge } from '../src/bridge.js';
@@ -111,6 +111,51 @@ describe('project and export folders', () => {
     await writeProject(dir, [['mochi-project.json', enc('{}')]]);
     expect(await readFile(mesh, 'utf8')).toBe('2');
     expect(await readdir(meshes)).toEqual([]);
+  });
+
+  it('refuses to overwrite a save by another editor after opening, including same-size edits', async () => {
+    const dir = join(root, 'shared.mochi');
+    await writeProject(dir, [
+      ['mochi-project.json', enc('{}')],
+      ['parts.json', enc('old')],
+    ]);
+    const opened = await readProject(dir);
+    await writeFile(join(dir, 'parts.json'), 'new');
+    await expect(writeProject(dir, opened.files, opened.diskRevision)).rejects.toThrow(
+      'changed since it was opened here',
+    );
+    expect(await readFile(join(dir, 'parts.json'), 'utf8')).toBe('new');
+    const fresh = await readProject(dir);
+    const changed: [string, Uint8Array][] = [
+      ['mochi-project.json', enc('{"x":1}')],
+      ['parts.json', enc('new')],
+    ];
+    const revision = await writeProject(dir, changed, fresh.diskRevision);
+    expect(await writeProject(dir, changed, revision)).toBe(revision);
+    await writeFile(join(dir, 'meshes.json'), 'unrelated');
+    await writeFile(join(dir, 'parameters.json'), 'new');
+    await expect(writeProject(dir, changed, revision)).rejects.toMatchObject({
+      code: 'E_REVISION_MISMATCH',
+    });
+    expect((await readdir(dir)).filter((n) => n.startsWith('.mochi-'))).toEqual([]);
+  });
+
+  it('keeps a completed recovery and ignores private writer files on open', async () => {
+    const dir = join(root, 'finished.mochi');
+    await writeProject(dir, [['mochi-project.json', enc('{}')]]);
+    await writeFile(join(dir, '.mochi-save.json'), '{"version":1,"files":[]}');
+    await writeFile(join(dir, '.mochi-old.tmp'), 'old');
+    await writeFile(join(dir, '.mochi-save-old.ignored'), 'old');
+    const opened = await readProject(dir);
+    expect(opened.files.map(([name]) => name).sort()).toEqual([
+      '.mochi-save.json',
+      'mochi-project.json',
+    ]);
+    const { unlink } = await import('node:fs/promises');
+    await unlink(join(dir, '.mochi-save.json'));
+    await expect(
+      writeProject(dir, [['mochi-project.json', enc('changed')]], opened.diskRevision),
+    ).rejects.toThrow('changed since it was opened here');
   });
 
   it('leaves unrelated JSON in a project folder alone on save', async () => {

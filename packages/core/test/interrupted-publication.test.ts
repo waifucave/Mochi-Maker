@@ -357,3 +357,28 @@ it('does not set aside a valid journal when a file is touched during verificatio
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+it('reads the new revision from the start when a complete save lands between members', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-overlap-'));
+  const disk = new NodeFileSystem(),
+    assets = new MemoryAssetStore(),
+    s = Session.create();
+  try {
+    await saveProject(disk, dir, s.doc, assets);
+    s.run('part.create', { exportId: 'PartAdded' });
+    const reader = new NodeFileSystem(),
+      read = reader.readBytes.bind(reader);
+    let count = 0;
+    reader.readBytes = async (path) => {
+      const bytes = await read(path);
+      if (path.endsWith('mochi-project.json') && ++count === 1)
+        await saveProject(disk, dir, s.doc, assets);
+      return bytes;
+    };
+    const reopened = await loadProject(reader, dir);
+    expect(canonicalText(reopened.doc)).toBe(canonicalText(s.doc));
+    expect(count).toBe(2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

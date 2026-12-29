@@ -17,6 +17,7 @@ export interface AutosaveMeta {
   name: string;
   /** The project's folder, when it has one. */
   dir: string | null;
+  diskRevision?: string;
   time: number;
 }
 

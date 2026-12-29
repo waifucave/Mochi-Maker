@@ -11,8 +11,13 @@ contextBridge.exposeInMainWorld('mochiDesktop', {
   info: () => call('app:info'),
   openProject: () => call('project:open'),
   openRecent: (dir: string) => call('project:openRecent', { dir }),
-  saveProject: (dir: string | null, name: string, files: Files, key: string) =>
-    call('project:save', { dir, name, files, key }),
+  saveProject: (
+    dir: string | null,
+    name: string,
+    files: Files,
+    key: string,
+    diskRevision?: string,
+  ) => call('project:save', { dir, name, files, key, diskRevision }),
   pickArt: () => call('art:pick'),
   readArt: (path: string) => call('art:read', { path }),
   watchArt: (path: string) => call('art:watch', { path }),
@@ -24,8 +29,8 @@ contextBridge.exposeInMainWorld('mochiDesktop', {
   pickModel: () => call('model:pick'),
   exportToFolder: (files: Files) => call('export:folder', { files }),
   recent: () => call('recent:list'),
-  autosave: (key: string, name: string, dir: string | null, files: Files) =>
-    call('autosave:save', { key, name, dir, files }),
+  autosave: (key: string, name: string, dir: string | null, files: Files, diskRevision?: string) =>
+    call('autosave:save', { key, name, dir, files, diskRevision }),
   recovery: () => call('autosave:recovery'),
   readAutosave: (key: string, time: number) => call('autosave:read', { key, time }),
   clearAutosave: (key: string) => call('autosave:clear', { key }),

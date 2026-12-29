@@ -33,6 +33,7 @@ import {
   checkFileSize,
   isFolder,
   readFolder,
+  readProject,
   writeFolder,
   writeProject,
 } from './projectfs.js';
@@ -168,12 +169,9 @@ const filesArg = (v: unknown): Files => {
 
 async function openFolder(dir: string) {
   await guard.allow(dir);
-  let warning = '';
-  const files = await readFolder(dir, CAPS.project, (message) => {
-    warning = message;
-  });
+  const project = await readProject(dir);
   await recent.add(dir);
-  return { dir, name: projectName(dir), files, warning };
+  return { dir, name: projectName(dir), ...project };
 }
 
 /** Every IPC handler: the preload's API, one channel each. */
@@ -206,9 +204,13 @@ const handlers: Record<string, (e: IpcMainInvokeEvent, a: Record<string, unknown
       dir = p.toLowerCase().endsWith('.mochi') ? p : `${p}.mochi`;
       await guard.allow(dir);
     }
-    await writeProject(dir, filesArg(a.files));
+    const diskRevision = await writeProject(
+      dir,
+      filesArg(a.files),
+      typeof a.diskRevision === 'string' ? a.diskRevision : null,
+    );
     await recent.add(dir);
-    return { dir, name: projectName(dir) };
+    return { dir, name: projectName(dir), diskRevision };
   },
   // A model folder for import: read, never written. Only the chosen folder and below.
   'model:pick': async () => {
@@ -280,6 +282,7 @@ const handlers: Record<string, (e: IpcMainInvokeEvent, a: Record<string, unknown
         key: String(a.key),
         name: String(a.name),
         dir: typeof a.dir === 'string' ? a.dir : null,
+        diskRevision: typeof a.diskRevision === 'string' ? a.diskRevision : undefined,
       },
       filesArg(a.files),
     ),
