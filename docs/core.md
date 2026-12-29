@@ -308,7 +308,9 @@ Name.mochi/
 - After an interrupted save, opening the folder reads the committed revision without changing
   the disk. The next save finishes installing it. A member that matches neither hash means
   someone changed the folder later. The reader ignores the entire journal and warns you.
-  Check the folder and save to another location in that case. Older versions ignore the journal,
+  Review the folder and use `mochi-maker save-as <project> <new-folder>` for a separate copy.
+  To resume work in the original folder, `mochi-maker set-aside-journal <project>` renames an
+  ignored journal, prints its backup path and leaves the other files alone. Reopen before editing. Older versions ignore the journal,
   so reopen and save with a journal-aware version before using an older one.
 - This applies to project saves on a local disk. History, exported files and storage device
   failures are outside that guarantee. After building, run `node packages/core/test/project-exit.mjs`

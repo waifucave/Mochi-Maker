@@ -16,7 +16,7 @@ export type Journal = { version: 1; files: Change[] };
 export function conflict(path: string) {
   return new MochiError(
     'E_REVISION_MISMATCH',
-    `Ignored the interrupted save because ${path} changed. Check the project and save a copy elsewhere.`,
+    `Ignored ${JOURNAL} because ${path} changed. Review the project before using Save As or explicitly setting the journal aside.`,
     { path },
   );
 }
@@ -36,7 +36,7 @@ export async function readJournal(fs: FileSystem, dir: string): Promise<Journal 
   const invalid = () =>
     new MochiError(
       'E_PROJECT_FORMAT',
-      `Ignored an invalid interrupted save in ${path}. Save a copy elsewhere.`,
+      `Ignored an invalid interrupted save in ${path}. Use Save As or explicitly set the journal aside after reviewing the project.`,
       { path },
     );
   const data = await readCapped(fs, path, LIMITS.projectArchive.maxEntryBytes);

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { mkdtemp, rm, cp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
-import { NodeFileSystem } from '@mochi-maker/core/node';
+import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
 import {
   Session,
   MemoryAssetStore,
@@ -87,6 +87,8 @@ it('opens one whole revision after every real rename and removal, then finishes 
     expect(cuts.filter((c) => c.op.startsWith('remove motion_'))).toHaveLength(2);
     expect(cuts.at(-1)?.op).toBe('remove .mochi-save.json');
     for (const [i, { folder, op }] of cuts.entries()) {
+      if (i === commit)
+        await expect(setAsideJournal(folder)).rejects.toMatchObject({ code: 'E_RANGE' });
       const reopened = await loadProject(fs, folder);
       expect(canonicalText(reopened.doc), op).toBe(i < commit ? before : after);
       if (i >= commit) {
@@ -124,6 +126,7 @@ it('leaves a later edit alone when an interrupted save no longer matches', async
     const warnings: string[] = [];
     const result = await loadProject(fs, dir, { onWarning: (message) => warnings.push(message) });
     expect(warnings.join(' ')).toContain('parts.json');
+    expect(warnings.join(' ')).toContain('.mochi-save.json');
     expect(canonicalText(result.doc)).toBe(before);
     await expect(saveProject(fs, dir, s.doc, assets)).rejects.toMatchObject({
       code: 'E_REVISION_MISMATCH',

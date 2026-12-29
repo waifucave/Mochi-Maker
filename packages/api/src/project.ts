@@ -8,6 +8,8 @@
  */
 import {
   DocView,
+  FolderAssetStore,
+  joinPath,
   MemoryAssetStore,
   MochiError,
   Session,
@@ -168,16 +170,23 @@ export class Project {
     readonly session: Session,
     readonly assets: AssetStore,
     /** The project folder, or null for a project held only in memory. */
-    readonly dir: string | null,
+    private folder: string | null,
     private readonly fs: FileSystem,
     private readonly author: string,
     savedLog: number,
-    readonly openWarnings: readonly string[] = [],
+    private warnings: readonly string[] = [],
   ) {
     this.savedLog = savedLog;
     this.savedRevision = session.revision;
     this.snapshots.set(session.revision, session.doc);
     session.onChange(({ revision }) => this.snapshots.set(revision, session.doc));
+  }
+
+  get dir() {
+    return this.folder;
+  }
+  get openWarnings() {
+    return this.warnings;
   }
 
   /** A new project in memory only (it cannot be saved). */
@@ -714,24 +723,47 @@ export class Project {
   }
 
   /** Saves the project folder and appends the new history entries. */
-  async save(): Promise<SaveReport> {
-    if (this.dir === null)
+  save(): Promise<SaveReport> {
+    return this.write();
+  }
+
+  /** Save the current revision in a new empty folder. Later saves use that folder. */
+  saveAs(destination: string): Promise<SaveReport> {
+    return this.write(destination);
+  }
+
+  private async write(destination?: string): Promise<SaveReport> {
+    if (destination !== undefined && !destination.trim())
+      throw new MochiError('E_SCHEMA', 'Save As needs a destination folder.');
+    if (this.dir === null && destination === undefined)
       throw new MochiError(
         'E_NO_PROJECT',
         'This project is in memory only; create it in a folder with Project.create(dir) to save it.',
       );
-    const dir = this.dir;
     const { doc, revision, log } = this.session;
     const end = log.length;
     const write = this.saving.then(async () => {
+      const dir = destination ?? this.dir!;
+      if (destination !== undefined && (await this.fs.list(dir)).length)
+        throw new MochiError(
+          'E_PROJECT_FORMAT',
+          `Save As needs an empty folder. ${dir} already contains files.`,
+          { path: dir },
+        );
       const report = await saveProject(this.fs, dir, doc, this.assets);
+      const first = destination === undefined ? this.savedLog : 0;
       // A new project's history starts with its init entry; later saves append what is new (the
       // first save after opening appends the segment with its base entry).
-      const entries = log.slice(this.savedLog, end);
+      const entries = log.slice(first, end);
       const path = historyPath(dir);
-      if (log[0]?.op === 'init' && this.savedLog === 0)
+      if (log[0]?.op === 'init' && first === 0)
         await this.fs.writeText(path, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
       else await appendHistory(this.fs, path, entries);
+      if (destination !== undefined) {
+        this.folder = destination;
+        if (this.assets instanceof FolderAssetStore) this.assets.useFolder(joinPath(dir, 'assets'));
+      }
+      this.warnings = [];
       this.savedLog = end;
       this.savedRevision = revision;
       return report;

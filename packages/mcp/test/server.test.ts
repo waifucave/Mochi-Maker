@@ -654,3 +654,37 @@ it('tells the bot when it ignored an invalid save journal and protects the folde
   expect(opened.data.warnings[0]).toContain('.mochi-save.json');
   expect((await tool('mochi_project', { action: 'save' })).error.code).toBe('E_PROJECT_FORMAT');
 });
+
+it('saves live edits to another allowed folder and explicitly archives an unusable journal', async () => {
+  const path = join(root, 'damaged.mochi'),
+    other = join(root, 'copy.mochi'),
+    marker = join(path, '.mochi-save.json');
+  const { tool } = client();
+  await tool('mochi_project', { action: 'new', path });
+  await writeFile(marker, '{');
+  await tool('mochi_project', { action: 'open', path });
+  await tool('mochi_run', {
+    label: 'Add',
+    commands: [{ name: 'part.create', args: { exportId: 'PartCopy' } }],
+  });
+  expect((await tool('mochi_project', { action: 'saveAs', path: outside })).error.code).toBe(
+    'E_FORBIDDEN',
+  );
+  expect((await tool('mochi_project', { action: 'saveAs', path: other })).data).toMatchObject({
+    path: other,
+    dirty: false,
+    counts: { part: 1 },
+  });
+  expect(await readFile(marker, 'utf8')).toBe('{');
+  expect(await readFile(join(other, 'parts.json'), 'utf8')).toContain('PartCopy');
+  expect(await readFile(join(path, 'parts.json'), 'utf8')).not.toContain('PartCopy');
+  const denied = await client({ scope: 'read' }).tool('mochi_project', {
+    action: 'setAsideJournal',
+    path,
+  });
+  expect(denied.error.code).toBe('E_FORBIDDEN');
+  const result = await tool('mochi_project', { action: 'setAsideJournal', path });
+  expect(await readFile(result.data.journalBackup, 'utf8')).toBe('{');
+  expect((await tool('mochi_project', { action: 'open', path })).data.warnings).toBeUndefined();
+  expect((await tool('mochi_project', { action: 'save' })).error).toBeUndefined();
+});

@@ -24,6 +24,7 @@ import {
   STANDARD_PARAMETERS,
   STANDARD_PARAMETER_GROUPS,
 } from '@mochi-maker/core';
+import { setAsideJournal } from '@mochi-maker/core/node';
 import { Project, errorJson, type ErrorJson, type RenderOptions } from '@mochi-maker/api';
 import { BridgeBackend, ProjectBackend, type Backend, type MovieArgs } from './backend.js';
 import { docText, docTopics } from './docs.js';
@@ -248,13 +249,24 @@ export class MochiMcpServer {
         name: 'mochi_project',
         title: 'Project',
         description:
-          'Open, create, save or close the project, or get its status (path, revision, counts, dirty flag). "importModel" opens a .moc3 model (model: its folder, its .model3.json or a zip of it) as a new project in path; the result has the import report and a notice in "notices". Paths must be inside the allowed directories.',
+          'Use saveAs to save current edits to a new folder. Use setAsideJournal to rename an ignored .mochi-save.json after checking the project. Open, create, save or close the project, or get its status (path, revision, counts, dirty flag). "importModel" opens a .moc3 model (model: its folder, its .model3.json or a zip of it) as a new project in path; the result has the import report and a notice in "notices". Paths must be inside the allowed directories.',
         inputSchema: obj(
           {
             action: str('What to do', {
-              enum: ['new', 'open', 'importModel', 'save', 'close', 'status'],
+              enum: [
+                'new',
+                'open',
+                'importModel',
+                'save',
+                'saveAs',
+                'setAsideJournal',
+                'close',
+                'status',
+              ],
             }),
-            path: str('Project folder (new, open, importModel: the new project)'),
+            path: str(
+              'Project folder for new, open, importModel or setAsideJournal. For saveAs supply a new, empty folder.',
+            ),
             model: str(
               'A .moc3 model folder, its .model3.json, or a zip of the model (importModel)',
             ),
@@ -274,7 +286,9 @@ export class MochiMcpServer {
         ),
         readOnly: false,
         scope: (a) =>
-          a.action === 'new' || a.action === 'save' || a.action === 'importModel' ? 'edit' : 'read',
+          ['new', 'save', 'saveAs', 'setAsideJournal', 'importModel'].includes(String(a.action))
+            ? 'edit'
+            : 'read',
         call: async (a) => {
           const action = need<string>(a, 'action', 'string');
           if (action === 'status') return this.status();
@@ -283,6 +297,23 @@ export class MochiMcpServer {
               'E_FORBIDDEN',
               'In bridge mode the editor holds the document: the person opens, creates and saves projects there. Only "status" works here.',
             );
+          if (action === 'setAsideJournal') {
+            const path = this.paths.check(need<string>(a, 'path', 'string'), 'The project');
+            return { path, journalBackup: await setAsideJournal(path) };
+          }
+          if (action === 'saveAs') {
+            const path = this.paths.check(need<string>(a, 'path', 'string'), 'The destination');
+            const project = this.requireProject();
+            await project.saveAs(path);
+            if (!(this.backend instanceof ProjectBackend) || this.backend.project !== project)
+              throw new MochiError(
+                'E_REVISION_MISMATCH',
+                `Saved ${path}. A different project is now open.`,
+                { path },
+              );
+            this.changed();
+            return this.status();
+          }
           if (action === 'open' || action === 'new' || action === 'importModel') this.checkSaved();
           if (action === 'open') await this.open(need<string>(a, 'path', 'string'));
           else if (action === 'new') {

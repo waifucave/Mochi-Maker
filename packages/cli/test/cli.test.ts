@@ -487,3 +487,26 @@ async function firstMesh(p: string): Promise<string> {
   const list = Array.isArray(rows) ? rows : (rows.items ?? []);
   return list[0]!.uid;
 }
+
+it('saves a copy with an ignored journal and renames the original record only on request', async () => {
+  const src = join(dir, 'interrupted.mochi'),
+    dest = join(dir, '別の名前.mochi');
+  expect((await cli('new', src)).code).toBe(0);
+  const marker = join(src, '.mochi-save.json');
+  await writeFile(marker, '{"version":42}');
+  const copy = await cli('save-as', src, dest, '--json');
+  expect(copy.code, copy.stderr).toBe(0);
+  expect(JSON.parse(copy.stdout)).toMatchObject({
+    path: dest,
+    warnings: [expect.stringContaining('.mochi-save.json')],
+  });
+  expect(await readFile(marker, 'utf8')).toBe('{"version":42}');
+  expect((await cli('save-as', src, dest)).code).toBe(1);
+  const result = await cli('set-aside-journal', src, '--json');
+  expect(result.code).toBe(0);
+  const backup = JSON.parse(result.stdout).journalBackup;
+  expect(backup).not.toBe(marker);
+  expect(await readFile(backup, 'utf8')).toBe('{"version":42}');
+  expect((await cli('query', dest, 'part')).code).toBe(0);
+  expect((await cli('run', src, join(dir, 'rig.jsonl'))).code).toBe(0);
+});

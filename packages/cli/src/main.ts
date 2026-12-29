@@ -24,7 +24,7 @@ import {
   type Kind,
   VERSION,
 } from '@mochi-maker/core';
-import { NodeFileSystem } from '@mochi-maker/core/node';
+import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
 import type { ReimportResult } from '@mochi-maker/art';
 import {
   OPERATIONS,
@@ -139,6 +139,21 @@ function need(p: Parsed, n: number, usage: string): string[] {
 async function openProject(dir: string) {
   const { doc, assets } = await loadProject(fs, dir);
   return { session: Session.open(doc), assets };
+}
+
+async function cmdSaveAs(p: Parsed) {
+  const [, source, path] = need(p, 3, 'save-as <project> <new-folder>');
+  const project = await Project.open(source!);
+  const warnings = project.openWarnings;
+  const report = await project.saveAs(path!);
+  out(p, { path, warnings, ...report }, () => [...warnings, `Saved ${path}.`].join('\n'));
+  return 0;
+}
+async function cmdSetAside(p: Parsed) {
+  const [, path] = need(p, 2, 'set-aside-journal <project>');
+  const journalBackup = await setAsideJournal(path!);
+  out(p, { path, journalBackup }, () => `Moved the ignored save journal to ${journalBackup}.`);
+  return 0;
 }
 
 async function cmdNew(p: Parsed): Promise<number> {
@@ -867,6 +882,8 @@ const HELP = `mochi-maker ${VERSION} — Mochi Maker's command-line tool
 
 Usage:
   mochi-maker new <dir> [--canvas WxH] [--ppu N] [--origin X,Y]
+  mochi-maker save-as <project> <new-folder>
+  mochi-maker set-aside-journal <project>
   mochi-maker run <project> <commands.jsonl|commands.json|script.mjs> [--dry-run] [--label L] [--author A] [--preview dir]
   mochi-maker import <project> <file.psd|file.ora|file.png|folder> [--no-meshes] [--include-hidden]
         [--parent ref] [--spacing N] [--margin N] [--tolerance N] [--preview out.png] [--dry-run]
@@ -892,6 +909,8 @@ Exit codes: 0 success, 1 command or validation errors, 2 usage errors, 3 interna
 
 const COMMAND_TABLE: Record<string, (p: Parsed) => Promise<number>> = {
   new: cmdNew,
+  'save-as': cmdSaveAs,
+  'set-aside-journal': cmdSetAside,
   run: cmdRun,
   import: cmdImport,
   reimport: cmdReimport,

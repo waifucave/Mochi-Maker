@@ -391,6 +391,38 @@ async function publish(
   return { written, removed };
 }
 
+// A deliberate recovery operation. Never move a valid, committed save.
+export async function setAsideJournal(dir: string): Promise<string> {
+  const root = await realpath(dir);
+  const marker = await member(root, JOURNAL);
+  const release = await claim(root);
+  try {
+    const before = await stamp(marker);
+    if (!before)
+      throw new MochiError('E_NOT_FOUND', `No ${marker} to set aside.`, { path: marker });
+    try {
+      await readJournal(new NodeFileSystem(), root);
+    } catch (e) {
+      if (
+        !(e instanceof MochiError) ||
+        !['E_REVISION_MISMATCH', 'E_PROJECT_FORMAT'].includes(e.code)
+      )
+        throw e;
+      if ((await stamp(marker))?.id !== before.id) throw conflict(marker);
+      const backup = join(root, `.mochi-save-${randomUUID()}.ignored`);
+      await rename(marker, backup);
+      return backup;
+    }
+    throw new MochiError(
+      'E_RANGE',
+      `${marker} is recoverable. Open and save the project to finish it.`,
+      { path: marker },
+    );
+  } finally {
+    await release();
+  }
+}
+
 export class NodeFileSystem implements FileSystem {
   async commitProject(
     dir: string,

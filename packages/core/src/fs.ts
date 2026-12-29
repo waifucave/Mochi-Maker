@@ -136,8 +136,12 @@ export class FolderAssetStore implements AssetStore {
   private readonly added = new MemoryAssetStore();
   constructor(
     private readonly fs: FileSystem,
-    private readonly dir: string,
+    private dir: string,
   ) {}
+  /** Save As moves the backing folder without discarding still-unsaved imports. */
+  useFolder(dir: string) {
+    this.dir = dir;
+  }
   /** The asset's file: images are stored as .png, sounds as .wav. */
   private async path(hash: string): Promise<string | undefined> {
     for (const ext of ['png', 'wav']) {
