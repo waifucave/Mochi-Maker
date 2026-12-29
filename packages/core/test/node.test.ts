@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -35,6 +35,20 @@ it('publishes a whole concurrent write and leaves a read-only file alone', async
     await chmod(path, 0o444);
     await expect(fs.writeText(path, 'change')).rejects.toThrow();
     expect(await fs.readText(path)).toBe(saved);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('keeps an existing file group-writable when the creation mask excludes group writes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-mode-'));
+  const path = join(dir, 'shared.json');
+  try {
+    await writeFile(path, 'before');
+    await chmod(path, 0o664);
+    const before = (await stat(path)).mode & 0o777;
+    await new NodeFileSystem().writeText(path, 'after');
+    expect((await stat(path)).mode & 0o777).toBe(before);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

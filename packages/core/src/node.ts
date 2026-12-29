@@ -35,6 +35,8 @@ export async function writeAtomic(path: string, bytes: Uint8Array): Promise<void
   try {
     try {
       await file.writeFile(bytes);
+      // open() applies the process mask, even when replacing a shared file.
+      if (mode !== undefined && process.platform !== 'win32') await file.chmod(mode);
     } finally {
       await file.close();
     }
