@@ -83,6 +83,37 @@ describe('MCP server', () => {
     }
   });
 
+  it('keeps unsaved work on open, new, model import and close', async () => {
+    const { tool } = client();
+    const path = join(root, '絵🌸.mochi');
+    const other = join(root, 'other.mochi');
+    await tool('mochi_project', { action: 'new', path });
+    await tool('mochi_run', {
+      label: 'Part',
+      commands: [{ name: 'part.create', args: { exportId: 'PartA' } }],
+    });
+    for (const request of [
+      { action: 'open', path: join(root, 'g1.mochi') },
+      { action: 'new', path: other },
+      { action: 'importModel', path: other, model: join(root, 'model') },
+      { action: 'close' },
+    ]) {
+      const result = await tool('mochi_project', request);
+      expect(result.error?.message).toMatch(/unsaved changes/);
+      expect((await tool('mochi_project', { action: 'status' })).data).toMatchObject({
+        dirty: true,
+        revision: 1,
+      });
+    }
+    await expect(readFile(join(other, 'mochi-project.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    await tool('mochi_project', { action: 'save' });
+    expect((await tool('mochi_project', { action: 'new', path: other })).error).toBeUndefined();
+    await tool('mochi_project', { action: 'open', path });
+    expect((await tool('mochi_query', { kind: 'part' })).data.total).toBe(1);
+  });
+
   it('initializes and lists the tools that need neither rendering nor introspection', async () => {
     const { rpc } = client();
     const init = (await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {} }))

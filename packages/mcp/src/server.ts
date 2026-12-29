@@ -208,7 +208,17 @@ export class MochiMcpServer {
     return b.project;
   }
 
+  private checkSaved(): void {
+    if (this.backend instanceof ProjectBackend && this.backend.project.dirty)
+      throw new MochiError(
+        'E_RANGE',
+        'The project has unsaved changes. Save first (action "save").',
+      );
+  }
+
   private attach(b: Backend): void {
+    // Check again after reading the replacement in case another call edited the old project.
+    this.checkSaved();
     this.unsubscribeProject?.();
     void this.backend?.close();
     this.backend = b;
@@ -271,6 +281,7 @@ export class MochiMcpServer {
               'E_FORBIDDEN',
               'In bridge mode the editor holds the document: the person opens, creates and saves projects there. Only "status" works here.',
             );
+          if (action === 'open' || action === 'new' || action === 'importModel') this.checkSaved();
           if (action === 'open') await this.open(need<string>(a, 'path', 'string'));
           else if (action === 'new') {
             const dir = this.paths.check(need<string>(a, 'path', 'string'), 'The project');
@@ -290,11 +301,7 @@ export class MochiMcpServer {
           } else if (action === 'save') await this.requireProject().save();
           else if (action === 'close') {
             const p = this.requireProject();
-            if (p.dirty && a.discard !== true)
-              throw new MochiError(
-                'E_RANGE',
-                'The project has unsaved changes. Save first (action "save").',
-              );
+            if (a.discard !== true) this.checkSaved();
             this.unsubscribeProject?.();
             await p.close();
             this.backend = null;
