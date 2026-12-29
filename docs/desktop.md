@@ -192,6 +192,11 @@ Don't Save closes and removes the project's auto-saved copies.
 
 ## Auto-saved copies and recovery
 
+A [project save journal](core.md) protects the folder during Save. If the app stopped during a
+save, reopen the folder and save again to finish the write. If the editor reports a conflict,
+inspect the later edits and use Save As in a different folder. The copies below cover edits that
+were still unsaved.
+
 - **When:** every 60 seconds, if the project has unsaved changes (`AUTOSAVE_MS`), including while a Save dialog is open.
 - **What:** the whole project folder, as a save writes it, plus `meta.json` (the name, the
   project's folder if it has one, and the time).

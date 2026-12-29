@@ -1029,4 +1029,4 @@ The list is `STANDARD_PARAMETERS` and `STANDARD_PARAMETER_GROUPS` in `@mochi-mak
 
 ## Panel language
 
-The embedded panel uses Japanese for its main menus, tools, card tabs, Home, unsaved-work choices and editing dialogs when the browser language is Japanese. File names, project text, command identifiers and shortcuts stay as entered.
+The embedded panel uses Japanese for its main menus, tools, card tabs, Home, unsaved-work choices and editing dialogs when the host selects Japanese. Set `window.mochiPanel.language` to `ja-JP` or `en-US` before startup. A missing or blank value follows the browser language. File names, project text, command identifiers and shortcuts stay as entered.

@@ -300,7 +300,19 @@ Name.mochi/
   (`project.motionSyncOrder`, `motionsync.json`); version 12 the motions' `motionSync`
   (null for older motions).
 - On disk each file is written to a new temporary file and renamed when complete.
-  On POSIX systems replacement preserves existing permission bits. Atomic replacement requires a writable folder. If it is read-only, save to a different folder. This protects individual files. The disk writer stages all changed project members before replacing the first. If a rename fails, the writer restores members it replaced and leaves later edits alone. Final renames still happen one by one. A process killed during them cannot run this rollback.
+  On POSIX systems replacement preserves existing permission bits. Atomic replacement requires a writable folder. If it is read-only, save to a different folder.
+- A project save first writes new images and sounds under their content names. It flushes and
+  renames one hidden file, `.mochi-save.json`, with the changed JSON text, removals and the
+  previous and new SHA-256 of every changed member. That rename commits the save. The writer
+  then replaces or removes the members and deletes the journal last.
+- After an interrupted save, opening the folder reads the committed revision without changing
+  the disk. The next save finishes installing it. A member that matches neither hash means
+  someone changed the folder later. The reader ignores the entire journal and warns you.
+  Check the folder and save to another location in that case. Older versions ignore the journal,
+  so reopen and save with a journal-aware version before using an older one.
+- This applies to project saves on a local disk. History, exported files and storage device
+  failures are outside that guarantee. After building, run `node packages/core/test/project-exit.mjs`
+  to stop the writer after each project rename and removal, reopen it and save again.
 - On Unix, `run <project> /dev/stdin` accepts a piped JSON command array. Streams have no stored revision to compare.
 - A file replaced or modified while it is being read on disk reports `E_REVISION_MISMATCH`. Open the current file again.
 - A missing source image or sound stops the save before any project file changes.

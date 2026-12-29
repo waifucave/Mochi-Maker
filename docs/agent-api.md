@@ -73,7 +73,7 @@ on files from others, and one past a cap is refused with `E_TOO_LARGE` ([`limits
 
 | Tool | Purpose |
 |---|---|
-| `mochi_project` | Save unsaved changes or explicitly close with `discard: true` before switching projects. Actions include `new`, `open`, `importModel` (`model`: a `.moc3` model folder or its `.model3.json`; `path`: the new project; the result adds `report` and `notices`), `save`, `close`, `status` |
+| `mochi_project` | Save unsaved changes or explicitly close with `discard: true` before switching projects. If a save journal conflicts with later edits, `open` and `status` include `warnings` (also available as `Project.openWarnings`). Actions include `new`, `open`, `importModel` (`model`: a `.moc3` model folder or its `.model3.json`; `path`: the new project; the result adds `report` and `notices`), `save`, `close`, `status` |
 | `mochi_describe` | commands, operations, object schemas, error codes |
 | `mochi_query` | objects by kind, filter, fields and paging; one object by `ref` |
 | `mochi_run` | a transaction: `{ label, commands, dryRun?, expectRevision?, preview? }` → results, revision, changes, a structural diff, and with `preview` a render of the result |
