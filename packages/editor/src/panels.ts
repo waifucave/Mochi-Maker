@@ -2250,7 +2250,9 @@ export class ParameterPalette {
       h(
         'button.pname',
         {
-          title: `${p.name || p.exportId}: click to pick it for keys; double-click to edit its keys`,
+          title: japanesePanel()
+            ? `${p.name || p.exportId} をクリックして選択し、ダブルクリックでキーを編集します。`
+            : `${p.name || p.exportId}: click to pick it for keys; double-click to edit its keys`,
           on: {
             click: () => {
               this.lastParam = p.uid;
@@ -2660,7 +2662,9 @@ export class ValidationPalette {
                   if (r.report.problems.length === 0)
                     this.editor.emit('message', {
                       level: 'info',
-                      text: `The export check passed: version ${r.report.mocVersion}, ${r.files.length} files.`,
+                      text: japanesePanel()
+                        ? `書き出しの検証に成功しました。バージョン ${r.report.mocVersion}、${r.files.length} ファイル。`
+                        : `The export check passed: version ${r.report.mocVersion}, ${r.files.length} files.`,
                     });
                 } catch (e) {
                   const d = (e as { details?: { problems?: ValidationPalette['exportProblems'] } })

@@ -154,7 +154,10 @@ export class DesktopFiles {
     this.key = DesktopFiles.newKey();
     this.saved = this.editor.session.revision;
     this.report();
-    this.editor.emit('message', { level: 'info', text: `Opened ${r.dir ?? r.name}.` });
+    this.editor.emit('message', {
+      level: 'info',
+      text: japanesePanel() ? `${r.dir ?? r.name} を開きました。` : `Opened ${r.dir ?? r.name}.`,
+    });
   }
 
   /** A model folder for import, from a folder dialog; null when cancelled. */
@@ -289,11 +292,13 @@ export class DesktopFiles {
     if (out)
       this.editor.emit('message', {
         level: out.unmatched.length ? 'warning' : 'info',
-        text: `${r.name}: ${out.added.length} physics group(s) added, ${out.replaced.length} replaced${
-          out.unmatched.length
-            ? `; no parameter for ${out.unmatched.map((u) => `${u.setting}'s ${u.parameter}`).join(', ')}`
-            : ''
-        }.`,
+        text: japanesePanel()
+          ? `${r.name} の物理演算グループを ${out.added.length} 件追加し、${out.replaced.length} 件置き換えました。${out.unmatched.length ? '対応するパラメータなし ' + out.unmatched.map((u) => u.setting + ' / ' + u.parameter).join('、') : ''}`
+          : `${r.name}: ${out.added.length} physics group(s) added, ${out.replaced.length} replaced${
+              out.unmatched.length
+                ? `; no parameter for ${out.unmatched.map((u) => `${u.setting}'s ${u.parameter}`).join(', ')}`
+                : ''
+            }.`,
       });
   }
 
@@ -311,7 +316,12 @@ export class DesktopFiles {
         });
         return null;
       }
-      return { files, what: `version ${r.report.mocVersion}, ${files.length} files,` };
+      return {
+        files,
+        what: japanesePanel()
+          ? `バージョン ${r.report.mocVersion} の ${files.length} ファイル`
+          : `version ${r.report.mocVersion}, ${files.length} files,`,
+      };
     });
   }
 
@@ -322,7 +332,12 @@ export class DesktopFiles {
     const made = await make();
     const out = made && (await this.api.exportToFolder(made.files, dir));
     if (made && out)
-      this.editor.emit('message', { level: 'info', text: `Exported ${made.what} to ${out.dir}.` });
+      this.editor.emit('message', {
+        level: 'info',
+        text: japanesePanel()
+          ? `${made.what}を ${out.dir} に書き出しました。`
+          : `Exported ${made.what} to ${out.dir}.`,
+      });
   }
 
   /** Copies unsaved work every minute. */

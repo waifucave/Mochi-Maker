@@ -163,3 +163,20 @@ it('names the folder and warns that edits during the write still need a save', a
   expect(messages.at(-1)).toMatch(/花.mochi.*newer.*unsaved/i);
   expect(desktop.dirty).toBe(true);
 });
+
+it('names the export folder in a Japanese panel receipt', async () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP' });
+  try {
+    const { editor, desktop } = duringSave(() => {});
+    const g = await golden1();
+    editor.openSession(g.session, g.assets, 'art');
+    desktop.api.exportToFolder = async () => ({ dir: 'output/絵🌸' });
+    const messages: string[] = [];
+    editor.on('message', (m) => messages.push(m.text));
+    await desktop.exportToFolder();
+    expect(messages.at(-1)).toMatch(/ファイル.*output\/絵🌸.*書き出しました/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

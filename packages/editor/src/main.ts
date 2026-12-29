@@ -275,7 +275,10 @@ async function openFileList(files: File[]): Promise<void> {
     await editor.openFiles(map);
     remember(editor.name);
     closeHomeOnOpen();
-    editor.emit('message', { level: 'info', text: `Opened ${editor.name}.` });
+    editor.emit('message', {
+      level: 'info',
+      text: japanesePanel() ? `${editor.name} を開きました。` : `Opened ${editor.name}.`,
+    });
   } catch (e) {
     editor.report(e);
   }
@@ -340,7 +343,10 @@ async function importModelFiles(
     const r = await editor.importModel(files);
     desktop?.imported();
     closeHomeOnOpen();
-    editor.emit('message', { level: 'info', text: `Imported ${editor.name}.` });
+    editor.emit('message', {
+      level: 'info',
+      text: japanesePanel() ? `${editor.name} を読み込みました。` : `Imported ${editor.name}.`,
+    });
     // One report at a time: a new import's report replaces the last one if it is still open.
     importReport?.close();
     importReport = dialog(
@@ -457,7 +463,10 @@ async function save(name = editor.name): Promise<void> {
       editor.emit('project', undefined);
     }
     if (unsaved()) return;
-    editor.emit('message', { level: 'info', text: `Saved ${name}.mochi.zip.` });
+    editor.emit('message', {
+      level: 'info',
+      text: japanesePanel() ? `${name}.mochi.zip を保存しました。` : `Saved ${name}.mochi.zip.`,
+    });
   } catch (e) {
     editor.report(e);
   }
@@ -469,7 +478,13 @@ async function savePsd(): Promise<void> {
     editor.emit('message', { level: 'info', text: tr('Rendering the PSD of the pose…') });
     const r = await exportPsd(editor, offscreen);
     const name = `${editor.name || 'model'}-pose.psd`;
-    return { r, name, text: `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers` };
+    return {
+      r,
+      name,
+      text: japanesePanel()
+        ? `${name}（${r.width} × ${r.height}、${r.layers.length} レイヤー）`
+        : `${name}: ${r.width} × ${r.height}, ${r.layers.length} layers`,
+    };
   };
   try {
     if (desktop)
@@ -488,9 +503,11 @@ async function savePsd(): Promise<void> {
 /** Saves an image sequence or video: a folder on the desktop; a zip or the video in a browser. */
 async function saveMovie(make: () => Promise<MovieResult>): Promise<void> {
   const say = (r: MovieResult) =>
-    r.format === 'png'
-      ? `${r.frames} frames`
-      : `${r.name} (${r.frames} frames${r.alpha ? ', with alpha' : ''})`;
+    japanesePanel()
+      ? `${r.name}（${r.frames} フレーム${r.alpha ? '、透過あり' : ''}）`
+      : r.format === 'png'
+        ? `${r.frames} frames`
+        : `${r.name} (${r.frames} frames${r.alpha ? ', with alpha' : ''})`;
   if (desktop)
     return desktop.exportMade(async () => {
       const r = await make();
@@ -686,7 +703,12 @@ function copyShape(): void {
   delete k.authored;
   const n = o.kind === 'artMesh' ? o.uv.length : 0;
   shapeClip = { uid: o.uid, cell: at.cell, values: k, kind: o.kind, n };
-  editor.emit('message', { level: 'info', text: `Copied the shape of ${label(o)}.` });
+  editor.emit('message', {
+    level: 'info',
+    text: japanesePanel()
+      ? `${label(o)} の形状をコピーしました。`
+      : `Copied the shape of ${label(o)}.`,
+  });
 }
 function pasteShape(): void {
   const o = editor.selection.uid ? editor.view.get(editor.selection.uid) : undefined;
@@ -1654,7 +1676,12 @@ const actions: Action[] = [
         if (desktop) {
           const out = await desktop.api.exportToFolder([[file, bytes]]);
           if (out)
-            editor.emit('message', { level: 'info', text: `Exported ${file} to ${out.dir}.` });
+            editor.emit('message', {
+              level: 'info',
+              text: japanesePanel()
+                ? `${file} を ${out.dir} に書き出しました。`
+                : `Exported ${file} to ${out.dir}.`,
+            });
           return;
         }
         download(bytes, file, 'application/zip');
