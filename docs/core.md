@@ -299,6 +299,7 @@ Name.mochi/
   added the motions' work area and markers; version 11 motion-sync settings
   (`project.motionSyncOrder`, `motionsync.json`); version 12 the motions' `motionSync`
   (null for older motions).
+- A missing source image or sound stops the save before any project file changes.
 - Unreferenced assets are kept on save, because undo can bring their layers
   back. A clean-up command will come later.
 

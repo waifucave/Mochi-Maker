@@ -286,7 +286,29 @@ export async function saveProject(
 ): Promise<SaveReport> {
   const report: SaveReport = { written: [], removed: [] };
   const files = projectFiles(doc);
+  // Assets: layer images as .png, sounds as .wav.
+  const assetFiles = new Map<string, string>();
+  for (const o of Object.values(doc.objects))
+    if (o.kind === 'layer') assetFiles.set(o.asset, 'png');
+    else if (o.kind === 'sound') assetFiles.set(o.asset, 'wav');
+  const pending: [string, string][] = [];
+  for (const [h, ext] of [...assetFiles].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const rel = `assets/sha256-${h}.${ext}`;
+    const path = joinPath(dir, rel);
+    if (await fs.exists(path)) continue;
+    if (!(await assets.has(h)))
+      throw new MochiError(
+        'E_ASSET_MISSING',
+        `Asset ${h} is referenced by the document but not available.`,
+      );
+    pending.push([rel, h]);
+  }
+  // Check all sources first. Copy their bytes before any document can refer to them.
   await fs.mkdir(dir);
+  for (const [rel, h] of pending) {
+    await fs.writeBytes(joinPath(dir, rel), await assets.get(h));
+    report.written.push(rel);
+  }
   for (const [rel, text] of files) {
     const path = joinPath(dir, rel);
     if ((await fs.exists(path)) && (await fs.readText(path)) === text) continue;
@@ -301,23 +323,6 @@ export async function saveProject(
         report.removed.push(rel);
       }
     }
-  // Assets: layer images as .png, sounds as .wav.
-  const assetFiles = new Map<string, string>();
-  for (const o of Object.values(doc.objects))
-    if (o.kind === 'layer') assetFiles.set(o.asset, 'png');
-    else if (o.kind === 'sound') assetFiles.set(o.asset, 'wav');
-  for (const [h, ext] of [...assetFiles].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const rel = `assets/sha256-${h}.${ext}`;
-    const path = joinPath(dir, rel);
-    if (await fs.exists(path)) continue;
-    if (!(await assets.has(h)))
-      throw new MochiError(
-        'E_ASSET_MISSING',
-        `Asset ${h} is referenced by the document but not available.`,
-      );
-    await fs.writeBytes(path, await assets.get(h));
-    report.written.push(rel);
-  }
   return report;
 }
 

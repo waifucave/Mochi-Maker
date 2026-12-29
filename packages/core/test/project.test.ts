@@ -83,6 +83,24 @@ describe('project folder', () => {
     ).rejects.toMatchObject({ code: 'E_ASSET_MISSING' });
   });
 
+  it('keeps the previous project intact if a new layer has no source image', async () => {
+    const { s, fs, assets } = await saved();
+    const before = new Map(fs.files);
+    s.run('layer.create', {
+      name: '雲🌥',
+      asset: 'b'.repeat(64),
+      x: 0,
+      y: 0,
+      width: 4,
+      height: 4,
+    });
+    await expect(saveProject(fs, 'p.mochi', s.doc, assets)).rejects.toMatchObject({
+      code: 'E_ASSET_MISSING',
+    });
+    expect([...fs.files.keys()]).toEqual([...before.keys()]);
+    for (const [path, bytes] of before) expect(fs.files.get(path), path).toBe(bytes);
+  });
+
   it('keeps unknown keys from newer writers of the same version', async () => {
     const { s, fs, assets } = await saved();
     const path = 'p.mochi/meshes/mesh_0009.json';
