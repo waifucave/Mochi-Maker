@@ -4,6 +4,7 @@ import { panelHost } from './host-panel.js';
 const ja: Record<string, string> = {
   Finish: '完了',
   Size: 'サイズ',
+  'Model Template': 'モデルテンプレート',
   Cancel: 'キャンセル',
   'Angle (hold and drag)': '角度（押しながらドラッグ）',
   'Hardness (hold and drag)': '硬さ（押しながらドラッグ）',

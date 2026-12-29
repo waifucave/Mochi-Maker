@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { panelText } from '../src/panel-text.js';
 import { Editor } from '../src/editor.js';
@@ -82,4 +83,14 @@ it('translates controls in the command, motion, model and physics dialogs', () =
     expect(panelText(word), word).toMatch(/[ぁ-んァ-ン一-龠]/);
   }
   expect(panelText('ParamAngleX')).toBe('ParamAngleX');
+});
+
+it('translates each built-in static command label including its parent menus', () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP' });
+  const src = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const labels = [...src.matchAll(/label: '([^']+)'/g)];
+  expect(labels.length).toBeGreaterThan(100);
+  for (const [, label] of labels)
+    for (const word of label!.split(' › ')) expect(panelText(word), word).not.toBe(word);
 });
