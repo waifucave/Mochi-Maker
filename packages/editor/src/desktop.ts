@@ -182,6 +182,9 @@ export class DesktopFiles {
     this.saving = true;
     try {
       return await this.saveCurrent(as);
+    } catch (e) {
+      this.editor.report(e);
+      return false;
     } finally {
       this.saving = false;
     }
@@ -283,7 +286,7 @@ export class DesktopFiles {
   /** Copies unsaved work every minute. */
   startAutosave(ms = AUTOSAVE_MS): void {
     clearInterval(this.timer);
-    this.timer = setInterval(() => void this.autosaveNow(), ms);
+    this.timer = setInterval(() => void this.autosaveNow().catch((e) => this.editor.report(e)), ms);
   }
 
   async autosaveNow(): Promise<boolean> {

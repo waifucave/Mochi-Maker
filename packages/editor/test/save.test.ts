@@ -81,3 +81,20 @@ it('does not send an empty motion export to the host or report a saved folder', 
   expect(write).not.toHaveBeenCalled();
   expect(messages).toEqual(['There are no motions to export.']);
 });
+
+it('reports a refused write, stops replacement and permits a later save', async () => {
+  const { desktop, editor } = duringSave(() => {});
+  const report = vi.spyOn(editor, 'report');
+  const error = new Error('read-only folder');
+  const save = desktop.api.saveProject;
+  desktop.api.saveProject = async () => {
+    throw error;
+  };
+  expect(await desktop.save()).toBe(false);
+  expect(report).toHaveBeenCalledWith(error);
+  expect(desktop.dir).toBeNull();
+  expect(desktop.dirty).toBe(true);
+  desktop.api.saveProject = save;
+  expect(await desktop.save()).toBe(true);
+  expect(desktop.dirty).toBe(false);
+});
