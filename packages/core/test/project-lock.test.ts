@@ -23,7 +23,7 @@ it('reclaims lifeless save locks but names a fresh lock and leaves it intact', a
       expect(await fs.exists(path)).toBe(false);
     }
     // A live process can reuse a PID on the same boot. Here its actual
-    // creation is later than the previous owner's recorded start.
+    // creation time is later than the start recorded in the lock.
     const boot = Date.now() - uptime() * 1000;
     await writeFile(path, JSON.stringify({ pid: process.ppid, boot, started: boot - 10_000 }));
     await save();
