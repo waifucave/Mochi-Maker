@@ -330,7 +330,8 @@ where they were on the canvas); next to a selected mesh. Copies get new export I
 are taken, parameters bind by ID, and whatever could not be bound (a parameter, a deformer, a
 mask or a part not in this project) is reported in the status line; an unbound binding is removed,
 keeping the forms at the parameter's default. The copies are selected; one paste is one undoable
-step. Ctrl+X copies, then deletes the copied objects. In the Timeline with keys selected, the same
+step. Ctrl+X copies, then deletes the copied objects if the document has stayed unchanged.
+Switching projects while the clipboard is busy cancels the pending cut or paste. In the Timeline with keys selected, the same
 keys copy and paste keys.
 
 ## Preview modes

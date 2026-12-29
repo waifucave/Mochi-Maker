@@ -41,8 +41,9 @@ export class ObjectClipboard {
 
   /** Copy, then delete the copied objects: meshes first, then deformers from the innermost. */
   async cut(): Promise<void> {
+    const doc = this.editor.doc;
     const f = await this.copy();
-    if (!f) return;
+    if (!f || doc !== this.editor.doc) return;
     const objs = f.objects as unknown as DocObject[];
     const v = this.editor.view;
     const order = v.project().deformerOrder;
@@ -86,7 +87,9 @@ export class ObjectClipboard {
    * selected mesh (its part and deformer). The copies are selected afterwards.
    */
   async paste(): Promise<void> {
+    const session = this.editor.session;
     const f = await this.read();
+    if (session !== this.editor.session) return;
     if (!f) {
       this.editor.emit('message', {
         level: 'error',
@@ -110,7 +113,7 @@ export class ObjectClipboard {
     ]);
     const res = r?.itemResults[0] as
       { roots: Uid[]; unbound: { object: string; what: string; ref: string }[] } | undefined;
-    if (!res) return;
+    if (!res || session !== this.editor.session) return;
     this.editor.selectMany(res.roots);
     if (res.unbound.length)
       this.editor.emit('message', {

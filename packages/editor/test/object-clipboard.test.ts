@@ -24,3 +24,46 @@ it('rejects incomplete or unrelated clipboard text instead of pasting a stale co
   expect(errors).toHaveLength(3);
   expect(editor.session.revision).toBe(0);
 });
+
+it('does not cut matching objects from a newly opened project', async () => {
+  const editor = new Editor();
+  const clipboard = new ObjectClipboard(editor);
+  const make = () =>
+    editor.session.run('deformer.createRotation', {
+      exportId: 'Rotation_A',
+      origin: { x: 0, y: 0 },
+    });
+  editor.select(make().uid);
+  vi.stubGlobal('navigator', {
+    clipboard: {
+      writeText: async () => {
+        editor.newProject();
+        make();
+      },
+    },
+  });
+  await clipboard.cut();
+  expect(editor.view.ofKind('rotation')).toHaveLength(1);
+});
+
+it('does not paste into a new project while waiting for the clipboard', async () => {
+  const editor = new Editor();
+  const clipboard = new ObjectClipboard(editor);
+  const paste = vi.spyOn(editor, 'runItems');
+  vi.stubGlobal('navigator', {
+    clipboard: {
+      readText: async () => {
+        editor.newProject();
+        return JSON.stringify({
+          format: FRAGMENT_FORMAT,
+          version: 1,
+          objects: [],
+          roots: [],
+          refs: {},
+        });
+      },
+    },
+  });
+  await clipboard.paste();
+  expect(paste).not.toHaveBeenCalled();
+});
