@@ -22,6 +22,7 @@ const TOP = 52;
 const BAR = 46;
 const FOOT = 42;
 
+// Labels are resolved at their source. A name supplied by a document is always literal.
 export type PanelMenu = MenuItem | null | { label: string; items: () => PanelMenu[] };
 
 export interface PanelParts {
@@ -291,7 +292,7 @@ export class Panel {
                 'button.back',
                 { role: 'menuitem', on: { click: () => draw(back.to) } },
                 this.sign('chevron-left', 16),
-                h('span.label', tr(back.label)),
+                h('span.label', back.label),
               ),
               h('hr'),
             ]
@@ -305,7 +306,7 @@ export class Panel {
                 role: 'menuitem',
                 on: { click: () => draw(it.items(), { label: it.label, to: list }) },
               },
-              h('span.label', tr(it.label)),
+              h('span.label', it.label),
               this.sign('chevron-right', 16),
             );
           return h(
@@ -321,7 +322,7 @@ export class Panel {
                 },
               },
             },
-            h('span.label', tr(it.label)),
+            h('span.label', it.label),
             it.checked ? this.sign('check', 16) : it.key ? h('span.key', it.key) : null,
           );
         }),

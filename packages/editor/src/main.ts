@@ -2706,7 +2706,7 @@ const menuList = (entries: readonly MenuEntry[]): PanelMenu[] =>
     .map((e): PanelMenu => (typeof e === 'string' ? menuItem(e) : e))
     .filter((e, i, all) => e !== null || (i > 0 && all[i - 1] !== null));
 const menuOf = (id: string) => ({
-  label: MENUS.find((m) => m.id === id)!.title(),
+  label: tr(MENUS.find((m) => m.id === id)!.title()),
   items: () => menuList(MENUS.find((m) => m.id === id)!.items()),
 });
 if (inPanel && cards) {
@@ -2761,7 +2761,7 @@ if (inPanel && cards) {
         },
         null,
         {
-          label: dock.activeId === 'animation' ? 'Back to modeling' : 'Animate',
+          label: tr(dock.activeId === 'animation' ? 'Back to modeling' : 'Animate'),
           testid: 'panel-animate',
           run: () => {
             if (dock.activeId === 'animation') return dock.switchTo('modeling');

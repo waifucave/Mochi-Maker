@@ -248,6 +248,21 @@ describe('the panel layout', () => {
       });
     }
 
+  it('displays a supplied menu name literally even if it matches a command', async (t) => {
+    if (!browser) return t.skip();
+    const p = await open(460, { hostLanguage: 'ja-JP', locale: 'en-US' });
+    await p.evaluate(() => {
+      // This label has already been resolved by the command or document supplying it.
+      window.mochiEditor.keymap.get('file.save')!.label = 'Save';
+    });
+    await p.getByTestId('project-name').click();
+    expect(await p.getByTestId('menu-file.save').locator('.label').textContent()).toBe('Save');
+    await p.keyboard.press('Escape');
+    await p.getByTestId('more').click();
+    expect(await p.getByTestId('panel-animate').textContent()).toBe('アニメーションを作る');
+    await p.close();
+  });
+
   it('opens every panel palette by its stable identifier under Japanese labels', async (t) => {
     if (!browser) return t.skip();
     const p = await open(460, { locale: 'ja-JP', colorScheme: 'dark' });
