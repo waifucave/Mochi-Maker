@@ -67,3 +67,24 @@ it('does not paste into a new project while waiting for the clipboard', async ()
   await clipboard.paste();
   expect(paste).not.toHaveBeenCalled();
 });
+
+it('pastes the local copy after a refused write even when reading works', async () => {
+  const editor = new Editor();
+  const clipboard = new ObjectClipboard(editor);
+  const a = editor.session.run('deformer.createRotation', {
+    exportId: 'Rotation_A',
+    origin: { x: 0, y: 0 },
+  });
+  editor.select(a.uid);
+  const writeText = vi.fn(async () => {});
+  writeText.mockRejectedValueOnce(new Error('unavailable'));
+  vi.stubGlobal('navigator', { clipboard: { writeText, readText: async () => 'old text' } });
+  await clipboard.copy();
+  await clipboard.paste();
+  expect(editor.view.ofKind('rotation')).toHaveLength(2);
+  // A subsequent successful copy should use the readable clipboard again.
+  editor.select(a.uid);
+  await clipboard.copy();
+  await clipboard.paste();
+  expect(editor.view.ofKind('rotation')).toHaveLength(2);
+});

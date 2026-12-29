@@ -15,6 +15,7 @@ const COPYABLE = new Set(['artMesh', 'warp', 'rotation']);
 export class ObjectClipboard {
   /** The last copy made here. */
   fragment: Fragment | null = null;
+  private localOnly = false;
 
   constructor(private readonly editor: Editor) {}
 
@@ -29,8 +30,10 @@ export class ObjectClipboard {
     if (uids.length === 0) return null;
     const f = await fragmentWithAssets(this.editor.view, this.editor.assets, uids);
     this.fragment = f;
+    this.localOnly = true;
     try {
       await navigator.clipboard.writeText(JSON.stringify(f));
+      if (this.fragment === f) this.localOnly = false;
     } catch {
       // Without clipboard access the copy stays in this tab.
     }
@@ -61,6 +64,8 @@ export class ObjectClipboard {
 
   /** The fragment on the system clipboard, or the last one copied here. */
   private async read(): Promise<Fragment | null> {
+    // If writing failed, a successful read still holds the previous system copy.
+    if (this.localOnly) return this.fragment;
     let text: string;
     try {
       text = await navigator.clipboard.readText();
