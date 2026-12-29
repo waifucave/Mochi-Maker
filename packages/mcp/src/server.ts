@@ -212,7 +212,7 @@ export class MochiMcpServer {
     if (this.backend instanceof ProjectBackend && this.backend.project.dirty)
       throw new MochiError(
         'E_RANGE',
-        'The project has unsaved changes. Save first (action "save").',
+        'The project has unsaved changes. Use action "save" to keep them or action "close" with discard: true to drop them.',
       );
   }
 

@@ -100,6 +100,7 @@ describe('MCP server', () => {
     ]) {
       const result = await tool('mochi_project', request);
       expect(result.error?.message).toMatch(/unsaved changes/);
+      expect(result.error?.message).toMatch(/close.*discard.*true/);
       expect((await tool('mochi_project', { action: 'status' })).data).toMatchObject({
         dirty: true,
         revision: 1,
