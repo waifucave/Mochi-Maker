@@ -53,3 +53,22 @@ it('keeps an existing file group-writable when the creation mask excludes group 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it('names the destination when the folder cannot accept an atomic replacement', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-folder-'));
+  const path = join(dir, 'shared.json');
+  try {
+    await writeFile(path, 'before');
+    await chmod(dir, 0o555);
+    await expect(new NodeFileSystem().writeText(path, 'after')).rejects.toMatchObject({
+      code: 'E_FORBIDDEN',
+      path,
+      message: expect.stringContaining(path),
+    });
+    expect(await readFile(path, 'utf8')).toBe('before');
+    expect(await readdir(dir)).toEqual(['shared.json']);
+  } finally {
+    await chmod(dir, 0o755);
+    await rm(dir, { recursive: true, force: true });
+  }
+});

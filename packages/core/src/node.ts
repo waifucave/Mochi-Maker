@@ -21,6 +21,21 @@ import type { FileSystem } from './fs.js';
  * two saves in one process overlap. Respect the existing file's write access and mode.
  */
 export async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
+  try {
+    await replaceFile(path, bytes);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+      throw new MochiError(
+        'E_FORBIDDEN',
+        `Cannot save ${path}. Replacing a file needs write access to the file and its folder. Choose a writable folder.`,
+        { path },
+      );
+    throw e;
+  }
+}
+
+async function replaceFile(path: string, bytes: Uint8Array): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   let mode: number | undefined;
   try {
