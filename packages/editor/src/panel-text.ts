@@ -737,6 +737,28 @@ const ja: Record<string, string> = {
   'Recently opened: ': '最近開いた項目：',
   ' (browsers keep no paths: open them again from their folder).':
     '（ブラウザはパスを保存しません。フォルダから開いてください。）',
+  Arrow: '矢印',
+  'Rotation Deformer (drag)': '回転デフォーマ（ドラッグ）',
+  'Brush Selection': 'ブラシ選択',
+  'Add-Points Brush': '頂点追加ブラシ',
+  'Level 1: drag single points.': 'レベル1では個別の点をドラッグします。',
+  'Level 2: drag points, or the box around two or more selected points (corners scale, just outside a corner rotates; Shift keeps proportions, Alt scales about the center).':
+    'レベル2では、点か、選択した複数の点を囲む枠をドラッグします。角で拡大縮小し、角の外側で回転します。Shift で縦横比を固定し、Alt で中心を基準に拡大縮小します。',
+  'Level 3: drag the box around the whole object.':
+    'レベル3ではオブジェクト全体を囲む枠をドラッグします。',
+  'Level 1: drag the grid points.': 'レベル1ではグリッドの点をドラッグします。',
+  'Level 2: drag the Bézier control points (round: corners, rings: handles) or the grid points.':
+    'レベル2ではベジェ制御点（丸は角、輪はハンドル）かグリッドの点をドラッグします。',
+  'Level 3: the box moves, scales and turns the whole grid.':
+    'レベル3では枠でグリッド全体を移動、拡大縮小、回転します。',
+  'Drag on the canvas from the pivot in the rest direction: the drag sets the pivot and the Standard Angle, and the selection moves inside.':
+    'キャンバスで回転中心から基準方向にドラッグします。回転中心と基準角度が設定され、選択項目がデフォーマ内に移ります。',
+  'Select ArtMeshes or warp deformers, then draw a path over them.':
+    'アートメッシュかワープデフォーマを選択し、その上にパスを描いてください。',
+  'Automatic mesh…': 'メッシュを自動生成…',
+  warning: '警告',
+  error: 'エラー',
+  info: '情報',
 };
 
 export function japanesePanel(): boolean {

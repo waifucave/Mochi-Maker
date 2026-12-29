@@ -2826,7 +2826,7 @@ viewport.onContextMenu = (e, uid, ctrl) => {
       if (!d) break;
       const target = d.uid;
       items.push({
-        label: `Select ${d.exportId}`,
+        label: japanesePanel() ? `${d.exportId} を選択` : `Select ${d.exportId}`,
         testid: `ancestor-${d.exportId}`,
         run: () => editor.select(target),
       });
@@ -2835,18 +2835,21 @@ viewport.onContextMenu = (e, uid, ctrl) => {
     if (items.length) items.push(null);
   }
   if (o) {
-    items.push({ label: `Select ${label(o)}`, run: () => editor.select(o.uid) });
+    items.push({
+      label: japanesePanel() ? `${label(o)} を選択` : `Select ${label(o)}`,
+      run: () => editor.select(o.uid),
+    });
     items.push({
       label: tr('Edit Mesh'),
       key: keymap.shortcut('mesh.toggle'),
       run: () => (editor.select(o.uid), toggleMeshEdit()),
     });
     items.push({
-      label: editor.isHidden(o.uid) ? 'Show' : 'Hide',
+      label: tr(editor.isHidden(o.uid) ? 'Show' : 'Hide'),
       run: () => editor.setHidden([o.uid], !editor.hidden.has(o.uid)),
     });
     items.push({
-      label: editor.isLocked(o.uid) ? 'Unlock' : 'Lock',
+      label: tr(editor.isLocked(o.uid) ? 'Unlock' : 'Lock'),
       run: () => editor.setLocked([o.uid], !editor.locked.has(o.uid)),
     });
     items.push(null);

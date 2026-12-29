@@ -266,6 +266,11 @@ describe('the panel layout', () => {
       await p.evaluate((id) => window.mochiEditor.dock.show(id), id);
       await p.waitForSelector(`[data-palette="${id}"]`);
       const tab = p.locator('.card [role="tab"][aria-selected="true"]');
+      if (id === 'toolDetails') {
+        const tool = await p.locator('[data-palette="toolDetails"]').textContent();
+        expect(tool).toContain('矢印');
+        expect(tool).toContain('レベル2');
+      }
       expect(await tab.textContent(), id).toMatch(/[ぁ-んァ-ン一-龠]/);
       if (process.env.MOCHI_PANEL_PICTURES) {
         await p.screenshot({

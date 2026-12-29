@@ -94,3 +94,15 @@ it('translates each built-in static command label including its parent menus', (
   for (const [, label] of labels)
     for (const word of label!.split(' › ')) expect(panelText(word), word).not.toBe(word);
 });
+
+it('translates the tool hint at each edit level', () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP' });
+  expect(panelText('Arrow')).toBe('矢印');
+  for (const label of [
+    'Level 1: drag single points.',
+    'Level 2: drag the Bézier control points (round: corners, rings: handles) or the grid points.',
+    'Level 3: drag the box around the whole object.',
+  ])
+    expect(panelText(label)).toContain('レベル');
+});

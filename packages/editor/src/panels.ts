@@ -1547,7 +1547,7 @@ export class ToolDetails {
           ? `Drawing over ${drawing.targets.length} object(s): ${drawing.points.length} point(s). Click to add points; Enter, a double-click or a click on the last point finishes; Esc cancels.`
           : targets.length
             ? `${shown.length} path(s) over the selection. Click on the canvas to draw a new one, or drag a path's points.`
-            : 'Select ArtMeshes or warp deformers, then draw a path over them.',
+            : tr('Select ArtMeshes or warp deformers, then draw a path over them.'),
       ),
       h(
         'label.toggle',
@@ -1739,7 +1739,14 @@ export class ToolDetails {
           ),
         ),
       );
-    parts.push(h('div.kind', `Tool: ${toolName} · Level edit ${e.level}`));
+    parts.push(
+      h(
+        'div.kind',
+        japanesePanel()
+          ? `ツール　${tr(toolName)}・編集レベル ${e.level}`
+          : `Tool: ${toolName} · Level edit ${e.level}`,
+      ),
+    );
     if (vp.tool === 'path') parts.push(...this.pathDetails());
     if (vp.brushTool) parts.push(...this.brushDetails());
     if (e.meshEdit) {
@@ -1774,7 +1781,7 @@ export class ToolDetails {
               class: vp.tool === 'lasso' ? 'on' : '',
               on: { click: () => this.setTool('lasso') },
             },
-            `Lasso${key('tool.lasso')}`,
+            `${tr('Lasso')}${key('tool.lasso')}`,
           ),
         ),
         h(
@@ -1815,7 +1822,7 @@ export class ToolDetails {
           h(
             'button',
             { on: { click: () => this.ctx.dialogs.autoMesh() } },
-            `Automatic mesh…${key('model.autoMesh')}`,
+            `${tr('Automatic mesh…')}${key('model.autoMesh')}`,
           ),
         ),
         h(
@@ -1897,12 +1904,12 @@ export class ToolDetails {
               dataset: { testid: 'mesh-confirm' },
               on: { click: () => keymap.run('mesh.confirm') },
             },
-            `Confirm${key('mesh.toggle')}`,
+            `${tr('Confirm')}${key('mesh.toggle')}`,
           ),
           h(
             'button',
             { dataset: { testid: 'mesh-cancel' }, on: { click: () => keymap.run('mesh.cancel') } },
-            `Cancel${key('mesh.cancel')}`,
+            `${tr('Cancel')}${key('mesh.cancel')}`,
           ),
         ),
       );
@@ -1911,12 +1918,16 @@ export class ToolDetails {
         h(
           'div.hint',
           vp.tool === 'rotation'
-            ? 'Drag on the canvas from the pivot in the rest direction: the drag sets the pivot and the Standard Angle, and the selection moves inside.'
+            ? tr(
+                'Drag on the canvas from the pivot in the rest direction: the drag sets the pivot and the Standard Angle, and the selection moves inside.',
+              )
             : e.level === 1
-              ? 'Level 1: drag single points.'
+              ? tr('Level 1: drag single points.')
               : e.level === 2
-                ? 'Level 2: drag points, or the box around two or more selected points (corners scale, just outside a corner rotates; Shift keeps proportions, Alt scales about the center).'
-                : 'Level 3: drag the box around the whole object.',
+                ? tr(
+                    'Level 2: drag points, or the box around two or more selected points (corners scale, just outside a corner rotates; Shift keeps proportions, Alt scales about the center).',
+                  )
+                : tr('Level 3: drag the box around the whole object.'),
         ),
         h(
           'label.toggle',
@@ -1944,7 +1955,7 @@ export class ToolDetails {
                 dataset: { testid: 'enter-mesh-edit' },
                 on: { click: () => keymap.run('mesh.toggle') },
               },
-              `Edit Mesh${key('mesh.toggle')}`,
+              `${tr('Edit Mesh')}${key('mesh.toggle')}`,
             ),
           ),
           h(
@@ -1986,12 +1997,14 @@ export class ToolDetails {
           h('h3', tr('Warp deformer')),
           h(
             'div.facts',
-            `Grid ${sel0.cols} × ${sel0.rows} cells. ${
+            `${japanesePanel() ? `グリッド ${sel0.cols} × ${sel0.rows} マス。` : `Grid ${sel0.cols} × ${sel0.rows} cells. `}${
               e.level === 1
-                ? 'Level 1: drag the grid points.'
+                ? tr('Level 1: drag the grid points.')
                 : e.level === 2
-                  ? 'Level 2: drag the Bézier control points (round: corners, rings: handles) or the grid points.'
-                  : 'Level 3: the box moves, scales and turns the whole grid.'
+                  ? tr(
+                      'Level 2: drag the Bézier control points (round: corners, rings: handles) or the grid points.',
+                    )
+                  : tr('Level 3: the box moves, scales and turns the whole grid.')
             }`,
           ),
           h(
@@ -2451,7 +2464,7 @@ export class LogPalette {
           'div.row.problem',
           { class: m.level, dataset: { level: m.level, code: m.code ?? '' } },
           h('span.rev', new Date(m.time).toLocaleTimeString()),
-          h('span.sev', m.level),
+          h('span.sev', tr(m.level)),
           h('span.name', { title: m.text }, m.text),
         ),
       );
@@ -2692,7 +2705,7 @@ export class ValidationPalette {
                     click: () => x.uid && this.editor.view.get(x.uid) && this.editor.select(x.uid),
                   },
                 },
-                h('span.sev', x.severity),
+                h('span.sev', tr(x.severity)),
                 h('span.code', x.code),
                 h('span.name', x.message),
               ),
