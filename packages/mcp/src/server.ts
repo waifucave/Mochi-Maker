@@ -134,6 +134,8 @@ function renderOptions(a: Json): RenderOptions {
 
 export class MochiMcpServer {
   private backend: Backend | null = null;
+  private switching = false;
+  private activeEdits = 0;
   private readonly paths: PathPolicy;
   private readonly author: string;
   private scope: CommandScope;
@@ -943,6 +945,19 @@ export class MochiMcpServer {
         code: 'E_FORBIDDEN',
         message: `${name} needs the "${needs}" scope; this session allows "${this.scope}". Ask the person to restart the server with --scope ${needs}.`,
       });
+    const switching =
+      this.mode === 'project' &&
+      name === 'mochi_project' &&
+      ['new', 'open', 'importModel', 'close'].includes(String(args.action));
+    const editing = this.mode === 'project' && needs === 'edit' && !switching;
+    if ((switching && (this.switching || this.activeEdits > 0)) || (editing && this.switching))
+      return fail(
+        errorJson(
+          new MochiError('E_BUSY', 'Finish the pending project change before starting another.'),
+        ),
+      );
+    if (switching) this.switching = true;
+    if (editing) this.activeEdits++;
     try {
       const out = await tool.call(args);
       const images = out instanceof WithImages ? out.images : [];
@@ -964,6 +979,9 @@ export class MochiMcpServer {
       };
     } catch (e) {
       return fail(errorJson(e));
+    } finally {
+      if (switching) this.switching = false;
+      if (editing) this.activeEdits--;
     }
   }
 }

@@ -115,6 +115,25 @@ describe('MCP server', () => {
     expect((await tool('mochi_query', { kind: 'part' })).data.total).toBe(1);
   });
 
+  it('keeps an overlapping edit out of the old project while a new folder is being made', async () => {
+    const { tool } = client();
+    const previous = join(root, 'first.mochi');
+    const next = join(root, 'second.mochi');
+    await tool('mochi_project', { action: 'new', path: previous });
+    const starting = tool('mochi_project', { action: 'new', path: next });
+    const edit = await tool('mochi_run', {
+      label: 'Part',
+      commands: [{ name: 'part.create', args: { exportId: 'PartA' } }],
+    });
+    const created = await starting;
+    expect(edit.error?.code).toBe('E_BUSY');
+    expect(created.error).toBeUndefined();
+    expect(created.data.path).toBe(next);
+    expect((await tool('mochi_query', { kind: 'part' })).data.total).toBe(0);
+    expect((await tool('mochi_project', { action: 'open', path: previous })).error).toBeUndefined();
+    expect((await tool('mochi_query', { kind: 'part' })).data.total).toBe(0);
+  });
+
   it('initializes and lists the tools that need neither rendering nor introspection', async () => {
     const { rpc } = client();
     const init = (await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {} }))
