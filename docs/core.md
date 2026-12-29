@@ -307,7 +307,8 @@ Name.mochi/
   then replaces or removes the members and deletes the journal last.
 - After an interrupted save, opening the folder reads the committed revision without changing
   the disk. The next save finishes installing it. A member that matches neither hash means
-  someone changed the folder later. The reader ignores the entire journal and warns you.
+  someone changed that member later. The reader ignores the entire journal and warns you.
+  A separate change to a file outside that set is kept alongside the recovered edits and named in a warning.
   Review the folder and use `mochi-maker save-as <project> <new-folder>` for a separate copy.
   To resume work in the original folder, `mochi-maker set-aside-journal <project>` renames an
   ignored journal, prints its backup path and leaves the other files alone. Reopen before editing. Older versions ignore the journal,

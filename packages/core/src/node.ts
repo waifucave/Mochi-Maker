@@ -324,7 +324,8 @@ async function publish(
     await install(fs, dir, pending);
   }
   const keep = new Set<string>();
-  const record: Journal = { version: 1, files: [] };
+  const unchanged: Record<string, string> = {};
+  const record: Journal = { version: 1, files: [], unchanged };
   const written: string[] = [],
     removed: string[] = [];
   for await (const [rel, bytes] of files) {
@@ -333,10 +334,14 @@ async function publish(
     keep.add(rel);
     const oldHash = await currentHash(fs, dir, rel),
       newHash = await sha256Hex(bytes);
-    if (oldHash === newHash) continue;
+    if (oldHash === newHash) {
+      unchanged[rel] = oldHash;
+      continue;
+    }
     if (rel.startsWith('assets/')) {
       if (oldHash !== null) throw conflict(path);
       await writeAtomic(path, bytes, true);
+      unchanged[rel] = newHash;
     } else {
       if (bytes.length > LIMITS.projectFileBytes)
         throw tooLarge(path, bytes.length, LIMITS.projectFileBytes);
@@ -369,6 +374,15 @@ async function publish(
     }
   }
   if (record.files.length) {
+    // Core retains unused content-addressed assets for undo. Capture their actual
+    // hashes only when a journal will be published, without rewriting any of them.
+    if (!cleanAssets)
+      for (const entry of await fs.list(join(dir, 'assets'))) {
+        const rel = 'assets/' + entry;
+        if (!isProjectFile(rel) || Object.hasOwn(unchanged, rel)) continue;
+        const hash = await currentHash(fs, dir, rel);
+        if (hash !== null) unchanged[rel] = hash;
+      }
     const bytes = new TextEncoder().encode(JSON.stringify(record));
     const max = LIMITS.projectArchive.maxEntryBytes;
     if (bytes.length > max) throw tooLarge(marker, bytes.length, max);

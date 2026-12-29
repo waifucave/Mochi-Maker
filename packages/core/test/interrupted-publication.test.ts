@@ -253,3 +253,32 @@ it('replays a committed save through a linked file without removing its link', a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('names and keeps a hand edit outside the set of replaced files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-other-'));
+  try {
+    const fs = new NodeFileSystem(),
+      assets = new MemoryAssetStore(),
+      s = Session.create();
+    s.run('part.create', { exportId: 'PartFirst' });
+    await saveProject(fs, dir, s.doc, assets);
+    s.run('motion.create', { name: 'committed', duration: 1, fps: 30 });
+    fail.at = 2;
+    fail.seen = 0;
+    await expect(saveProject(fs, dir, s.doc, assets)).rejects.toThrow(/mochi-save.json/);
+    fail.at = 0;
+    const path = join(dir, 'parts.json');
+    await fs.writeText(path, (await fs.readText(path)).replaceAll('PartFirst', 'PartManual'));
+    const warnings: string[] = [];
+    const loaded = await loadProject(fs, dir, { onWarning: (m) => warnings.push(m) });
+    expect(warnings.join(' ')).toContain('parts.json');
+    expect(warnings.join(' ')).toContain('.mochi-save.json');
+    await saveProject(fs, dir, loaded.doc, loaded.assets);
+    const text = canonicalText((await loadProject(fs, dir)).doc);
+    expect(text).toContain('PartManual');
+    expect(text).toContain('committed');
+  } finally {
+    fail.at = 0;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

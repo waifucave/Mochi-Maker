@@ -2,7 +2,7 @@
 import { MochiError } from './errors.js';
 import { joinPath, sha256Hex, type FileSystem } from './fs.js';
 import { LIMITS, readCapped } from './limits.js';
-import { isProjectFile, MANIFEST } from './project-layout.js';
+import { isProjectFile, MANIFEST, OBJECT_DIRS } from './project-layout.js';
 
 export const JOURNAL = '.mochi-save.json';
 export type Change = {
@@ -11,7 +11,25 @@ export type Change = {
   newHash: string | null;
   text: string | null;
 };
-export type Journal = { version: 1; files: Change[] };
+export type Journal = { version: 1; files: Change[]; unchanged?: Record<string, string> };
+
+/** Leave independently edited files alone and tell the opener what changed. */
+async function changedOutsideSave(fs: FileSystem, dir: string, record: Journal) {
+  const before = record.unchanged;
+  if (!before) return [];
+  const listed = new Set(record.files.map((f) => f.path));
+  const other = new Set(Object.keys(before));
+  for (const folder of ['', ...Object.keys(OBJECT_DIRS), 'assets']) {
+    for (const entry of await fs.list(joinPath(dir, folder))) {
+      const name = joinPath(folder, entry);
+      if (isProjectFile(name) && !listed.has(name)) other.add(name);
+    }
+  }
+  const changed: string[] = [];
+  for (const name of other)
+    if ((await currentHash(fs, dir, name)) !== before[name]) changed.push(name);
+  return changed;
+}
 
 export function conflict(path: string) {
   return new MochiError(
@@ -74,6 +92,17 @@ export async function readJournal(fs: FileSystem, dir: string): Promise<Journal 
         throw invalid();
     }
   }
+  if (record.unchanged !== undefined) {
+    if (
+      !record.unchanged ||
+      typeof record.unchanged !== 'object' ||
+      Array.isArray(record.unchanged)
+    )
+      throw invalid();
+    for (const [name, value] of Object.entries(record.unchanged))
+      if (!isProjectFile(name) || seen.has(name) || typeof value !== 'string' || !hash(value))
+        throw invalid();
+  }
   for (const entry of record.files) {
     const actual = await currentHash(fs, dir, entry.path);
     if (actual !== entry.oldHash && actual !== entry.newHash)
@@ -90,6 +119,17 @@ export async function recoveryOverlay(
   const overlay = new Map<string, Uint8Array | null>();
   try {
     const record = await readJournal(fs, dir);
+    if (record) {
+      const changed = await changedOutsideSave(fs, dir, record);
+      if (changed.length) {
+        const issue = new MochiError(
+          'E_REVISION_MISMATCH',
+          `Recovered ${JOURNAL} and kept separate changes in ${changed.join(', ')}. Review them before saving.`,
+          { path: joinPath(dir, changed[0]!), details: { kept: changed } },
+        );
+        warn(issue.message, issue);
+      }
+    }
     for (const { path, text } of record?.files ?? [])
       overlay.set(path, text === null ? null : new TextEncoder().encode(text));
   } catch (e) {

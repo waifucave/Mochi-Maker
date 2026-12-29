@@ -265,6 +265,10 @@ export class Editor extends Emitter<Events> {
           warning = message;
           return;
         }
+        if (Array.isArray(error.details?.kept)) {
+          warning = `中断した保存内容を復元し、${error.details.kept.join('、')} の変更も残しました。保存前に確認してください。`;
+          return;
+        }
         const file = error.path?.slice(this.dir.length + 1) ?? JOURNAL;
         warning =
           error.code === 'E_REVISION_MISMATCH'
