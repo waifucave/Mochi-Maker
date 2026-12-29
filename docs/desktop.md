@@ -180,7 +180,7 @@ The in-window menus stay as they are. In the desktop build, their File actions g
 | Import Art, Link Art | A file dialog (PSD, ORA, PNG); the art is imported and linked (below). |
 | Import Physics | A file dialog for `.physics3.json`, run through `physics.import`. |
 | Import Model | A folder dialog: the model folder's files are read (nothing is written) and imported as a new project ([`import.md`](import.md)); it is unsaved, so Save asks for a folder. |
-| Export, Export Motions | A folder dialog: the exported files are written into it. |
+| Export, Export Motions | A folder dialog: the exported files are written into it. Export Motions reports an empty motion list without writing anything. |
 
 Exporting an image sequence, a video or the PSD of the pose writes into a folder chosen
 in a dialog. Questions that ask for a name (Save As, a marker, an event, a template, a mesh preset)

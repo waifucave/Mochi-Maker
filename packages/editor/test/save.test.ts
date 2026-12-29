@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { DesktopFiles, type DesktopApi } from '../src/desktop.js';
 import type { LiveLink } from '../src/livelink.js';
+import { golden1 } from '../../export/test/golden.js';
 import { Editor } from '../src/editor.js';
 
 // The file host uses dialogs only for recovery, which needs a browser.
@@ -66,4 +67,17 @@ it('does not send an autosave to a project opened during serialization', async (
   editor.newProject();
   await saving;
   expect(copied).not.toHaveBeenCalled();
+});
+
+it('does not send an empty motion export to the host or report a saved folder', async () => {
+  const { desktop, editor } = duringSave(() => {});
+  const g = await golden1();
+  editor.openSession(g.session, g.assets, 'model');
+  const write = vi.fn(async () => ({ dir: 'out' }));
+  desktop.api.exportToFolder = write;
+  const messages: string[] = [];
+  editor.on('message', (m) => messages.push(m.text));
+  await desktop.exportToFolder('motions');
+  expect(write).not.toHaveBeenCalled();
+  expect(messages).toEqual(['There are no motions to export.']);
 });

@@ -262,6 +262,10 @@ export class DesktopFiles {
         features: this.editor.features,
       });
       const files = [...r.files].filter(([p]) => !only || p.endsWith('.motion3.json'));
+      if (only === 'motions' && files.length === 0) {
+        this.editor.emit('message', { level: 'error', text: 'There are no motions to export.' });
+        return null;
+      }
       return { files, what: `version ${r.report.mocVersion}, ${files.length} files,` };
     });
   }
