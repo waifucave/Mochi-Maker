@@ -7,6 +7,8 @@
  * It says how the editor looks, never what it may do: files go through `window.mochiDesktop` as in the desktop build.
  */
 export interface PanelHost {
+  /** The host's interface language, e.g. ja-JP. Omit to use the browser language. */
+  language?: string;
   /** The app's own drawing for a control, by name; null keeps the editor's sign. */
   icon?(name: string, size: number): Element | null;
 }

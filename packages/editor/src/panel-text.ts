@@ -762,9 +762,10 @@ const ja: Record<string, string> = {
 };
 
 export function japanesePanel(): boolean {
-  return (
-    typeof window !== 'undefined' && !!panelHost() && navigator.language?.split('-')[0] === 'ja'
-  );
+  const host = typeof window === 'undefined' ? null : panelHost();
+  if (!host) return false;
+  const locale = host.language?.trim() || globalThis.navigator?.language || '';
+  return locale.split('-')[0]?.toLowerCase() === 'ja';
 }
 
 export function panelText(label: string): string {

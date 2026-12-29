@@ -46,6 +46,7 @@ async function open(
     height?: number;
     home?: boolean;
     locale?: string;
+    hostLanguage?: string;
     colorScheme?: 'light' | 'dark';
   } = {},
 ): Promise<Page> {
@@ -54,12 +55,12 @@ async function open(
     locale: options.locale,
     colorScheme: options.colorScheme,
   });
-  await p.addInitScript(() => {
+  await p.addInitScript((language?: string) => {
     const saves: { dir: string | null; name: string }[] = [];
     const none = async () => null;
     Object.assign(window, {
       saves,
-      mochiPanel: {},
+      mochiPanel: { language },
       mochiDesktop: {
         info: async () => ({ version: '0', platform: 'test', autosaveFolder: '', keep: 5 }),
         openProject: none,
@@ -84,7 +85,7 @@ async function open(
         },
       },
     });
-  });
+  }, options.hostLanguage);
   await p.goto(options.home ? url : `${url}?nohome`);
   await p.waitForFunction(() => window.mochi !== undefined);
   // Embedded panels take their appearance from the host, not the browser preference.
@@ -165,7 +166,12 @@ describe('the panel layout', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       it(`shows ${locale} file and export actions in ${colorScheme} without translating the project name`, async (t) => {
         if (!browser) return t.skip();
-        const p = await open(460, { home: true, locale, colorScheme });
+        const p = await open(460, {
+          home: true,
+          locale: locale === 'ja-JP' ? 'en-US' : 'ja-JP',
+          hostLanguage: locale,
+          colorScheme,
+        });
         const ja = locale === 'ja-JP';
         const picture = async (name: string) => {
           expect(

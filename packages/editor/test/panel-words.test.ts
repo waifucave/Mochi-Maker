@@ -106,3 +106,14 @@ it('translates the tool hint at each edit level', () => {
   ])
     expect(panelText(label)).toContain('レベル');
 });
+
+it('uses the host panel language even if the browser has a different one', () => {
+  vi.stubGlobal('navigator', { language: 'en-US' });
+  vi.stubGlobal('window', { mochiPanel: { language: 'ja-JP' } });
+  expect(panelText('Save')).toBe('保存');
+  vi.stubGlobal('navigator', { language: 'ja-JP' });
+  vi.stubGlobal('window', { mochiPanel: { language: 'en-US' } });
+  expect(panelText('Save')).toBe('Save');
+  vi.stubGlobal('window', { mochiPanel: { language: ' ' } });
+  expect(panelText('Save')).toBe('保存');
+});
