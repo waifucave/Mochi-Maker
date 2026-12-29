@@ -7,7 +7,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
-import { isProjectFile } from '@mochi-maker/core';
+import { JOURNAL, isProjectFile } from '@mochi-maker/core';
 
 async function walk(
   dir: string,
@@ -77,8 +77,27 @@ export async function checkFileSize(path: string, limit: number = CAPS.fileBytes
 export async function readFolder(
   dir: string,
   caps: FolderCaps = CAPS.project,
+  warn: (message: string) => void = (message) => console.warn(message),
 ): Promise<[string, Uint8Array][]> {
-  const paths = await walk(dir, dir, [], caps === CAPS.project);
+  const fs = new NodeFileSystem();
+  let paths = await walk(dir, dir, [], caps === CAPS.project);
+  let overlay = new Map<string, Uint8Array | null>();
+  // The record may describe many members. Send only the recovered files to
+  // the renderer when it exceeds one entry, keeping the existing IPC limits.
+  if (
+    caps === CAPS.project &&
+    paths.includes(JOURNAL) &&
+    (await stat(join(dir, JOURNAL))).size > caps.maxEntryBytes
+  ) {
+    overlay = await fs.projectOverlay(dir, warn);
+    const names = new Set(paths);
+    names.delete(JOURNAL);
+    for (const [name, bytes] of overlay) {
+      if (bytes === null) names.delete(name);
+      else names.add(name);
+    }
+    paths = [...names];
+  }
   if (paths.length > caps.maxEntries)
     throw tooLarge(
       dir,
@@ -87,15 +106,14 @@ export async function readFolder(
     );
   let total = 0;
   for (const p of paths) {
-    const n = (await stat(join(dir, p))).size;
+    const n = overlay.get(p)?.length ?? (await stat(join(dir, p))).size;
     if (n > caps.maxEntryBytes) throw tooLarge(`${dir}: ${p}`, size(n), size(caps.maxEntryBytes));
     total += n;
   }
   if (total > caps.maxTotalBytes)
     throw tooLarge(`${dir}, all files together,`, size(total), size(caps.maxTotalBytes));
   const out: [string, Uint8Array][] = [];
-  const fs = new NodeFileSystem();
-  for (const p of paths) out.push([p, await fs.readBytes(join(dir, p))]);
+  for (const p of paths) out.push([p, overlay.get(p) ?? (await fs.readBytes(join(dir, p)))]);
   return out;
 }
 

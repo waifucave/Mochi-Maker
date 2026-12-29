@@ -149,8 +149,13 @@ export class DesktopFiles {
     return this.editor.session.revision !== this.saved;
   }
 
-  private async load(r: { dir: string | null; name: string; files: Files }): Promise<void> {
-    let warning = '';
+  private async load(r: {
+    dir: string | null;
+    name: string;
+    files: Files;
+    warning?: string;
+  }): Promise<void> {
+    let warning = r.warning ?? '';
     await this.editor.openFiles(new Map(r.files), r.name, (message) => {
       warning = message;
     });

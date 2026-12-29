@@ -316,6 +316,9 @@ Name.mochi/
 - This applies to project saves on a local disk. History, exported files and storage device
   failures are outside that guarantee. After building, run `node packages/core/test/project-exit.mjs`
   to stop the writer after each project rename and removal, reopen it and save again.
+  The disk journal is written one member at a time. If it exceeds a single archive entry,
+  the disk reader streams it and checks the original per-file and project budgets. Run
+  `node packages/core/test/project-large.mjs` to exercise a first save above 256 MiB.
 - On Unix, `run <project> /dev/stdin` accepts a piped JSON command array. Streams have no stored revision to compare.
 - Linked files keep their links when saved. Removing a stale linked file removes its directory entry and keeps its target. MCP checks each resolved member against the allowed directories.
 - A file replaced or modified while it is being read on disk reports `E_REVISION_MISMATCH`. Open the current file again.

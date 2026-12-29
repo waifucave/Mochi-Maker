@@ -168,9 +168,12 @@ const filesArg = (v: unknown): Files => {
 
 async function openFolder(dir: string) {
   await guard.allow(dir);
-  const files = await readFolder(dir);
+  let warning = '';
+  const files = await readFolder(dir, CAPS.project, (message) => {
+    warning = message;
+  });
   await recent.add(dir);
-  return { dir, name: projectName(dir), files };
+  return { dir, name: projectName(dir), files, warning };
 }
 
 /** Every IPC handler: the preload's API, one channel each. */

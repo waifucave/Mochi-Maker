@@ -1,4 +1,5 @@
 /** Node.js implementations of the core's I/O interfaces. Only this module imports Node APIs. */
+import { createReadStream } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { uptime } from 'node:os';
 import { promisify } from 'node:util';
@@ -22,14 +23,26 @@ import { dirname, join } from 'node:path';
 import { MochiError } from './errors.js';
 import { sha256Hex, type FileSystem } from './fs.js';
 import { LIMITS, tooLarge } from './limits.js';
-import { JOURNAL, readJournal, conflict, currentHash, type Journal } from './journal.js';
+import {
+  JOURNAL,
+  encodeJournal,
+  recoveryOverlay,
+  readJournal,
+  conflict,
+  currentHash,
+  type Journal,
+} from './journal.js';
 import { isProjectFile, OBJECT_DIRS, MANIFEST } from './project-layout.js';
 
 /**
  * Publish one complete file at a time. Each writer owns a separate sibling, even if
  * two saves in one process overlap. Respect the existing file's write access and mode.
  */
-export async function writeAtomic(path: string, bytes: Uint8Array, flush = false): Promise<void> {
+export async function writeAtomic(
+  path: string,
+  bytes: Uint8Array | AsyncIterable<Uint8Array>,
+  flush = false,
+): Promise<void> {
   const staged = await stageFile(path, bytes, flush);
   try {
     await rename(staged.tmp, staged.path);
@@ -67,7 +80,11 @@ async function stamp(path: string, reading = false) {
   }
 }
 
-async function stageFile(path: string, bytes: Uint8Array, flush = false) {
+async function stageFile(
+  path: string,
+  bytes: Uint8Array | AsyncIterable<Uint8Array>,
+  flush = false,
+) {
   try {
     return await prepareFile(path, bytes, flush);
   } catch (e) {
@@ -75,7 +92,11 @@ async function stageFile(path: string, bytes: Uint8Array, flush = false) {
   }
 }
 
-async function prepareFile(path: string, bytes: Uint8Array, flush: boolean) {
+async function prepareFile(
+  path: string,
+  bytes: Uint8Array | AsyncIterable<Uint8Array>,
+  flush: boolean,
+) {
   await mkdir(dirname(path), { recursive: true });
   const before = await stamp(path);
   const mode = before?.mode;
@@ -383,14 +404,11 @@ async function publish(
         const hash = await currentHash(fs, dir, rel);
         if (hash !== null) unchanged[rel] = hash;
       }
-    const bytes = new TextEncoder().encode(JSON.stringify(record));
-    const max = LIMITS.projectArchive.maxEntryBytes;
-    if (bytes.length > max) throw tooLarge(marker, bytes.length, max);
     for (const change of record.files)
       if ((await currentHash(fs, dir, change.path)) !== change.oldHash)
         throw conflict(join(dir, change.path));
     // The rename of the flushed record commits the revision. Never roll back past it.
-    await writeAtomic(marker, bytes, true);
+    await writeAtomic(marker, encodeJournal(record), true);
     try {
       await install(fs, dir, record);
     } catch (e) {
@@ -463,6 +481,16 @@ export class NodeFileSystem implements FileSystem {
   }
   async writeText(path: string, text: string): Promise<void> {
     await this.writeBytes(path, new TextEncoder().encode(text));
+  }
+  async *readChunks(path: string): AsyncGenerator<Uint8Array> {
+    this.checkPath?.(path);
+    const before = await stamp(path);
+    for await (const chunk of createReadStream(path)) yield chunk as Uint8Array;
+    if ((await stamp(path))?.id !== before?.id) throw conflict(path);
+  }
+
+  projectOverlay(dir: string, warn: (message: string) => void) {
+    return recoveryOverlay(this, dir, warn);
   }
   async readBytes(path: string): Promise<Uint8Array> {
     this.checkPath?.(path);

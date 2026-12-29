@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
 import {
+  LIMITS,
   Session,
   MemoryAssetStore,
   saveProject,
@@ -278,6 +279,34 @@ it('names and keeps a hand edit outside the set of replaced files', async () => 
     expect(text).toContain('PartManual');
     expect(text).toContain('committed');
   } finally {
+    fail.at = 0;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('commits and reopens a journal larger than one archive entry without enlarging the entry cap', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-big-'));
+  const cap = LIMITS.projectArchive.maxEntryBytes;
+  try {
+    LIMITS.projectArchive.maxEntryBytes = 1024;
+    const disk = new NodeFileSystem(),
+      assets = new MemoryAssetStore(),
+      s = Session.create();
+    for (let i = 0; i < 8; i++)
+      s.run('motion.create', { name: 'motion' + i, duration: 1, fps: 30 });
+    fail.at = 2;
+    fail.seen = 0;
+    await expect(saveProject(disk, dir, s.doc, assets)).rejects.toThrow(
+      /Saved in .*mochi-save.json/,
+    );
+    fail.at = 0;
+    expect(await disk.size(join(dir, '.mochi-save.json'))).toBeGreaterThan(1024);
+    const opened = await loadProject(disk, dir);
+    expect(canonicalText(opened.doc)).toBe(canonicalText(s.doc));
+    await saveProject(disk, dir, opened.doc, opened.assets);
+    expect(await disk.exists(join(dir, '.mochi-save.json'))).toBe(false);
+  } finally {
+    LIMITS.projectArchive.maxEntryBytes = cap;
     fail.at = 0;
     await rm(dir, { recursive: true, force: true });
   }

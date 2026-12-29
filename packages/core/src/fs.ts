@@ -9,6 +9,7 @@ export interface FileSystem {
   readText(path: string): Promise<string>;
   writeText(path: string, text: string): Promise<void>;
   readBytes(path: string): Promise<Uint8Array>;
+  readChunks?(path: string): AsyncIterable<Uint8Array>;
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Stage every member before replacing the previous project files. */
   writeBatch?(files: AsyncIterable<[string, Uint8Array]>): Promise<void>;
