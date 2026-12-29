@@ -2,7 +2,6 @@ name: Editor checks
 on:
   push:
     branches: [lane/cx-editors]
-    paths: [.github/workflows/editor-walk.yml]
 
 concurrency:
   group: editor-checks-${{ github.ref }}

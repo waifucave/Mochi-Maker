@@ -38,6 +38,19 @@ describe('one version', () => {
     }
   });
 
+  it('keeps nested external dependencies at their declared versions during a workspace bump', () => {
+    const locked = json('package-lock.json').packages;
+    for (const [path, entry] of Object.entries(locked) as [string, { version?: string }][]) {
+      const match = /^(packages\/[^/]+)\/node_modules\/(.+)$/.exec(path);
+      if (!match) continue;
+      const owner = json(match[1]! + '/package.json');
+      const name = match[2]!;
+      const pinned = owner.dependencies?.[name] ?? owner.devDependencies?.[name];
+      if (typeof pinned === 'string' && /^\d+\.\d+\.\d+$/.test(pinned))
+        expect(entry.version, path).toBe(pinned);
+    }
+  });
+
   it('is what the core, the API, the bridge and the MCP server say', async () => {
     expect(VERSION).toBe(V);
     expect(API_VERSION).toBe(V);
