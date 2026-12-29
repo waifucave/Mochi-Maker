@@ -183,7 +183,15 @@ export class NodeFileSystem implements FileSystem {
   }
   async readBytes(path: string): Promise<Uint8Array> {
     try {
-      return new Uint8Array(await readFile(path));
+      const before = await stamp(path);
+      const bytes = await readFile(path);
+      if (!before || (await stamp(path))?.id !== before.id)
+        throw new MochiError(
+          'E_REVISION_MISMATCH',
+          `${path} changed while being read. Open it again.`,
+          { path },
+        );
+      return new Uint8Array(bytes);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT')
         throw new MochiError('E_NOT_FOUND', `No such file: ${path}`);

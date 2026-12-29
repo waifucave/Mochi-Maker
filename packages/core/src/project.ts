@@ -343,7 +343,7 @@ async function readJson(fs: FileSystem, path: string, budget?: Budget): Promise<
     budget?.take(bytes.length);
     text = new TextDecoder().decode(bytes);
   } catch (e) {
-    if (isTooLarge(e)) throw e;
+    if (isTooLarge(e) || (e instanceof MochiError && e.code === 'E_REVISION_MISMATCH')) throw e;
     if (e instanceof MochiError)
       throw new MochiError('E_PROJECT_FORMAT', `Missing project file: ${path}`);
     throw e;

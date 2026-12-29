@@ -3,10 +3,10 @@
  * the files of the project's own layout that the new save no longer has are removed, so a saved
  * folder is exactly the project. Other files in the folder are left alone.
  */
-import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-import { writeBatch } from '@mochi-maker/core/node';
+import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
 import { isProjectFile } from '@mochi-maker/core';
 
 async function walk(dir: string, base = dir, out: string[] = []): Promise<string[]> {
@@ -74,7 +74,8 @@ export async function readFolder(
   if (total > caps.maxTotalBytes)
     throw tooLarge(`${dir}, all files together,`, size(total), size(caps.maxTotalBytes));
   const out: [string, Uint8Array][] = [];
-  for (const p of paths) out.push([p, new Uint8Array(await readFile(join(dir, p)))]);
+  const fs = new NodeFileSystem();
+  for (const p of paths) out.push([p, await fs.readBytes(join(dir, p))]);
   return out;
 }
 
