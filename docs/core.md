@@ -320,6 +320,8 @@ Name.mochi/
   the disk reader streams it and checks the original per-file and project budgets. Run
   `node packages/core/test/project-large.mjs` to exercise a first save above 256 MiB.
 - On Unix, `run <project> /dev/stdin` accepts a piped JSON command array. Streams have no stored revision to compare.
+- After a computer is renamed, its old `.mochi-save.lock` may still be reported as busy.
+  If no Mochi Maker is open on any computer using this folder, delete this file. Leave `.mochi-save.json` in place for recovery.
 - Linked files keep their links when saved. Removing a stale linked file removes its directory entry and keeps its target. MCP checks each resolved member against the allowed directories.
 - A file replaced or modified while it is being read on disk reports `E_REVISION_MISMATCH`. Open the current file again.
 - A missing source image or sound stops the save before any project file changes.

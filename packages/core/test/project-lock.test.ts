@@ -74,7 +74,10 @@ it('does not steal a lock from another host or PID namespace, or a live writer w
       await writeFile(lock, text);
       await expect(save()).rejects.toMatchObject({
         code: 'E_BUSY',
-        message: expect.stringContaining('.mochi-save.lock'),
+        path: lock,
+        message: expect.stringContaining(
+          `${lock}. If no Mochi Maker is open on any computer using this folder, delete this file.`,
+        ),
       });
       expect(await readFile(lock, 'utf8')).toBe(text);
     }

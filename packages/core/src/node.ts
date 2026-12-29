@@ -300,7 +300,11 @@ async function staleLock(
 async function claim(dir: string) {
   const lock = join(dir, '.mochi-save.lock');
   const busy = () =>
-    new MochiError('E_BUSY', `Another save is in progress. The lock is ${lock}.`, { path: lock });
+    new MochiError(
+      'E_BUSY',
+      `Another save is in progress. The lock is ${lock}. If no Mochi Maker is open on any computer using this folder, delete this file.`,
+      { path: lock },
+    );
   if (saving.has(dir)) throw busy();
   saving.add(dir);
   try {
