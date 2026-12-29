@@ -93,6 +93,15 @@ describe.runIf(canRender || required)('rendering', () => {
     ).not.toBe(0);
   });
 
+  it('renders an earlier revision with its own export name', { timeout: WORK }, async () => {
+    const p = await open(golden1);
+    const revision = p.revision;
+    p.transact('Rename', (tx) => tx.project.setExportSettings({ fileStem: 'new' }));
+    const r = await p.render({ revision, width: 64, height: 64, around: '@mesh:ArtMesh_Square' });
+    expect(r.revision).toBe(revision);
+    expect(decodePng(r.png, 'render').width).toBe(64);
+  });
+
   it('diffs two revisions visually', { timeout: WORK }, async () => {
     const p = await open(golden1);
     const r0 = p.revision;

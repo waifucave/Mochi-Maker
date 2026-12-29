@@ -152,6 +152,26 @@ describe('diff, evaluate, export and save', () => {
     expect(error(() => p.diff(-5)).code).toBe('E_RANGE');
   });
 
+  it('exports the new file name after a change during an earlier export', async () => {
+    const g = await golden1();
+    const p = Project.fromSession(g.session, g.assets);
+    const first = p.exportResult();
+    p.transact('Rename', (tx) => tx.project.setExportSettings({ fileStem: '花🌸' }));
+    expect((await first).files.has('花🌸.moc3')).toBe(false);
+    const next = await p.exportResult();
+    expect(next.files.has('花🌸.moc3')).toBe(true);
+    expect(next.files.has('花🌸.model3.json')).toBe(true);
+  });
+
+  it('evaluates the revision requested even if its file name changes during export', async () => {
+    const g = await golden1();
+    const p = Project.fromSession(g.session, g.assets);
+    const revision = p.revision;
+    const pending = p.evaluate();
+    p.transact('Rename', (tx) => tx.project.setExportSettings({ fileStem: 'new' }));
+    expect((await pending).revision).toBe(revision);
+  });
+
   it('evaluates through Mochi2D, in canvas pixels', async () => {
     const g = await golden1();
     const p = Project.fromSession(g.session, g.assets);

@@ -39,6 +39,8 @@ await p.save();
 On one open project, saves run in call order. Each writes the document and history as they
 were when called. Edits made afterwards keep the project dirty until the next save.
 
+Exports, evaluations and renders use the file name and canvas of the requested revision.
+
 The method layer (`packages/api/src/generated.ts`) is generated from the command registry. A test
 fails when it is out of date; `UPDATE_GENERATED=1 npx vitest run packages/api/test/generated.test.ts`
 rewrites it.

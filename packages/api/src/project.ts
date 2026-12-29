@@ -7,6 +7,7 @@
  * introspection, and come with its next release.
  */
 import {
+  DocView,
   MemoryAssetStore,
   MochiError,
   Session,
@@ -382,13 +383,14 @@ export class Project {
 
   /** Exports in memory (cached per revision). Throws E_EXPORT with the problems when it cannot. */
   async exportResult(options: ExportOptions = {}): Promise<ExportResult> {
+    const revision = this.revision;
     const plain = Object.keys(options).length === 0;
     if (plain && this.exported?.revision === this.revision) return this.exported.result;
     const result = await exportModel(this.session.doc, this.assets, {
       features: this.session.features,
       ...options,
     });
-    if (plain) this.exported = { revision: this.revision, result };
+    if (plain && revision === this.revision) this.exported = { revision, result };
     return result;
   }
 
@@ -408,8 +410,13 @@ export class Project {
    * opacity, draw and render order, colors and bounds, in canvas pixels.
    */
   async evaluate(options: EvaluateOptions = {}, exported?: ExportResult): Promise<Evaluation> {
-    const r = exported ?? (await this.exportResult());
-    const stem = this.session.view.project().exportSettings.fileStem;
+    const revision = this.revision;
+    return this.evaluateAt(revision, options, exported ?? (await this.exportResult()));
+  }
+
+  private evaluateAt(revision: number, options: EvaluateOptions, r: ExportResult): Evaluation {
+    const project = new DocView(this.snapshots.get(revision)!).project();
+    const stem = project.exportSettings.fileStem;
     const parameters = options.parameters ?? {};
     const res = scenarioResult(
       { moc: r.files.get(`${stem}.moc3`)!, settings: r.files.get(`${stem}.model3.json`)! },
@@ -423,10 +430,10 @@ export class Project {
         'E_INTERNAL',
         `Mochi2D could not evaluate the model: ${res.error.message}`,
       );
-    const { pixelsPerUnit: ppu, originX, originY } = this.session.view.project().canvas;
+    const { pixelsPerUnit: ppu, originX, originY } = project.canvas;
     const uidOf = new Map(Object.entries(r.report.ids.artMeshes).map(([uid, id]) => [id, uid]));
     return {
-      revision: this.revision,
+      revision,
       mocVersion: r.report.mocVersion,
       parameters,
       drawables: res.drawables.map((d) => {
@@ -500,26 +507,24 @@ export class Project {
   }
 
   /** The view that frames an object at a pose: its bounds plus a margin, in canvas pixels. */
-  private async frame(
+  private frame(
+    revision: number,
     around: string,
     margin: number,
     width: number,
     height: number,
     parameters: Record<string, number>,
-    exported: ExportResult | undefined,
-  ): Promise<{ x: number; y: number; pixelsPerUnit: number }> {
-    const target = this.session.view.resolve(around, ['artMesh'], 'around');
-    const e = await this.evaluate({ parameters }, exported);
+    exported: ExportResult,
+  ): { x: number; y: number; pixelsPerUnit: number } {
+    const view = new DocView(this.snapshots.get(revision)!);
+    const target = view.resolve(around, ['artMesh'], 'around');
+    const e = this.evaluateAt(revision, { parameters }, exported);
     const d = e.drawables.find((x) => x.uid === target);
     if (!d)
-      throw new MochiError(
-        'E_WRONG_KIND',
-        `${this.session.view.describe(target)} is not a drawn mesh.`,
-        {
-          path: 'around',
-        },
-      );
-    const { pixelsPerUnit: ppu, originX, originY } = this.session.view.project().canvas;
+      throw new MochiError('E_WRONG_KIND', `${view.describe(target)} is not a drawn mesh.`, {
+        path: 'around',
+      });
+    const { pixelsPerUnit: ppu, originX, originY } = view.project().canvas;
     const b = d.bounds;
     const w = b.maxX - b.minX + 2 * margin;
     const h = b.maxY - b.minY + 2 * margin;
@@ -545,10 +550,18 @@ export class Project {
     const view =
       options.view ??
       (options.around
-        ? await this.frame(options.around, options.margin ?? 20, width, height, parameters, result)
+        ? this.frame(
+            revision,
+            options.around,
+            options.margin ?? 20,
+            width,
+            height,
+            parameters,
+            result,
+          )
         : undefined);
     const renderer = await this.openRenderer();
-    const stem = this.session.view.project().exportSettings.fileStem;
+    const stem = new DocView(this.snapshots.get(revision)!).project().exportSettings.fileStem;
     const input = { source, settings: `${stem}.model3.json` };
     let img;
     try {
@@ -588,6 +601,7 @@ export class Project {
     columns?: number;
     frames?: RenderResult[];
   }> {
+    const revision = this.revision;
     const p = this.session.view.getAs(
       this.session.view.resolve(parameter, ['parameter'], 'parameter'),
       'parameter',
@@ -602,7 +616,8 @@ export class Project {
     const view =
       options.view ??
       (options.around
-        ? await this.frame(
+        ? this.frame(
+            revision,
             options.around,
             options.margin ?? 20,
             size.width,
@@ -617,6 +632,7 @@ export class Project {
         await this.render({
           ...options,
           ...size,
+          revision,
           view,
           around: undefined,
           parameters: { ...base, [p.exportId]: v },
@@ -642,7 +658,8 @@ export class Project {
     const view =
       options.view ??
       (options.around
-        ? await this.frame(
+        ? this.frame(
+            to,
             options.around,
             options.margin ?? 20,
             width,

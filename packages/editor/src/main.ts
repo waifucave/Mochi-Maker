@@ -516,12 +516,12 @@ function download(bytes: Uint8Array, name: string, type: string): void {
 /** File › Export For Runtime: the .moc3 set, or the motion files, as a zip. */
 async function exportRuntime(only?: 'motions'): Promise<void> {
   try {
+    const stem = editor.view.project().exportSettings.fileStem;
     const r = await exportModel(editor.doc, editor.assets, { features: editor.features });
     const tree: Record<string, Uint8Array> = {};
     for (const [p, b] of r.files) if (!only || p.endsWith('.motion3.json')) tree[p] = b;
     if (Object.keys(tree).length === 0)
       return editor.emit('message', { level: 'error', text: 'There are no motions to export.' });
-    const stem = editor.view.project().exportSettings.fileStem;
     download(
       zipSync(tree, { level: 6 }),
       `${stem}${only ? '-motions' : ''}.zip`,
