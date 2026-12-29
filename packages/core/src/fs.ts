@@ -12,6 +12,7 @@ export interface FileSystem {
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Stage every member before replacing the previous project files. */
   writeBatch?(files: AsyncIterable<[string, Uint8Array]>): Promise<void>;
+  sameFile?(a: string, b: string): Promise<boolean>;
   exists(path: string): Promise<boolean>;
   /** Entry names in a directory; empty if it does not exist. */
   list(dir: string): Promise<string[]>;

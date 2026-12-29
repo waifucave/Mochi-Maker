@@ -234,6 +234,28 @@ describe('diff, evaluate, export and save', () => {
     expect(JSON.parse(await fs.readText(report)).files).toEqual(exported.report.files);
   });
 
+  it('keeps the previous export when writing a renamed model stops halfway', async () => {
+    const g = await golden1();
+    const fs = new MemoryFileSystem();
+    const p = Project.fromSession(g.session, g.assets, { fs });
+    await p.export('models', { fileStem: 'before' });
+    const before = new Map(fs.files);
+    const write = fs.writeBytes.bind(fs);
+    let writes = 0;
+    fs.writeBytes = async (path, data) => {
+      if (++writes === 2) throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+      await write(path, data);
+    };
+    await expect(p.export('models', { fileStem: 'after' })).rejects.toMatchObject({
+      code: 'ENOSPC',
+    });
+    expect([...fs.files.keys()]).toEqual([...before.keys()]);
+    for (const [path, bytes] of before) expect(fs.files.get(path)).toBe(bytes);
+    await p.export('models', { fileStem: 'after' });
+    expect(await fs.exists('models/before.moc3')).toBe(false);
+    expect(await fs.exists('models/after.moc3')).toBe(true);
+  });
+
   it('creates, saves, reopens and exports a project folder, with a replayable history', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mochi-api-'));
     dirs.push(dir);

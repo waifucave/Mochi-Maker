@@ -62,7 +62,21 @@ export async function writeExport(
       'E_FORBIDDEN',
       `${target} is not empty and holds no previous export; use an empty folder, or force.`,
     );
-  for (const old of previous) if (!r.files.has(old)) await fs.remove(joinPath(target, old));
-  for (const [path, bytes] of r.files) await fs.writeBytes(joinPath(target, path), bytes);
-  await fs.writeBytes(reportPath, report);
+  async function* output(): AsyncGenerator<[string, Uint8Array]> {
+    for (const [path, bytes] of r.files) yield [joinPath(target, path), bytes];
+    yield [reportPath, report];
+  }
+  if (fs.writeBatch) await fs.writeBatch(output());
+  else for await (const [path, bytes] of output()) await fs.writeBytes(path, bytes);
+
+  // A case-only name change can address the same file on disk.
+  const key = (path: string) => path.normalize('NFC').toLowerCase();
+  const names = new Map([...r.files.keys()].map((path) => [key(path), path]));
+  for (const old of previous) {
+    if (r.files.has(old)) continue;
+    const path = joinPath(target, old);
+    const current = names.get(key(old));
+    if (current && (await fs.sameFile?.(path, joinPath(target, current)))) continue;
+    await fs.remove(path);
+  }
 }

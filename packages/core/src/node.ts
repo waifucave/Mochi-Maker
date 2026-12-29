@@ -171,6 +171,10 @@ export async function writeBatch(
 
 export class NodeFileSystem implements FileSystem {
   writeBatch = writeBatch;
+  async sameFile(a: string, b: string) {
+    const left = await stamp(a);
+    return left !== undefined && left.id === (await stamp(b))?.id;
+  }
   async readText(path: string): Promise<string> {
     return new TextDecoder().decode(await this.readBytes(path));
   }
