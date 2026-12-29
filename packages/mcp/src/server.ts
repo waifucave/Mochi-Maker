@@ -11,6 +11,7 @@
  */
 import {
   MochiError,
+  checkCommandName,
   errorCodes,
   objectSchema,
   type CommandScope,
@@ -387,7 +388,8 @@ export class MochiMcpServer {
               `At most ${MAX_COMMANDS} commands per transaction; split the work.`,
               { path: 'args.commands' },
             );
-          for (const c of commands)
+          for (const [i, c] of commands.entries()) {
+            checkCommandName(c, i);
             if (
               (c.name === 'art.import' ||
                 c.name === 'art.reimport' ||
@@ -397,9 +399,10 @@ export class MochiMcpServer {
               typeof (c.args as Json | undefined)?.path === 'string'
             )
               this.paths.check((c.args as Json).path as string, 'The file');
+          }
           const data = await p.run(
             label,
-            commands.map((c) => ({ name: c.name, args: c.args ?? {} })),
+            commands.map((c) => ({ name: c.name, args: c.args === undefined ? {} : c.args })),
             {
               dryRun: a.dryRun === true,
               expectRevision: a.expectRevision as number | undefined,

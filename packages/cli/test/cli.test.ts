@@ -93,6 +93,20 @@ describe('mochi-maker', () => {
     }
   });
 
+  it('reports a half-written batch or missing command as input errors without saving', async () => {
+    const path = join(dir, '絵🌸.mochi');
+    const file = join(dir, '変更.json');
+    await cli('new', path);
+    const first = { name: 'part.create', args: { exportId: 'PartA' } };
+    for (const bad of [JSON.stringify([first, null]), '[{', JSON.stringify([first, {}])]) {
+      await writeFile(file, bad);
+      const result = await cli('run', path, file, '--json');
+      expect([1, 2]).toContain(result.code);
+      expect(JSON.parse(result.stderr).error.message).toBeTruthy();
+      expect(JSON.parse((await cli('query', path, '--json')).stdout).total).toBe(1);
+    }
+  });
+
   it('creates, runs, queries, validates and replays', async () => {
     const p = join(dir, 'a.mochi');
     expect((await cli('new', p, '--canvas', '1000x2000', '--ppu', '1000')).code).toBe(0);

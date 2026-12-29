@@ -72,6 +72,17 @@ describe('MCP server', () => {
     }
   });
 
+  it('names the invalid item of a command list and commits nothing', async () => {
+    const { tool } = client();
+    await tool('mochi_project', { action: 'new', path: join(root, 'bad-list.mochi') });
+    const first = { name: 'part.create', args: { exportId: 'PartA' } };
+    for (const bad of [null, {}, { name: 7 }, { name: 'part.create', args: null }]) {
+      const r = await tool('mochi_run', { label: 'Parts', commands: [first, bad] });
+      expect(r.error).toMatchObject({ code: 'E_SCHEMA', at: 1 });
+      expect((await tool('mochi_history')).data.revision).toBe(0);
+    }
+  });
+
   it('initializes and lists the tools that need neither rendering nor introspection', async () => {
     const { rpc } = client();
     const init = (await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {} }))

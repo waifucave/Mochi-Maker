@@ -31,6 +31,15 @@ export interface CommandCall {
   args: unknown;
 }
 
+/** Validate a batch item before looking up its command or reading its arguments. */
+export function checkCommandName(item: { name: string }, index: number): void {
+  if (typeof item?.name === 'string' && item.name.trim()) return;
+  const path = `args.commands.${index}.name`;
+  const error = new MochiError('E_SCHEMA', `${path}: expected a command name.`, { path });
+  error.at = index;
+  throw error;
+}
+
 export interface RecordedCall extends CommandCall {
   result: unknown;
 }
@@ -299,7 +308,10 @@ export class Session {
     return this.transact(
       label,
       (tx) => {
-        for (const c of calls) tx.run(c.name, c.args);
+        for (const [i, c] of calls.entries()) {
+          checkCommandName(c, i);
+          tx.run(c.name, c.args);
+        }
       },
       options,
     );

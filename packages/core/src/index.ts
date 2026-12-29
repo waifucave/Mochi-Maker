@@ -80,6 +80,7 @@ export {
   Session,
   Tx,
   replay,
+  checkCommandName,
   LOG_FORMAT,
   LOG_VERSION,
   type ChangeSummary,

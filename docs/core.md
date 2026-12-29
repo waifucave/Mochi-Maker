@@ -338,6 +338,7 @@ mochi-maker describe [command] [--search words]
   writes the operations' preview images (one `.png` path, or a directory).
 - A script (`.mjs`) default-exports
   `(session, { core, assets, fs, operations, author }) => …`.
+- A malformed command list fails without committing earlier commands. An invalid command name is reported with its list index.
 - `run` appends a segment to `.mochi-cache/history.jsonl`: a `base` entry with
   the hash of the project as loaded, then the transactions. `replay` chains
   the segments and fails with `E_REPLAY_DIVERGED` if the project was edited

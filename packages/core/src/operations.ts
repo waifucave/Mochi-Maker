@@ -10,7 +10,14 @@ import { checkArgs, resolveArgs, type CommandExample } from './command.js';
 import { COMMANDS } from './commands/index.js';
 import { MochiError, toMochiError, type ErrorCode } from './errors.js';
 import type { AssetStore, FileSystem } from './fs.js';
-import type { CommandCall, Session, TransactionOptions, TransactionResult, Tx } from './session.js';
+import {
+  checkCommandName,
+  type CommandCall,
+  type Session,
+  type TransactionOptions,
+  type TransactionResult,
+  type Tx,
+} from './session.js';
 
 /** An image an operation returns so agents can see the result (agent API design 3.1). */
 export interface Preview {
@@ -81,6 +88,7 @@ export async function runItems(
     label,
     async (tx) => {
       for (const [i, item] of items.entries()) {
+        checkCommandName(item, i);
         const op = ops.get(item.name);
         const def = op ?? COMMANDS.get(item.name);
         try {

@@ -182,7 +182,12 @@ async function loadCalls(file: string): Promise<CommandCall[]> {
           throw new UsageError(`${file}, line ${i + 1}: not valid JSON`);
         }
       });
-  const json = parseJson(text);
+  let json: unknown;
+  try {
+    json = parseJson(text);
+  } catch {
+    throw new UsageError(`${file}: not valid JSON`);
+  }
   if (!Array.isArray(json))
     throw new UsageError(`${file} must hold a JSON array of {"name", "args"} objects`);
   return json as CommandCall[];

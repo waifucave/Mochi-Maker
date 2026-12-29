@@ -8,6 +8,7 @@
 import {
   DocView,
   MochiError,
+  checkCommandName,
   documentHash,
   errorCodes,
   objectSchema,
@@ -872,6 +873,7 @@ export class BridgeHost extends Emitter<HostEvents> {
         path: 'args.commands',
       });
     for (const [i, c] of commands.entries()) {
+      checkCommandName(c, i);
       if (PATH_ARGS.has(c.name) && (c.args as Json | undefined)?.path !== undefined && !internal)
         throw new MochiError(
           'E_FORBIDDEN',
@@ -894,7 +896,7 @@ export class BridgeHost extends Emitter<HostEvents> {
     const from = this.editor.session.revision;
     const r = await this.agent.run(
       label,
-      commands.map((c) => ({ name: c.name, args: c.args ?? {} })),
+      commands.map((c) => ({ name: c.name, args: c.args === undefined ? {} : c.args })),
       { author, dryRun, expectRevision, quiet: true },
     );
     const { previews, ...rest } = r;
