@@ -47,3 +47,38 @@ jobs:
       - run: npx vitest run packages/editor/test --no-file-parallelism
         env:
           MOCHI_MAKER_REQUIRE_RENDER: '1'
+
+  package:
+    name: Linux desktop package and smoke
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # The app's version is package.json's (packages/desktop/identity.mjs); a tag must match it.
+      APP_DIR: packages/desktop/out/Mochi Maker-${{ matrix.platform }}-${{ matrix.arch }}
+      ARCHIVE: mochi-maker-${{ matrix.platform }}-${{ matrix.arch }}.zip
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:editor
+      - name: Package the app
+        working-directory: packages/desktop
+        run: node build.mjs && node package.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+
+      - name: Smoke test (start, open golden 1, export, quit)
+        working-directory: packages/desktop
+        run: node smoke.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+
+      - name: Zip (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          (cd packages/desktop/out && zip -qry "../../../$ARCHIVE" "Mochi Maker-linux-x64")
+          ls -l "$ARCHIVE"
