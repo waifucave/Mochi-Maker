@@ -5,39 +5,13 @@ on:
     paths: [.github/workflows/editor-walk.yml]
 
 concurrency:
-  group: editor-checks-${{ github.ref }}
+  group: panel-measure-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Reopen every interrupted publication
-        run: node packages/core/test/project-exit.mjs
-      - name: Piped command list
-        run: |
-          set -euo pipefail
-          p="$RUNNER_TEMP/pipe.mochi"
-          node packages/cli/dist/main.js new "$p"
-          printf '%s\n' '[{"name":"part.create","args":{"exportId":"PartPipe"}}]' | node packages/cli/dist/main.js run "$p" /dev/stdin --json
-          node packages/cli/dist/main.js query "$p" part --json | grep -F PartPipe
-      - run: npm run check
-      - run: npm run build:editor
-
-  # The pixel check (packages/export/test/rig.test.ts) and the agent API's rendering tests render
-  # with Mochi2D's `mochi2d render` and NodeRenderer, and the editor's browser tests drive the
-  # editor (built with Vite), all in headless Chromium through Playwright. Playwright comes from
-  # npm's global packages, where Mochi2D (and the editor's test harness) find it.
   render:
     runs-on: ubuntu-latest
     steps:
@@ -49,12 +23,38 @@ jobs:
       - run: npm ci
       - run: npm install -g playwright@1.63.0
       - run: npx -y playwright@1.63.0 install --with-deps chromium
-      - run: npx vitest run packages/export/test/rig.test.ts packages/api/test/render.test.ts packages/api/test/textures.test.ts packages/mcp/test/render.test.ts
-        env:
-          MOCHI_MAKER_REQUIRE_RENDER: '1'
-      # The editor's browser tests, one file at a time: several software-rendered browsers at once
-      # starve each other's pages of time.
-      - run: npx vitest run packages/editor/test --no-file-parallelism
+      - name: Measure top controls before alignment
+        run: |
+          git apply <<'PATCH'
+          diff --git a/packages/editor/test/panel.test.ts b/packages/editor/test/panel.test.ts
+          index 2bf276d5..54bfb522 100644
+          --- a/packages/editor/test/panel.test.ts
+          +++ b/packages/editor/test/panel.test.ts
+          @@ -277,6 +277,22 @@ describe('the panel layout', () => {
+               expect(await p.getByTestId('band-doing').textContent()).toBe('Save が「Open」を実行中');
+               const pause = p.getByTestId('pause-agents');
+               expect(await pause.textContent()).toBe('エージェントを一時停止');
+          +    for (const width of [960, 380]) {
+          +      await p.setViewportSize({ width, height: 700 });
+          +      if (process.env.MOCHI_PANEL_PICTURES)
+          +        await p.screenshot({
+          +          path: `${process.env.MOCHI_PANEL_PICTURES}/panel-ja-JP-agents-${width}.png`,
+          +        });
+          +      const clearance = await p.evaluate(() => {
+          +        const band = document.querySelector<HTMLElement>('.band')!;
+          +        const controls = [...document.querySelectorAll('.top button')];
+          +        return (
+          +          band.getBoundingClientRect().top -
+          +          Math.max(...controls.map((el) => el.getBoundingClientRect().bottom))
+          +        );
+          +      });
+          +      expect(clearance).toBeGreaterThanOrEqual(0);
+          +    }
+               await pause.click({ timeout: 3000 });
+               expect(await pause.textContent()).toBe('エージェントを再開');
+               expect(await p.getByTestId('band-lease').textContent()).toBe('エージェントは一時停止中です。');
+          PATCH
+      - run: npx vitest run packages/editor/test/panel.test.ts --no-file-parallelism
         env:
           MOCHI_MAKER_REQUIRE_RENDER: '1'
           MOCHI_PANEL_PICTURES: ${{ runner.temp }}
@@ -65,38 +65,3 @@ jobs:
           path: ${{ runner.temp }}/panel-*.png
           if-no-files-found: error
           retention-days: 7
-
-  package:
-    name: Linux desktop package and smoke
-    strategy:
-      matrix:
-        include:
-          - { os: ubuntu-latest, platform: linux, arch: x64 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      # The app's version is package.json's (packages/desktop/identity.mjs); a tag must match it.
-      APP_DIR: packages/desktop/out/Mochi Maker-${{ matrix.platform }}-${{ matrix.arch }}
-      ARCHIVE: mochi-maker-${{ matrix.platform }}-${{ matrix.arch }}.zip
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run build:editor
-      - name: Package the app
-        working-directory: packages/desktop
-        run: node build.mjs && node package.mjs ${{ matrix.platform }} ${{ matrix.arch }}
-
-      - name: Smoke test (start, open golden 1, export, quit)
-        working-directory: packages/desktop
-        run: node smoke.mjs ${{ matrix.platform }} ${{ matrix.arch }}
-
-      - name: Zip (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          (cd packages/desktop/out && zip -qry "../../../$ARCHIVE" "Mochi Maker-linux-x64")
-          ls -l "$ARCHIVE"
