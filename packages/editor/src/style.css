@@ -214,7 +214,7 @@ h3 {
   margin-inline-start: auto;
 }
 .toolbar .access-open {
-  flex: 1 0 9em;
+  flex: 1 0 16em;
   min-width: 0;
 }
 .toolbar .workspace-switch,
@@ -280,6 +280,13 @@ h3 {
   }
 }
 @media (max-width: 1540px) {
+  .toolbar {
+    column-gap: 3px;
+  }
+  .toolbar .tb-group {
+    gap: 2px;
+    padding-left: 3px;
+  }
   .toolbar .tool-icon,
   .cmd-open kbd {
     display: none;

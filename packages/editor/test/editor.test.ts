@@ -176,6 +176,11 @@ describe.skipIf(!required && !available)('the editor', () => {
     }
     expect(after).toEqual(before);
     expect(transform).toEqual(t);
+    expect(
+      await p
+        .getByTestId('access-open')
+        .evaluate((button) => button.scrollWidth <= button.clientWidth),
+    ).toBe(true);
     await p.close();
   }, 120_000);
 

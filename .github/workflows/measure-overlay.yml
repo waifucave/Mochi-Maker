@@ -1,4 +1,4 @@
-name: Measure editor geometry
+name: Check toolbar text and overlay geometry
 on:
   push:
     branches: [lane/cx-editors]
