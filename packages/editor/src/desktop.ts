@@ -100,6 +100,7 @@ export class DesktopFiles {
   private reported = '';
   private saving?: { session: Editor['session']; as: boolean; done: Promise<boolean> };
   private serializing = Promise.resolve();
+  private recoveryWrite = Promise.resolve();
   /** The project the folder belongs to: another one (new, imported, from a zip) has no folder until it is saved. */
   private of: Editor['session'];
 
@@ -237,8 +238,16 @@ export class DesktopFiles {
       this.editor.emit('project', undefined);
     }
     this.report();
-    // A native dialog may have been open while a newer recovery copy was made.
-    if (!this.dirty) await this.api.clearAutosave?.(this.key);
+    // Never leave an older recovery copy as the only option after a newer manual save.
+    const previousKey = this.key;
+    if (this.dirty) {
+      const freshKey = DesktopFiles.newKey();
+      if (!(await this.autosaveNow(freshKey)) || session !== this.editor.session) return false;
+      this.key = freshKey;
+      this.report();
+    }
+    await this.recoveryWrite;
+    await this.api.clearAutosave?.(previousKey);
     if (session !== this.editor.session) return false;
     const japanese = japanesePanel();
     if (this.dirty) {
@@ -346,7 +355,7 @@ export class DesktopFiles {
     this.timer = setInterval(() => void this.autosaveNow().catch((e) => this.editor.report(e)), ms);
   }
 
-  async autosaveNow(): Promise<boolean> {
+  async autosaveNow(key = this.key): Promise<boolean> {
     if (!this.dirty) return false;
     const session = this.editor.session;
     const snapshot = await this.snapshot(session);
@@ -357,8 +366,18 @@ export class DesktopFiles {
       snapshot.revision <= this.saved
     )
       return false;
-    await this.api.autosave(this.key, this.editor.name, this.dir, snapshot.files);
-    return true;
+    const name = this.editor.name;
+    const dir = this.dir;
+    const save = this.recoveryWrite.then(async () => {
+      if (session !== this.editor.session || snapshot.revision <= this.saved) return false;
+      await this.api.autosave(key, name, dir, snapshot.files);
+      return true;
+    });
+    this.recoveryWrite = save.then(
+      () => {},
+      () => {},
+    );
+    return save;
   }
 
   /** After a crash: offers the copies the last session left. */

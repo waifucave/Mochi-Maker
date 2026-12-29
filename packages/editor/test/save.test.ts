@@ -24,6 +24,8 @@ function duringSave(change: (editor: Editor) => void) {
     onArtChanged() {},
     onSaveAndClose() {},
     async setDirty() {},
+    async autosave() {},
+    async clearAutosave() {},
     async saveProject() {
       change(editor);
       return { dir: '花.mochi', name: '花' };
@@ -39,8 +41,10 @@ it('keeps edits made during Save As unsaved and stops a pending close', async ()
   });
   const clear = vi.fn(async () => {});
   desktop.api.clearAutosave = clear;
+  const previous = desktop.key;
   const mayClose = await desktop.save(true);
-  expect(clear).not.toHaveBeenCalled();
+  expect(clear).toHaveBeenCalledWith(previous);
+  expect(clear).not.toHaveBeenCalledWith(desktop.key);
   expect(desktop.dir).toBe('花.mochi');
   expect(desktop.dirty).toBe(true);
   expect(mayClose).toBe(false);
@@ -179,4 +183,32 @@ it('names the export folder in a Japanese panel receipt', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('recovers the edit made during Save and retires only older copies after writing it', async () => {
+  const { desktop, editor } = duringSave((e) =>
+    e.session.run('part.create', { exportId: 'PartC' }),
+  );
+  const copies = new Map<string, [string, Uint8Array][]>();
+  const first = desktop.key;
+  desktop.api.autosave = async (key, _name, _dir, files) => {
+    copies.set(key, files);
+  };
+  desktop.api.clearAutosave = async (key) => {
+    expect(copies.size).toBe(2);
+    copies.delete(key);
+  };
+  await desktop.autosaveNow();
+  editor.session.run('part.create', { exportId: 'PartB' });
+  expect(await desktop.save()).toBe(false);
+  expect(copies.has(first)).toBe(false);
+  expect(copies.size).toBe(1);
+  const reopened = new Editor();
+  await reopened.openFiles(new Map(copies.get(desktop.key)));
+  expect(reopened.view.ofKind('part').map((part) => part.exportId)).toEqual([
+    'PartA',
+    'PartB',
+    'PartC',
+  ]);
+  expect(desktop.dirty).toBe(true);
 });
