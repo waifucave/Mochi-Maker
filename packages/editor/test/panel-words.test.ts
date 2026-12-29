@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { Editor } from '../src/editor.js';
 import { Keymap } from '../src/keymap.js';
 import type { SettingsStore } from '../src/settings.js';
 
@@ -31,4 +32,16 @@ it('shows Japanese action names in the panel without changing shortcuts or comma
   vi.stubGlobal('navigator', { language: 'ja-JP', platform: 'Linux' });
   vi.stubGlobal('window', {});
   expect(make().get('file.save')?.label).toBe('File › Save');
+});
+
+it('names only a new unnamed project in Japanese and preserves a saved English name', async () => {
+  vi.stubGlobal('window', { mochiPanel: {} });
+  vi.stubGlobal('navigator', { language: 'ja-JP', platform: 'Linux' });
+  const e = new Editor();
+  expect(e.name).toBe('無題');
+  const files = await e.saveFiles();
+  await e.openFiles(files, 'Untitled');
+  expect(e.name).toBe('Untitled');
+  e.newProject();
+  expect(e.name).toBe('無題');
 });

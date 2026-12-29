@@ -9,7 +9,7 @@
  * - «Project», «Log», «Timeline», «Scene».
  * - Mochi Maker's own: History, Validation, Agents, Art, Preview, Draw Order.
  */
-import { panelText as tr } from './panel-text.js';
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import {
   ALPHA_BLENDS,
   COLOR_BLENDS,
@@ -225,7 +225,7 @@ abstract class TreePalette {
       h(
         'div.palette-bar',
         h('input.filter', {
-          placeholder: 'Filter by name or ID',
+          placeholder: tr('Filter by name or ID'),
           value: this.filterText,
           on: {
             input: (ev) => {
@@ -252,7 +252,7 @@ abstract class TreePalette {
                 ),
             },
           },
-          'Show all',
+          tr('Show all'),
         ),
         h(
           'button',
@@ -266,7 +266,7 @@ abstract class TreePalette {
                 ),
             },
           },
-          'Lock all',
+          tr('Lock all'),
         ),
         h(
           'button',
@@ -284,7 +284,7 @@ abstract class TreePalette {
             checked: this.dragLocked,
             on: { change: (ev) => (this.dragLocked = (ev.target as HTMLInputElement).checked) },
           }),
-          'Lock list',
+          tr('Lock list'),
         ),
         h(
           'button.danger',
@@ -294,14 +294,16 @@ abstract class TreePalette {
             disabled: e.selection.uids.length === 0,
             on: { click: () => this.ctx.deleteSelection(true) },
           },
-          'Delete',
+          tr('Delete'),
         ),
       ),
       hiddenByFilter > 0
         ? h(
             'div.hint.filter-note',
             { dataset: { testid: 'filter-note' } },
-            `${hiddenByFilter} row${hiddenByFilter > 1 ? 's' : ''} hidden by the filters.`,
+            japanesePanel()
+              ? `絞り込みで ${hiddenByFilter} 行を非表示にしています。`
+              : `${hiddenByFilter} row${hiddenByFilter > 1 ? 's' : ''} hidden by the filters.`,
           )
         : null,
       this.rowsEl,
@@ -2110,7 +2112,7 @@ export class ParameterPalette {
       h(
         'div.palette-bar',
         h('input.search', {
-          placeholder: 'Find a parameter',
+          placeholder: tr('Find a parameter'),
           value: this.filter,
           on: {
             input: (e) => {
@@ -2134,7 +2136,7 @@ export class ParameterPalette {
               },
             },
           }),
-          'Keyed',
+          tr('Keyed'),
         ),
         h(
           'label.toggle',
@@ -2146,14 +2148,14 @@ export class ParameterPalette {
               change: (e) => (this.editor.snapToKeys = (e.target as HTMLInputElement).checked),
             },
           }),
-          'Snap',
+          tr('Snap'),
         ),
       ),
       this.editor.lockDefault
         ? h(
             'div.hint.locked-default',
             { dataset: { testid: 'default-locked' } },
-            'Default forms are locked.',
+            tr('Default forms are locked.'),
           )
         : null,
       this.list,
@@ -2167,19 +2169,19 @@ export class ParameterPalette {
     const km = this.ctx.keymap;
     popupMenu(e, [
       {
-        label: 'Reset Parameters',
+        label: tr('Reset Parameters'),
         key: km.shortcut('model.resetParams'),
         run: () => km.run('model.resetParams'),
       },
       {
-        label: 'Lock Default Forms',
+        label: tr('Lock Default Forms'),
         key: km.shortcut('model.lockDefault'),
         checked: this.editor.lockDefault,
         run: () => km.run('model.lockDefault'),
       },
-      { label: 'New Parameter…', run: () => this.ctx.dialogs.createParameter() },
+      { label: tr('New Parameter…'), run: () => this.ctx.dialogs.createParameter() },
       {
-        label: 'New Parameter Group…',
+        label: tr('New Parameter Group…'),
         testid: 'menu-new-param-group',
         run: () => this.ctx.dialogs.createParameterGroup(),
       },

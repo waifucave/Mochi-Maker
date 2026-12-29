@@ -231,6 +231,9 @@ describe('the panel layout', () => {
           window.mochiEditor.dock.show('parameter');
         });
         await p.waitForSelector('[data-palette="parameter"]');
+        expect(await p.locator('.parameter input.search').getAttribute('placeholder')).toBe(
+          ja ? 'パラメータ検索' : 'Find a parameter',
+        );
         await picture('cards');
         await p.close();
       });

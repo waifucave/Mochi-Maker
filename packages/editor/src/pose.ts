@@ -3,6 +3,7 @@
  * with the parts linked to it, a fade-in time, and a preview with Mochi2D's pose. Every change is a
  * `pose.setGroups` command, which replaces the groups as a whole; it is exported as `.pose3.json`.
  */
+import { panelText as tr, japanesePanel } from './panel-text.js';
 import type { Uid } from '@mochi-maker/core';
 import type { Editor } from './editor.js';
 import { fill, h, listNames } from './dom.js';
@@ -125,13 +126,18 @@ export class PoseSection {
         h(
           'button.step',
           {
-            title: this.open ? 'Fold' : 'Unfold',
+            title: this.open ? tr('Fold') : tr('Unfold'),
             on: { click: () => ((this.open = !this.open), this.render()) },
           },
           this.open ? '▾' : '▸',
         ),
-        h('b', 'Pose'),
-        h('span.extra', `${groups.length} group${groups.length === 1 ? '' : 's'}`),
+        h('b', tr('Pose')),
+        h(
+          'span.extra',
+          japanesePanel()
+            ? `${groups.length} グループ`
+            : `${groups.length} group${groups.length === 1 ? '' : 's'}`,
+        ),
       ),
       this.open
         ? [
@@ -142,10 +148,10 @@ export class PoseSection {
                 {
                   disabled: sel.length === 0,
                   dataset: { testid: 'pose-new-group' },
-                  title: 'A group of the selected parts: they show one at a time',
+                  title: tr('A group of the selected parts: they show one at a time'),
                   on: { click: () => this.newGroup() },
                 },
-                'New group from selection',
+                tr('New group from selection'),
               ),
               h(
                 'label.toggle',
@@ -155,17 +161,17 @@ export class PoseSection {
                   dataset: { testid: 'pose-preview' },
                   on: { change: (e) => this.setPreview((e.target as HTMLInputElement).checked) },
                 }),
-                'Preview',
+                tr('Preview'),
               ),
               h(
                 'label.toggle',
-                { title: 'Fade-in time in seconds (empty: the default)' },
-                'Fade',
+                { title: tr('Fade-in time in seconds (empty: the default)') },
+                tr('Fade'),
                 h('input.num', {
                   type: 'number',
                   min: '0',
                   step: '0.1',
-                  placeholder: 'default',
+                  placeholder: tr('default'),
                   value: fade === null ? '' : String(fade),
                   on: {
                     change: (e) => {
@@ -179,7 +185,9 @@ export class PoseSection {
             groups.length === 0
               ? h(
                   'div.hint',
-                  'Select two or more parts (such as arm variants), then New group: the pose shows one of them at a time.',
+                  tr(
+                    'Select two or more parts (such as arm variants), then New group: the pose shows one of them at a time.',
+                  ),
                 )
               : null,
             groups.map((g, gi) =>
@@ -188,13 +196,13 @@ export class PoseSection {
                 { dataset: { poseGroup: String(gi + 1) } },
                 h(
                   'div.pose-group-head',
-                  h('span', `Group ${gi + 1}`),
+                  h('span', japanesePanel() ? `グループ ${gi + 1}` : `Group ${gi + 1}`),
                   g.length < 2 ? h('span.warn', ' · needs two parts or more') : null,
                   h(
                     'button.step',
                     {
                       disabled: sel.length === 0,
-                      title: 'Add the selected parts',
+                      title: tr('Add the selected parts'),
                       on: { click: () => this.addToGroup(gi) },
                     },
                     '+ selection',
@@ -202,7 +210,7 @@ export class PoseSection {
                   h(
                     'button.step',
                     {
-                      title: 'Remove the group',
+                      title: tr('Remove the group'),
                       on: {
                         click: () =>
                           this.write(
@@ -220,7 +228,7 @@ export class PoseSection {
                     h('input', {
                       type: 'radio',
                       name: `pose-${gi}`,
-                      title: 'Show this one in the preview',
+                      title: tr('Show this one in the preview'),
                       checked:
                         (this.shown.get(gi) ??
                           g.find((x) => v.getAs(x.part, 'part').visibleAtStart)?.part ??

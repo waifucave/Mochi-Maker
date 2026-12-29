@@ -5,6 +5,7 @@
  *
  * Pose state (parameter values) belongs to the view, not the document (design 4.4).
  */
+import { panelText as tr } from './panel-text.js';
 import {
   MemoryAssetStore,
   MemoryFileSystem,
@@ -120,7 +121,7 @@ export class Editor extends Emitter<Events> {
   /** The project's files, in memory: what was opened, and what Save writes. */
   fs = new MemoryFileSystem();
   readonly dir = 'project';
-  name = 'Untitled';
+  name = tr('Untitled');
   selection: Selection = { uid: null, uids: [], vertices: [] };
   /** Mesh editing (Ctrl+E), or null. */
   meshEdit: MeshEdit | null = null;
@@ -233,7 +234,7 @@ export class Editor extends Emitter<Events> {
     this.openSession(
       Session.create(canvas, { features: this.features }),
       new MemoryAssetStore(),
-      'Untitled',
+      tr('Untitled'),
     );
   }
 
