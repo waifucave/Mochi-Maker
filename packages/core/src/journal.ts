@@ -113,14 +113,16 @@ async function changedOutsideSave(fs: FileSystem, dir: string, record: Journal) 
     }
   }
   const changed: string[] = [];
-  for (const name of other) const actual = await currentHash(fs, dir, name);
-  if (name.startsWith('assets/') && actual === null)
-    throw new MochiError(
-      'E_NOT_FOUND',
-      `Missing picture or sound ${name} from the interrupted save. Restore it before reopening the project.`,
-      { path: name },
-    );
-  if (actual !== before[name]) changed.push(name);
+  for (const name of other) {
+    const actual = await currentHash(fs, dir, name);
+    if (name.startsWith('assets/') && actual === null)
+      throw new MochiError(
+        'E_NOT_FOUND',
+        `Missing picture or sound ${name} from the interrupted save. Restore it before reopening the project.`,
+        { path: name },
+      );
+    if (actual !== before[name]) changed.push(name);
+  }
   return changed;
 }
 
