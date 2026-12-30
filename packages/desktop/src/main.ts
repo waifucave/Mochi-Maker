@@ -21,6 +21,7 @@ import {
   protocol,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { offerLastSaved } from '@mochi-maker/core/node';
 import { watch, type FSWatcher } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, sep } from 'node:path';
@@ -169,6 +170,32 @@ const filesArg = (v: unknown): Files => {
 
 async function openFolder(dir: string) {
   await guard.allow(dir);
+  const proceed = await offerLastSaved(dir, async (missing, available) => {
+    if (!win) return false;
+    const ja = app.getLocale().startsWith('ja');
+    const cancel = ja ? 'キャンセル' : 'Cancel';
+    const last = ja ? '前回保存した状態で開く' : 'Open the last saved version';
+    const detail = available
+      ? ja
+        ? '中断した保存の記録は別の名前で残します。'
+        : 'The unfinished save record will be kept under a separate name.'
+      : ja
+        ? '前回の状態も完全ではありません。ファイルを復元してから開き直してください。'
+        : 'The previous project is incomplete too. Restore the missing file before reopening.';
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title: 'Mochi Maker',
+      message: ja
+        ? `中断した保存に必要な ${missing} がありません。`
+        : `The interrupted save needs ${missing}.`,
+      detail,
+      buttons: available ? [cancel, last] : [cancel],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return answer.response === 1;
+  });
+  if (!proceed) return null;
   const project = await readProject(dir);
   await recent.add(dir);
   return { dir, name: projectName(dir), ...project };

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { mkdtemp, rm, cp, readFile, symlink, lstat, rename, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
-import { NodeFileSystem, setAsideJournal } from '@mochi-maker/core/node';
+import { NodeFileSystem, setAsideJournal, offerLastSaved } from '@mochi-maker/core/node';
 import {
   LIMITS,
   Session,
@@ -488,5 +488,55 @@ it('refuses another edit after the folder snapshot and before staging', async ()
     expect(await fs.readText(file)).toBe('someone else');
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('keeps the unfinished journal beside an intact previous project only on request', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'mochi-last-'));
+  const disk = new NodeFileSystem(),
+    s = Session.create(),
+    assets = new MemoryAssetStore();
+  try {
+    await saveProject(disk, folder, s.doc, assets);
+    const earlier = canonicalText(s.doc);
+    const art = await assets.put(new Uint8Array([9, 8, 7]));
+    s.run('layer.create', { name: 'new', asset: art, x: 0, y: 0, width: 1, height: 1 });
+    fail.at = 3;
+    fail.seen = 0;
+    await expect(saveProject(disk, folder, s.doc, assets)).rejects.toThrow();
+    fail.at = 0;
+    const path = join(folder, '.mochi-save.json'),
+      original = await readFile(path);
+    const picture = 'assets/sha256-' + art + '.png';
+    await rm(join(folder, picture));
+    expect(
+      await offerLastSaved(folder, async (name, ok) => {
+        expect(name).toBe(picture);
+        expect(ok).toBe(true);
+        return false;
+      }),
+    ).toBe(false);
+    expect(await readFile(path)).toEqual(original);
+    const change = JSON.parse(original.toString()).files.find(
+      (c: { oldHash: string | null; text: string | null }) => c.oldHash && c.text,
+    );
+    const dest = join(folder, change.path),
+      oldBytes = await readFile(dest);
+    const { writeFile, readdir } = await import('node:fs/promises');
+    await writeFile(dest, change.text);
+    expect(
+      await offerLastSaved(folder, async (_name, ok) => {
+        expect(ok).toBe(false);
+        return true;
+      }),
+    ).toBe(false);
+    await writeFile(dest, oldBytes);
+    expect(await offerLastSaved(folder, async () => true)).toBe(true);
+    const backup = (await readdir(folder)).find((p) => p.endsWith('.ignored'))!;
+    expect(await readFile(join(folder, backup))).toEqual(original);
+    expect(canonicalText((await loadProject(disk, folder)).doc)).toBe(earlier);
+  } finally {
+    fail.at = 0;
+    await rm(folder, { recursive: true, force: true });
   }
 });

@@ -15,20 +15,25 @@ it('reclaims lifeless save locks but names a fresh lock and leaves it intact', a
     for (const text of [
       '',
       'torn',
-      String(process.ppid),
-      JSON.stringify({ pid: process.ppid, boot: 1, started: 1 }),
+      String(0x7ffffffe),
+      JSON.stringify({ pid: 0x7ffffffe, boot: 1, started: 1 }),
     ]) {
       await writeFile(path, text);
       await utimes(path, new Date(1000), new Date(1000));
       await save();
       expect(await fs.exists(path)).toBe(false);
     }
-    // A live process can reuse a PID on the same boot. Here its actual
-    // creation time is later than the start recorded in the lock.
-    const boot = Date.now() - uptime() * 1000;
-    await writeFile(path, JSON.stringify({ pid: process.ppid, boot, started: boot - 10_000 }));
-    await save();
-    expect(await fs.exists(path)).toBe(false);
+    // A legacy writer supplies no reliable identity beyond its live PID.
+    await writeFile(path, String(process.ppid));
+    await utimes(path, new Date(1000), new Date(1000));
+    await expect(save()).rejects.toMatchObject({ code: 'E_BUSY' });
+    if (process.platform === 'linux') {
+      await writeFile(
+        path,
+        JSON.stringify({ pid: process.ppid, boot: 1, started: 1, startTicks: '0' }),
+      );
+      await save();
+    }
     for (const text of [
       '',
       'torn',
@@ -69,6 +74,12 @@ it('does not steal a lock from another host or PID namespace, or a live writer w
       { ...local, hostname: 'different-' + local.hostname, pid: 0x7ffffffe, boot: 1, started: 1 },
       { ...local, pidNamespace: 'pid:[foreign]', pid: 0x7ffffffe },
       local,
+      {
+        ...local,
+        boot: 1,
+        pid: process.ppid,
+        started: process.platform === 'win32' ? local.started : 2,
+      },
     ]) {
       const text = JSON.stringify(entry);
       await writeFile(lock, text);
@@ -86,6 +97,7 @@ it('does not steal a lock from another host or PID namespace, or a live writer w
       JSON.stringify({
         ...local,
         pid: process.ppid,
+        bootId: '00000000-0000-0000-0000-000000000001',
         boot: local.boot - 120000,
         started: local.boot - 60000,
       }),

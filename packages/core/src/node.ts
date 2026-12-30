@@ -21,7 +21,8 @@ import {
   rm,
   stat,
 } from 'node:fs/promises';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { loadProject } from './project.js';
 import { MochiError } from './errors.js';
 import { sha256Hex, type FileSystem } from './fs.js';
 import { LIMITS, tooLarge } from './limits.js';
@@ -40,6 +41,7 @@ import { isProjectFile, OBJECT_DIRS, MANIFEST } from './project-layout.js';
 // Flush the directory entry after the file data. On Windows a directory
 // handle cannot be flushed: flush the published file, or the remaining
 // transaction file after an unlink, using a writable handle.
+// NTFS logs renames in order. Flush each published file before the next step.
 async function flushName(path: string, remaining?: string) {
   const windows = process.platform === 'win32';
   const file = await open(windows ? (remaining ?? path) : dirname(path), windows ? 'r+' : 'r');
@@ -262,6 +264,37 @@ export async function writeBatch(
 // Publish a complete lock record and reclaim it only when its local process has gone.
 const saving = new Set<string>();
 
+// The session identifier stays the same when the wall clock changes.
+let sessionId: Promise<string | undefined> | undefined;
+async function bootSession(): Promise<string | undefined> {
+  try {
+    let value: string;
+    if (process.platform === 'linux')
+      value = await readFile('/proc/sys/kernel/random/boot_id', 'utf8');
+    else if (process.platform === 'darwin')
+      value = (
+        await promisify(execFile)('/usr/sbin/sysctl', ['-n', 'kern.bootsessionuuid'], {
+          timeout: 3000,
+        })
+      ).stdout;
+    else return;
+    return /^[a-f0-9-]{36}$/i.test(value.trim()) ? value.trim().toLowerCase() : undefined;
+  } catch {
+    return;
+  }
+}
+
+// Field 22 counts ticks since boot. The command in parentheses can contain spaces.
+async function startTicks(pid: number): Promise<string | undefined> {
+  if (process.platform !== 'linux') return;
+  try {
+    const stat = await readFile('/proc/' + pid + '/stat', 'utf8');
+    const ticks = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+    return ticks && /^\d+$/.test(ticks) ? ticks : undefined;
+  } catch {
+    return;
+  }
+}
 async function writerIdentity(created: number) {
   const pidNamespace =
     process.platform === 'linux'
@@ -269,6 +302,8 @@ async function writerIdentity(created: number) {
       : undefined;
   return {
     hostname: hostname(),
+    bootId: await (sessionId ??= bootSession()),
+    startTicks: await startTicks(process.pid),
     pidNamespace,
     pid: process.pid,
     boot: created - uptime() * 1000,
@@ -306,42 +341,43 @@ async function staleLock(
     (!owner.pidNamespace || !local.pidNamespace)
   )
     return false;
-  const booted = local.boot;
+
   const legacy = typeof owner === 'number';
   const pid = legacy ? owner : owner?.pid;
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
   if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
     return damaged();
-  if (
-    !legacy &&
-    owner.boot + 3000 < booted &&
-    owner.started + 3000 < performance.timeOrigin + (process.uptime() - uptime()) * 1000
-  )
-    return true;
-  if (pid === local.pid) return !legacy && owner.started !== local.started;
-  // Only compare file times with the boot estimate on the same volume.
-  if (modified + 3000 < booted) return true;
   try {
     process.kill(pid, 0);
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ESRCH';
   }
   if (legacy) return false;
+  if (
+    typeof owner.bootId === 'string' &&
+    local.bootId &&
+    /^[a-f0-9-]{36}$/i.test(owner.bootId) &&
+    owner.bootId.toLowerCase() !== local.bootId
+  )
+    return true;
+  if (owner.pid === local.pid) return owner.started !== local.started;
+  if (process.platform === 'linux' && typeof owner.startTicks === 'string') {
+    const current = await startTicks(owner.pid);
+    return current !== undefined && owner.startTicks !== current;
+  }
+  if (process.platform !== 'win32') return false;
   try {
-    const windows = process.platform === 'win32';
     const { stdout } = await promisify(execFile)(
-      windows ? 'powershell.exe' : '/bin/ps',
-      windows
-        ? [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `[DateTimeOffset]::new((Get-Process -Id ${pid}).StartTime).ToUnixTimeMilliseconds()`,
-          ]
-        : ['-p', String(pid), '-o', 'lstart='],
-      { env: { ...process.env, LC_ALL: 'C' }, timeout: 3000 },
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        `-Command`,
+        `[DateTimeOffset]::new((Get-Process -Id ${pid}).StartTime).ToUnixTimeMilliseconds()`,
+      ],
+      { timeout: 3000 },
     );
-    const birth = windows ? Number(stdout.trim()) : Date.parse(stdout.trim());
+    const birth = Number(stdout.trim());
     return Number.isFinite(birth) && birth > owner.started + 2000;
   } catch {
     return false;
@@ -587,6 +623,79 @@ async function publish(
     }
   }
   return { written, removed };
+}
+
+// A journal carries new JSON, never old JSON. Offer the previous project only
+// when no change has landed and its own pictures and sounds are still intact.
+async function previousState(root: string, disk: NodeFileSystem) {
+  let record: Journal | undefined;
+  try {
+    record = await readJournal(disk, root);
+  } catch (e) {
+    if (e instanceof IgnoredJournal) return;
+    throw e;
+  }
+  if (!record?.unchanged) return;
+  let missing: string | undefined,
+    intact = true;
+  for (const [member, hash] of Object.entries(record.unchanged)) {
+    const actual = await currentHash(disk, root, member);
+    if (actual === null && member.startsWith('assets/')) missing ??= member;
+    else if (actual !== hash) intact = false;
+  }
+  if (!missing) return;
+  for (const c of record.files)
+    if ((await currentHash(disk, root, c.path)) !== c.oldHash) intact = false;
+  const marker = join(root, JOURNAL);
+  const markerId = (await stamp(marker))?.id;
+  if (intact) {
+    const old = new NodeFileSystem();
+    // The caller already holds a stable read or the writer lock.
+    old.stableProjectRead = (_dir, read) => read();
+    old.exists = (path) => (resolve(path) === marker ? Promise.resolve(false) : disk.exists(path));
+    try {
+      const { doc } = await loadProject(old, root);
+      for (const obj of Object.values(doc.objects)) {
+        if (obj.kind !== 'layer' && obj.kind !== 'sound') continue;
+        const rel = 'assets/sha256-' + obj.asset + (obj.kind === 'layer' ? '.png' : '.wav');
+        if ((await currentHash(disk, root, rel)) !== obj.asset) intact = false;
+      }
+    } catch {
+      intact = false;
+    }
+  }
+  return { missing, intact, markerId };
+}
+
+export async function offerLastSaved(
+  dir: string,
+  choose: (missing: string, available: boolean) => Promise<boolean>,
+): Promise<boolean> {
+  const disk = new NodeFileSystem(),
+    root = await realpath(dir),
+    marker = join(root, JOURNAL);
+  if (!(await disk.exists(marker))) return true;
+  const before = await disk.stableProjectRead(root, () => previousState(root, disk));
+  if (!before) return true;
+  if (!(await choose(before.missing, before.intact)) || !before.intact) return false;
+  const release = await claim(root);
+  try {
+    const now = await previousState(root, disk);
+    if (
+      !now?.intact ||
+      now.missing !== before.missing ||
+      !before.markerId ||
+      before.markerId !== now.markerId ||
+      (await stamp(marker))?.id !== before.markerId
+    )
+      throw conflict(marker);
+    const backup = join(root, '.mochi-save-' + randomUUID() + '.ignored');
+    await rename(marker, backup);
+    await flushName(backup);
+    return true;
+  } finally {
+    await release();
+  }
 }
 
 // A deliberate recovery operation. Never move a valid, committed save.

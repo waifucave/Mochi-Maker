@@ -27,7 +27,13 @@ export interface DesktopApi {
   } | null>;
   openRecent(
     dir: string,
-  ): Promise<{ dir: string; name: string; files: Files; diskRevision?: string; warning?: string }>;
+  ): Promise<{
+    dir: string;
+    name: string;
+    files: Files;
+    diskRevision?: string;
+    warning?: string;
+  } | null>;
   saveProject(
     dir: string | null,
     name: string,
@@ -215,7 +221,8 @@ export class DesktopFiles {
   }
 
   async openRecent(dir: string): Promise<void> {
-    await this.load(await this.api.openRecent(dir));
+    const opened = await this.api.openRecent(dir);
+    if (opened) await this.load(opened);
   }
 
   /** Saves to the project's folder (asking for one the first time, or with `as`). */

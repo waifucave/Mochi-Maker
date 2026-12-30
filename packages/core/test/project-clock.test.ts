@@ -33,7 +33,7 @@ it('records the process start on the host clock even when storage is an hour beh
     }
     await disk.commitProject(dir, members());
     expect(record.started).toBe(performance.timeOrigin);
-    const other = { ...record, pid: process.ppid };
+    const other = { ...record, pid: process.ppid, startTicks: undefined };
     await writeFile(lock, JSON.stringify(other));
     const diskTime = new Date(Date.now() - lag);
     await utimes(lock, diskTime, diskTime);
