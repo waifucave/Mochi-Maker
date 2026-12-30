@@ -8,6 +8,9 @@ your work, and of any model you open.
 
 - The desktop app checks for changes when opening a project folder and again before saving.
   If another editor saved to the same folder, the open edits stay available for Save As.
+- If a file of an interrupted save is missing, you can open the last saved version. The record
+  of the unfinished save is kept beside it under a separate name.
+- A project with a linked file or folder says so when it opens. Use Save As to save a copy in another folder.
 
 ## Changes in 0.4.0
 
