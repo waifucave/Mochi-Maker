@@ -312,7 +312,11 @@ async function staleLock(
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
   if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
     return damaged();
-  if (!legacy && owner.boot + 3000 < booted && owner.started + 3000 < Date.now() - uptime() * 1000)
+  if (
+    !legacy &&
+    owner.boot + 3000 < booted &&
+    owner.started + 3000 < performance.timeOrigin + (process.uptime() - uptime()) * 1000
+  )
     return true;
   if (pid === local.pid) return !legacy && owner.started !== local.started;
   // Only compare file times with the boot estimate on the same volume.
