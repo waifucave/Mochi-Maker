@@ -107,13 +107,20 @@ async function changedOutsideSave(fs: FileSystem, dir: string, record: Journal) 
   const other = new Set(Object.keys(before));
   for (const folder of ['', ...Object.keys(OBJECT_DIRS), 'assets']) {
     for (const entry of await fs.list(joinPath(dir, folder))) {
-      const name = joinPath(folder, entry);
+      const raw = joinPath(folder, entry);
+      const name = fs.projectSpelling ? await fs.projectSpelling(dir, raw) : raw;
       if (isProjectFile(name) && !listed.has(name)) other.add(name);
     }
   }
   const changed: string[] = [];
-  for (const name of other)
-    if ((await currentHash(fs, dir, name)) !== before[name]) changed.push(name);
+  for (const name of other) const actual = await currentHash(fs, dir, name);
+  if (name.startsWith('assets/') && actual === null)
+    throw new MochiError(
+      'E_NOT_FOUND',
+      `Missing picture or sound ${name} from the interrupted save. Restore it before reopening the project.`,
+      { path: name },
+    );
+  if (actual !== before[name]) changed.push(name);
   return changed;
 }
 

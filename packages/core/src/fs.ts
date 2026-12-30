@@ -20,6 +20,7 @@ export interface FileSystem {
     dir: string,
     files: AsyncIterable<[string, Uint8Array]>,
   ): Promise<{ written: string[]; removed: string[] }>;
+  projectSpelling?(dir: string, rel: string): Promise<string>;
   sameFile?(a: string, b: string): Promise<boolean>;
   exists(path: string): Promise<boolean>;
   /** Entry names in a directory; empty if it does not exist. */

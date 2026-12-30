@@ -21,7 +21,7 @@ import {
   rm,
   stat,
 } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { MochiError } from './errors.js';
 import { sha256Hex, type FileSystem } from './fs.js';
 import { LIMITS, tooLarge } from './limits.js';
@@ -37,6 +37,41 @@ import {
 } from './journal.js';
 import { isProjectFile, OBJECT_DIRS, MANIFEST } from './project-layout.js';
 
+// Flush the directory entry after the file data. On Windows a directory
+// handle cannot be flushed: flush the published file, or the remaining
+// transaction file after an unlink, using a writable handle.
+async function flushName(path: string, remaining?: string) {
+  const windows = process.platform === 'win32';
+  const file = await open(windows ? (remaining ?? path) : dirname(path), windows ? 'r+' : 'r');
+  try {
+    await file.sync();
+  } catch (e) {
+    if (
+      windows ||
+      !['EINVAL', 'ENOTSUP', 'EOPNOTSUPP'].includes((e as NodeJS.ErrnoException).code ?? '')
+    )
+      throw e;
+  } finally {
+    await file.close();
+  }
+}
+
+async function flushMember(root: string, path: string, remaining?: string) {
+  await flushName(path, remaining);
+  if (process.platform !== 'win32') {
+    for (let dir = dirname(path); dir !== root && dir.startsWith(root + sep); dir = dirname(dir))
+      await flushName(dir);
+  }
+}
+
+async function diskHash(path: string) {
+  const before = await stamp(path);
+  if (!before) return null;
+  const h = createHash('sha256');
+  for await (const bytes of createReadStream(path)) h.update(bytes);
+  if ((await stamp(path))?.id !== before.id) throw conflict(path);
+  return h.digest('hex');
+}
 /**
  * Publish one complete file at a time. Each writer owns a separate sibling, even if
  * two saves in one process overlap. Respect the existing file's write access and mode.
@@ -45,10 +80,19 @@ export async function writeAtomic(
   path: string,
   bytes: Uint8Array | AsyncIterable<Uint8Array>,
   flush = false,
+  expected?: string | null,
+  root?: string,
 ): Promise<void> {
   const staged = await stageFile(path, bytes, flush);
   try {
+    if (
+      expected !== undefined &&
+      ((await diskHash(staged.path)) !== expected ||
+        (await stamp(staged.path))?.id !== staged.before)
+    )
+      throw conflict(staged.path);
     await rename(staged.tmp, staged.path);
+    if (flush) await flushMember(root ?? dirname(staged.path), staged.path);
   } catch (e) {
     await rm(staged.tmp, { force: true });
     throw writeError(path, e);
@@ -268,6 +312,8 @@ async function staleLock(
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return damaged();
   if (!legacy && (!Number.isFinite(owner.started) || !Number.isFinite(owner.boot)))
     return damaged();
+  if (!legacy && owner.boot + 3000 < booted && owner.started + 3000 < Date.now() - uptime() * 1000)
+    return true;
   if (pid === local.pid) return !legacy && owner.started !== local.started;
   // Only compare file times with the boot estimate on the same volume.
   if (modified + 3000 < booted) return true;
@@ -309,6 +355,7 @@ async function claim(dir: string) {
   saving.add(dir);
   try {
     const owner = join(dir, '.mochi-' + randomUUID() + '.tmp');
+    let claimed: string | undefined;
     const file = await open(owner, 'wx');
     try {
       // Compare both lock ages on this volume's timestamp scale. Only the disk
@@ -318,6 +365,7 @@ async function claim(dir: string) {
         created = (await file.stat()).mtimeMs;
         local = await writerIdentity(created);
         await file.writeFile(JSON.stringify(local));
+        await file.sync();
       } finally {
         await file.close();
       }
@@ -328,21 +376,53 @@ async function claim(dir: string) {
         const s = await lstat(lock);
         if (!s.isFile() || !(await staleLock(lock, s.size, s.mtimeMs, created, local)))
           throw busy();
-        const now = await lstat(lock);
-        if (s.ino !== now.ino || s.mtimeMs !== now.mtimeMs) throw busy();
-        await rm(lock);
-        await linkOrCopyExclusive(owner, lock);
+        const moved = join(dir, '.mochi-' + randomUUID() + '.tmp');
+        await rename(lock, moved).catch((e: NodeJS.ErrnoException) => {
+          if (e.code === 'ENOENT') throw busy();
+          throw e;
+        });
+        const now = await lstat(moved);
+        if (
+          s.dev !== now.dev ||
+          s.ino !== now.ino ||
+          s.mtimeMs !== now.mtimeMs ||
+          s.size !== now.size
+        ) {
+          // A different writer won. Restore its exact file without replacing a later lock.
+          await linkOrCopyExclusive(moved, lock)
+            .then(() => rm(moved))
+            .catch(() => {});
+          throw busy();
+        }
+        await rm(moved);
+        try {
+          await linkOrCopyExclusive(owner, lock);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw busy();
+          throw e;
+        }
       }
     } finally {
       await rm(owner, { force: true });
     }
-    return async () => {
+    claimed = (await stamp(lock))?.id;
+    const release = async () => {
       try {
-        await rm(lock);
+        if (claimed && (await stamp(lock))?.id === claimed) {
+          await rm(lock);
+          if (process.platform !== 'win32') await flushName(lock);
+        }
       } finally {
         saving.delete(dir);
       }
     };
+    try {
+      await flushName(lock);
+    } catch (e) {
+      await release();
+      throw e;
+    }
+    return release;
   } catch (e) {
     saving.delete(dir);
     throw writeError(dir, e);
@@ -368,15 +448,39 @@ async function member(dir: string, rel: string) {
 }
 
 async function install(fs: NodeFileSystem, dir: string, record: Journal) {
+  const marker = join(dir, JOURNAL);
+  const markerId = (await stamp(marker))?.id;
+  await flushName(marker);
   for (const change of record.files) {
     const path = await member(dir, change.path);
     const actual = await currentHash(fs, dir, change.path);
-    if (actual === change.newHash) continue;
+    if (actual === change.newHash) {
+      if (actual !== null) await flushMember(dir, path);
+      else if (await fs.exists(dirname(path))) await flushMember(dir, path, marker);
+      continue;
+    }
     if (actual !== change.oldHash) throw conflict(path);
-    if (change.text === null) await rm(path);
-    else await writeAtomic(path, new TextEncoder().encode(change.text), true);
+    if (change.text === null) {
+      if ((await diskHash(path)) !== change.oldHash) throw conflict(path);
+      await rm(path);
+      await flushMember(dir, path, marker);
+    } else
+      await writeAtomic(path, new TextEncoder().encode(change.text), true, change.oldHash, dir);
   }
-  await rm(join(dir, JOURNAL));
+  if (!markerId || (await stamp(marker))?.id !== markerId) throw conflict(marker);
+  await rm(marker);
+  await flushName(marker, join(dir, '.mochi-save.lock'));
+}
+
+// Keep unrelated files as named. On case-insensitive volumes the project
+// layout has one spelling even when the directory entry has a different one.
+export async function projectSpelling(dir: string, rel: string) {
+  const lower = rel.toLowerCase();
+  if (process.platform === 'linux' || lower === rel || (!isProjectFile(lower) && lower !== JOURNAL))
+    return rel;
+  const actual = await stamp(join(dir, rel)),
+    canonical = await stamp(join(dir, lower));
+  return actual && actual.id === canonical?.id ? lower : rel;
 }
 
 async function publish(
@@ -384,13 +488,22 @@ async function publish(
   dir: string,
   files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
   cleanAssets: boolean,
+  baseline?: Map<string, string>,
 ) {
   const marker = await member(dir, JOURNAL);
   const pending = await readJournal(fs, dir);
   if (pending) {
     for (const entry of pending.files) await member(dir, entry.path);
     await install(fs, dir, pending);
+    if (baseline)
+      for (const c of pending.files) {
+        if (c.newHash === null) baseline.delete(c.path);
+        else baseline.set(c.path, c.newHash);
+      }
   }
+  const verify = (rel: string, actual: string | null) => {
+    if (baseline && (baseline.get(rel) ?? null) !== actual) throw conflict(join(dir, rel));
+  };
   const keep = new Set<string>();
   const unchanged: Record<string, string> = {};
   const record: Journal = { version: 1, files: [], unchanged };
@@ -402,13 +515,14 @@ async function publish(
     keep.add(rel);
     const oldHash = await currentHash(fs, dir, rel),
       newHash = await sha256Hex(bytes);
+    verify(rel, oldHash);
     if (oldHash === newHash) {
       unchanged[rel] = oldHash;
       continue;
     }
     if (rel.startsWith('assets/')) {
       if (oldHash !== null) throw conflict(path);
-      await writeAtomic(path, bytes, true);
+      await writeAtomic(path, bytes, true, null, dir);
       unchanged[rel] = newHash;
     } else {
       if (bytes.length > LIMITS.projectFileBytes)
@@ -432,10 +546,11 @@ async function publish(
       throw e;
     });
     for (const entry of entries.sort()) {
-      const rel = folder ? folder + '/' + entry : entry;
+      const rel = await projectSpelling(dir, folder ? folder + '/' + entry : entry);
       if (keep.has(rel) || !isProjectFile(rel)) continue;
       await member(dir, rel);
       const oldHash = await currentHash(fs, dir, rel);
+      verify(rel, oldHash);
       if (oldHash === null) continue;
       record.files.push({ path: rel, oldHash, newHash: null, text: null });
       removed.push(rel);
@@ -446,7 +561,7 @@ async function publish(
     // hashes only when a journal will be published, without rewriting any of them.
     if (!cleanAssets)
       for (const entry of await fs.list(join(dir, 'assets'))) {
-        const rel = 'assets/' + entry;
+        const rel = await projectSpelling(dir, 'assets/' + entry);
         if (!isProjectFile(rel) || Object.hasOwn(unchanged, rel)) continue;
         const hash = await currentHash(fs, dir, rel);
         if (hash !== null) unchanged[rel] = hash;
@@ -455,7 +570,7 @@ async function publish(
       if ((await currentHash(fs, dir, change.path)) !== change.oldHash)
         throw conflict(join(dir, change.path));
     // The rename of the flushed record commits the revision. Never roll back past it.
-    await writeAtomic(marker, encodeJournal(record), true);
+    await writeAtomic(marker, encodeJournal(record), true, null, dir);
     try {
       await install(fs, dir, record);
     } catch (e) {
@@ -521,7 +636,7 @@ async function projectStamp(fs: NodeFileSystem, dir: string) {
     const base = join(dir, folder);
     fs.checkPath?.(base);
     for (const entry of await fs.list(base)) {
-      const rel = folder ? folder + '/' + entry : entry;
+      const rel = await projectSpelling(dir, folder ? folder + '/' + entry : entry);
       if (!isProjectFile(rel) && rel !== JOURNAL) continue;
       const path = join(dir, rel);
       fs.checkPath?.(path);
@@ -556,19 +671,21 @@ export class NodeFileSystem implements FileSystem {
     dir: string,
     files: AsyncIterable<[string, Uint8Array]> | Iterable<[string, Uint8Array]>,
     cleanAssets = false,
-    checkBeforeWrite?: (dir: string) => Promise<void>,
+    checkBeforeWrite?: (dir: string) => Promise<void | Map<string, string>>,
   ) {
     await this.mkdir(dir);
     const root = await realpath(dir);
+    if (process.platform !== 'win32') await flushName(root);
     const release = await claim(root);
     try {
-      await checkBeforeWrite?.(root);
-      return await publish(this, root, files, cleanAssets);
+      const baseline = await checkBeforeWrite?.(root);
+      return await publish(this, root, files, cleanAssets, baseline || undefined);
     } finally {
       await release();
     }
   }
   writeBatch = writeBatch;
+  projectSpelling = projectSpelling;
   async sameFile(a: string, b: string) {
     const left = await stamp(a);
     return left !== undefined && left.id === (await stamp(b))?.id;

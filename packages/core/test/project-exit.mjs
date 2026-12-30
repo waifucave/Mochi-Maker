@@ -56,6 +56,16 @@ if (process.argv[2] === 'write') {
   const root = await fs.mkdtemp(join(tmpdir(), 'mochi-exit-'));
   const stopped = [];
   try {
+    // Check an existing project's actual spelling on each runner's disk.
+    const folded = join(root, 'case');
+    await saveProject(disk, folded, old, assets);
+    await fs.rename(join(folded, 'motions'), join(folded, 'Motions'));
+    if (await disk.exists(join(folded, 'motions'))) {
+      await fs.rename(join(folded, 'mochi-project.json'), join(folded, 'MOCHI-PROJECT.JSON'));
+      assert.equal(canonicalText((await loadProject(disk, folded)).doc), canonicalText(old));
+      await saveProject(disk, folded, current, assets);
+      assert.equal(canonicalText((await loadProject(disk, folded)).doc), canonicalText(current));
+    }
     let committed = false;
     for (let i = 1; i <= 30; i++) {
       const dir = join(root, String(i));

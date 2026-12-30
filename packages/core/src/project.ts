@@ -368,7 +368,13 @@ async function readMembers(
   }
   let objects = 0;
   for (const sub of Object.keys(OBJECT_DIRS)) {
-    const names = new Set(await fs.list(joinPath(dir, sub)));
+    const names = new Set<string>();
+    for (const entry of await fs.list(joinPath(dir, sub))) {
+      const rel = sub + '/' + entry;
+      names.add(
+        fs.projectSpelling ? (await fs.projectSpelling(dir, rel)).slice(sub.length + 1) : entry,
+      );
+    }
     for (const [key, bytes] of overlay) {
       if (!key.startsWith(sub + '/')) continue;
       const name = key.slice(sub.length + 1);

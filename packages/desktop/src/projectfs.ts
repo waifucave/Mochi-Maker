@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-import { NodeFileSystem, writeBatch } from '@mochi-maker/core/node';
+import { NodeFileSystem, projectSpelling, writeBatch } from '@mochi-maker/core/node';
 import { JOURNAL, isProjectFile, MochiError } from '@mochi-maker/core';
 
 async function walk(
@@ -15,16 +15,27 @@ async function walk(
   base = dir,
   out: string[] = [],
   project = false,
+  linked?: (name: string) => void,
 ): Promise<string[]> {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    const rel = relative(base, p).split(sep).join('/');
+    const raw = relative(base, p).split(sep).join('/');
+    const rel =
+      project && !e.isDirectory() && !e.isSymbolicLink() ? await projectSpelling(base, raw) : raw;
+    if (
+      project &&
+      e.isSymbolicLink() &&
+      (tracked(rel.toLowerCase()) ||
+        ['assets', 'meshes', 'deformers', 'motions', 'expressions'].includes(rel.toLowerCase()))
+    )
+      linked?.(rel);
+    if (project && e.isFile() && tracked(rel) && (await stat(p)).nlink > 1) linked?.(rel);
     if (
       project &&
       (rel === '.mochi-save.lock' || /^\.mochi-[^/]+\.tmp$|^\.mochi-save-[^/]+\.ignored$/.test(rel))
     )
       continue;
-    if (e.isDirectory()) await walk(p, base, out, project);
+    if (e.isDirectory()) await walk(p, base, out, project, linked);
     else if (e.isFile()) out.push(rel);
     else if (project && e.isSymbolicLink()) {
       if (isProjectFile(rel) && (await stat(p)).isFile()) out.push(rel);
@@ -86,7 +97,7 @@ export async function readFolder(
   warn: (message: string) => void = (message) => console.warn(message),
 ): Promise<[string, Uint8Array][]> {
   const fs = new NodeFileSystem();
-  let paths = await walk(dir, dir, [], caps === CAPS.project);
+  let paths = await walk(dir, dir, [], caps === CAPS.project, (name) => warn(linkWarning(name)));
   let overlay = new Map<string, Uint8Array | null>();
   // The record may describe many members. Send only the recovered files to
   // the renderer when it exceeds one entry, keeping the existing IPC limits.
@@ -137,15 +148,19 @@ function bytesRevision(files: Member[]) {
       .map(([name, bytes]) => [name, createHash('sha256').update(bytes).digest('hex')]),
   );
 }
-async function diskRevision(dir: string, fs: NodeFileSystem) {
+const linkWarning = (name: string) =>
+  `${name} is linked. Use Save As to save a copy in a different folder.`;
+async function diskRevision(dir: string, fs: NodeFileSystem, rejectLinks = false) {
   const entries: [string, string][] = [];
-  for (const name of await walk(dir, dir, [], true)) {
+  for (const name of await walk(dir, dir, [], true, (name) => {
+    if (rejectLinks) throw new MochiError('E_FORBIDDEN', linkWarning(name), { path: name });
+  })) {
     if (!tracked(name)) continue;
     const hash = createHash('sha256');
     for await (const part of fs.readChunks(join(dir, name))) hash.update(part);
     entries.push([name, hash.digest('hex')]);
   }
-  return digest(entries);
+  return new Map(entries);
 }
 
 /** Hash the raw opening including any recovery record. A recovered view
@@ -159,7 +174,9 @@ export async function readProject(dir: string) {
     });
     const marker = join(dir, JOURNAL);
     const oversized = ((await disk.size(marker)) ?? 0) > CAPS.project.maxEntryBytes;
-    const diskRevisionAtOpen = oversized ? await diskRevision(dir, disk) : bytesRevision(files);
+    const diskRevisionAtOpen = oversized
+      ? digest([...(await diskRevision(dir, disk))])
+      : bytesRevision(files);
     return { files, warning, diskRevision: diskRevisionAtOpen };
   });
 }
@@ -174,12 +191,15 @@ export async function writeProject(
     if (!isProjectFile(p)) throw new Error(`${p} is not a file of a Mochi Maker project.`);
   const disk = new NodeFileSystem();
   await disk.commitProject(dir, files, true, async (root) => {
-    if (expected !== undefined && (await diskRevision(root, disk)) !== (expected ?? digest([])))
+    if (expected === undefined) return;
+    const baseline = await diskRevision(root, disk, true);
+    if (digest([...baseline]) !== (expected ?? digest([])))
       throw new MochiError(
         'E_REVISION_MISMATCH',
         `${dir} changed since it was opened here. Open it again or use Save As in another folder.`,
         { path: dir },
       );
+    return baseline;
   });
   return bytesRevision(files);
 }

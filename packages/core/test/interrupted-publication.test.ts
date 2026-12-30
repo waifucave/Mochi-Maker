@@ -19,12 +19,23 @@ const fail = vi.hoisted(() => ({
   touch: '',
   removal: '',
   noLinks: false,
+  takeover: '',
+  flushes: [] as string[],
   cut: undefined as ((op: string) => Promise<void>) | undefined,
 }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
     ...original,
+    open: async (path: string, flags: string, mode?: number) => {
+      const handle = await original.open(path, flags, mode);
+      const sync = handle.sync.bind(handle);
+      handle.sync = async () => {
+        await sync();
+        fail.flushes.push('flush ' + basename(path));
+      };
+      return handle;
+    },
     link: async (from: string, to: string) => {
       if (fail.noLinks)
         throw Object.assign(new Error('hard links unsupported'), { code: 'ENOTSUP' });
@@ -45,12 +56,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     rename: async (from: string, to: string) => {
       if (fail.at && ++fail.seen === fail.at)
         throw Object.assign(new Error('interrupted'), { code: 'EIO' });
+      if (fail.takeover && from.endsWith('.mochi-save.lock')) {
+        await original.rename(from, from + '.old');
+        await original.writeFile(from, fail.takeover);
+      }
       await original.rename(from, to);
+      fail.flushes.push('rename ' + basename(to));
       await fail.cut?.('rename ' + basename(to));
     },
     rm: async (path: string, options?: import('node:fs').RmOptions) => {
       if (fail.removal && basename(path) === fail.removal) throw new Error('removal failed');
       await original.rm(path, options);
+      fail.flushes.push('remove ' + basename(path));
       if (path.endsWith('.json')) await fail.cut?.('remove ' + basename(path));
     },
   };
@@ -378,6 +395,97 @@ it('reads the new revision from the start when a complete save lands between mem
     const reopened = await loadProject(reader, dir);
     expect(canonicalText(reopened.doc)).toBe(canonicalText(s.doc));
     expect(count).toBe(2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('restores a live lock that arrived during reclamation', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'mochi-reclaim-')),
+    path = join(folder, '.mochi-save.lock');
+  const disk = new NodeFileSystem();
+  try {
+    const { writeFile, utimes } = await import('node:fs/promises');
+    await writeFile(path, 'torn');
+    await utimes(path, new Date(1000), new Date(1000));
+    fail.takeover = 'replacement';
+    await expect(
+      disk.commitProject(folder, [['mochi-project.json', new Uint8Array()]]),
+    ).rejects.toMatchObject({ code: 'E_BUSY' });
+    expect(await disk.readText(path)).toBe('replacement');
+  } finally {
+    fail.takeover = '';
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+it('flushes published names in order and identifies a missing journal asset', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-flush-')),
+    fs = new NodeFileSystem();
+  const member = 'sha256-' + 'a'.repeat(64) + '.png';
+  const enc = (s: string) => new TextEncoder().encode(s);
+  try {
+    fail.flushes.length = 0;
+    const files: [string, Uint8Array][] = [
+      ['assets/' + member, enc('image')],
+      ['mochi-project.json', enc('{}')],
+    ];
+    await fs.commitProject(dir, files);
+    const events = fail.flushes;
+    const published = [
+      'rename ' + member,
+      'rename .mochi-save.json',
+      'rename mochi-project.json',
+      'remove .mochi-save.json',
+    ];
+    let index = -1;
+    for (const op of published) {
+      const next = events.indexOf(op);
+      expect(next).toBeGreaterThan(index);
+      if (index >= 0)
+        expect(events.slice(index + 1, next).some((e) => e.startsWith('flush '))).toBe(true);
+      index = next;
+    }
+    expect(events[index + 1]).toBe(
+      'flush ' + (process.platform === 'win32' ? '.mochi-save.lock' : basename(dir)),
+    );
+    const { writeFile } = await import('node:fs/promises');
+    await rm(join(dir, 'assets', member));
+    await writeFile(
+      join(dir, '.mochi-save.json'),
+      JSON.stringify({
+        version: 1,
+        files: [],
+        unchanged: { ['assets/' + member]: 'a'.repeat(64) },
+      }),
+    );
+    await expect(fs.projectOverlay(dir, () => {})).rejects.toThrow(member);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it('refuses another edit after the folder snapshot and before staging', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mochi-stage-')),
+    fs = new NodeFileSystem(),
+    file = join(dir, 'mochi-project.json');
+  try {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(file, 'old');
+    const { createHash } = await import('node:crypto');
+    async function* changes(): AsyncGenerator<[string, Uint8Array]> {
+      await writeFile(file, 'someone else');
+      yield ['mochi-project.json', new TextEncoder().encode('mine')];
+    }
+    await expect(
+      fs.commitProject(
+        dir,
+        changes(),
+        true,
+        async () =>
+          new Map([['mochi-project.json', createHash('sha256').update('old').digest('hex')]]),
+      ),
+    ).rejects.toMatchObject({ code: 'E_REVISION_MISMATCH' });
+    expect(await fs.readText(file)).toBe('someone else');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

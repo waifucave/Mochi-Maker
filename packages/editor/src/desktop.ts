@@ -177,14 +177,17 @@ export class DesktopFiles {
   }): Promise<void> {
     let warning = r.warning ?? '';
     await this.editor.openFiles(new Map(r.files), r.name, (message) => {
-      warning = message;
+      warning = [warning, message].filter(Boolean).join(' ');
     });
-    this.dir = r.dir;
-    this.diskRevision = r.diskRevision;
+    const copyOnly = warning.includes(' is linked.');
+    this.dir = copyOnly ? null : r.dir;
+    this.diskRevision = copyOnly ? undefined : r.diskRevision;
     this.key = DesktopFiles.newKey();
     this.saved = this.editor.session.revision;
     this.report();
     if (warning) {
+      if (japanesePanel() && warning.includes(' is linked.'))
+        warning = `${warning.split(' is linked.')[0]} はリンクです。「名前を付けて保存」で別のフォルダにコピーを保存してください。`;
       this.editor.emit('message', { level: 'warning', text: warning });
       return;
     }
@@ -226,7 +229,14 @@ export class DesktopFiles {
       return as && !pending.as ? this.save(true) : true;
     }
     const done = this.saveCurrent(as).catch((e) => {
-      this.editor.report(e);
+      if (japanesePanel() && e instanceof Error) {
+        const name = e.message.match(/[^/\\]+\.(?:json|png|wav|lock)\b/i)?.[0] ?? this.editor.name;
+        this.editor.report(
+          new Error(
+            `${name} を保存できませんでした。変更を残すには「名前を付けて保存」で別のフォルダにコピーを保存してください。`,
+          ),
+        );
+      } else this.editor.report(e);
       return false;
     });
     this.saving = { session, as, done };

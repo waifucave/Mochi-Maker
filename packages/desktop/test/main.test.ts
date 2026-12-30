@@ -6,6 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   lstat,
+  link,
+  rename,
   mkdtemp,
   mkdir,
   readFile,
@@ -113,6 +115,45 @@ describe('project and export folders', () => {
     expect(await readdir(meshes)).toEqual([]);
   });
 
+  it('reports linked members on opening and accepts a copy in another folder', async () => {
+    const dir = join(root, 'links.mochi');
+    await writeProject(dir, [
+      ['mochi-project.json', enc('{}')],
+      ['parts.json', enc('[]')],
+    ]);
+    await link(join(dir, 'parts.json'), join(root, 'shared.json'));
+    const read = await readProject(dir);
+    expect(read.warning).toContain('parts.json is linked');
+    await expect(writeProject(dir, read.files, read.diskRevision)).rejects.toThrow('save a copy');
+    await writeProject(join(root, 'links-copy.mochi'), read.files, null);
+  });
+  it('keeps a single member after a case-only rename on a case-insensitive disk', async () => {
+    const dir = join(root, 'spelling.mochi');
+    await writeProject(dir, [
+      ['mochi-project.json', enc('{}')],
+      ['meshes/a.json', enc('{}')],
+    ]);
+    await rename(join(dir, 'meshes/a.json'), join(dir, 'meshes/A.JSON'));
+    await rename(join(dir, 'meshes'), join(dir, 'Meshes'));
+    if (!(await statCase())) return;
+    async function statCase() {
+      return readFile(join(dir, 'meshes/a.json')).then(
+        () => true,
+        () => false,
+      );
+    }
+    const opened = await readProject(dir);
+    expect(new Map(opened.files).has('meshes/a.json')).toBe(true);
+    await writeProject(
+      dir,
+      [
+        ['mochi-project.json', enc('{}')],
+        ['meshes/a.json', enc('new')],
+      ],
+      opened.diskRevision,
+    );
+    expect(await readFile(join(dir, 'Meshes/A.JSON'), 'utf8')).toBe('new');
+  });
   it('refuses to overwrite a save by another editor after opening, including same-size edits', async () => {
     const dir = join(root, 'shared.mochi');
     await writeProject(dir, [

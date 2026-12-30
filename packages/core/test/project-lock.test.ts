@@ -81,6 +81,17 @@ it('does not steal a lock from another host or PID namespace, or a live writer w
       });
       expect(await readFile(lock, 'utf8')).toBe(text);
     }
+    await writeFile(
+      lock,
+      JSON.stringify({
+        ...local,
+        pid: process.ppid,
+        boot: local.boot - 120000,
+        started: local.boot - 60000,
+      }),
+    );
+    await save();
+    expect(await disk.exists(lock)).toBe(false);
     await writeFile(lock, JSON.stringify({ ...local, started: local.started - 60_000 }));
     await save();
     expect(await disk.exists(lock)).toBe(false);
