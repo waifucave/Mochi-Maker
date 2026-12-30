@@ -159,10 +159,10 @@ describe('the release gate', () => {
       expect(wf, f).not.toMatch(/^\s+release:\n\s+types:/m);
       expect(wf, f).not.toMatch(/workflow_run:/);
     }
-    // The test workflow runs on the integration branch and on pull requests,
+    // The test workflow runs on the integration branch and the editor branch,
     // never on tags. Only the Desktop workflow handles a pushed release tag.
     expect(read('.github/workflows/ci.yml')).toMatch(
-      /^  push:\n    branches: \[main\]\n  pull_request:\s*\npermissions:/m,
+      /^  push:\n    branches: \[main, lane\/cx-editors\]\n  pull_request:\s*\npermissions:/m,
     );
   });
 });
