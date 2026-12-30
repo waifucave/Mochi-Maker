@@ -25,9 +25,7 @@ export interface DesktopApi {
     diskRevision?: string;
     warning?: string;
   } | null>;
-  openRecent(
-    dir: string,
-  ): Promise<{
+  openRecent(dir: string): Promise<{
     dir: string;
     name: string;
     files: Files;
